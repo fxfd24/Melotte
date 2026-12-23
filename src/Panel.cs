@@ -56,9 +56,10 @@ namespace Orbit {
             filePage=UI.Box(work,0,0,360,172);
             RefreshFiles();
 
-            mute=UI.Symbol(work,-3,176,36,"volume","Отключить звук",devices.ToggleMute);
+            mute=UI.Symbol(work,-3,176,36,"volume","Отключить звук",delegate{ChangeMute(!devices.Muted);});
             volume=UI.Put(work,new Level(272,Accent,"Громкость",delegate(double val,bool final) {
-                devices.SetVolume((int)Math.Round(val*100));
+                if(final && devices.HasAudio) VolumeTo((int)Math.Round(val*100));
+                else devices.SetVolume((int)Math.Round(val*100));
             }),38,181);
             volumeNumber=UI.Text(work,"",311,184,45,14,UI.Grey,true,TextAlignment.Right);
             UI.Panel(work,0,220,360,43,21.5,UI.Well);
@@ -160,9 +161,11 @@ namespace Orbit {
         }
         Counter Current {get{return watch?stopwatch:countdown;}}
         void ToggleTime() {
+            bool starting=!watch && !countdown.Running && (!countdown.Active || countdown.Finished);
             Current.Toggle(Now);
             if (!watch) ClearAlarm();
             RefreshTime();
+            if(starting && countdown.Running) Learn("timer:"+prefs.Minutes);
         }
         void ResetTime() {
             if (watch) {

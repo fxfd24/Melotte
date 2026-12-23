@@ -1,13 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net;
-using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
-using System.Threading;
-using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
 namespace Orbit {
@@ -24,6 +20,8 @@ namespace Orbit {
         static readonly Regex WriteFirst=new Regex(@"^(?:"+Channel+@"[\s,]+)?"+Write+@"\s+(?:"+Channel+@"\s+)?"+Who+@"(?:\s+"+Channel+@")?(?:\s+сообщение\b)?[\s,:]+(?<message>.+)$",RegexOptions.IgnoreCase);
         public static ChatDraft Parse(string text) {
             var phrase=Regex.Replace(text.Trim(),@"\s+"," ");
+            phrase=Regex.Replace(phrase,@"^(?:(?:орбит|orbit|пожалуйста|давай|можешь|помоги)\s*,?\s+)+","",RegexOptions.IgnoreCase);
+            phrase=Regex.Replace(phrase,@"^написать\b","напиши",RegexOptions.IgnoreCase);
             var match=ChatFirst.Match(phrase);
             bool instrumental=match.Success;
             if (!match.Success) match=WriteFirst.Match(phrase);
@@ -95,29 +93,29 @@ namespace Orbit {
 
         // A model can only propose one phrase. All execution goes through the same
         // preview, validation and explicit confirmation as manually typed input.
-        public static async Task<string> Interpret(string phrase,CancellationToken cancel) {
-            var serial=new JavaScriptSerializer {MaxJsonLength=65536};
-            string instruction=@"Преобразуй запрос в одну короткую русскую команду для Windows.
-Ответь JSON с единственным полем command. Допустимые формы: открой НАЗВАНИЕ, переключись на НАЗВАНИЕ,
-сверни окно, разверни окно, восстанови окно, новая вкладка, следующая вкладка, предыдущая вкладка,
-найди в интернете ЗАПРОС, напечатай ТЕКСТ, таймер на ЧИСЛО минут, тише, громче, пауза, следующий трек,
-напиши ИМЯ: ТЕКСТ (для черновика Telegram). Имя и смысл сохрани. Не придумывай адрес или имя.
-Никаких путей, скриптов, ввода паролей, удаления, отправки, платежей. Если нельзя, верни command как пустую строку.";
-            var data=new {model="qwen3.5:4b",think=false,stream=false,format="json",options=new {temperature=0,num_ctx=4096,num_predict=384},
-                messages=new[]{new {role="system",content=instruction},new {role="user",content=phrase}}};
-            using (var handler=new HttpClientHandler {AllowAutoRedirect=false,UseProxy=false,UseCookies=false})
-            using (var client=new HttpClient(handler){Timeout=TimeSpan.FromSeconds(60),MaxResponseContentBufferSize=65536})
-            using (var request=new StringContent(serial.Serialize(data),Encoding.UTF8,"application/json"))
-            using (var response=await client.PostAsync("http://127.0.0.1:11434/api/chat",request,cancel)) {
-                if (!response.IsSuccessStatusCode) return null;
-                var result=serial.Deserialize<Answer>(await response.Content.ReadAsStringAsync());
-                var cmd=serial.Deserialize<Parsed>(result.message.content).command;
-                if (String.IsNullOrEmpty(cmd) || cmd.Length>900 || Regex.IsMatch(cmd,@"[\p{C}]")) return "";
-                return cmd.Trim();
+        public static readonly string[] Actions={"открой","переключись на","сверни окно","разверни окно","восстанови окно",
+            "новая вкладка","следующая вкладка","предыдущая вкладка","найди в интернете","напечатай","таймер","громкость",
+            "тише","громче","пауза","следующий трек","отказ"};
+        public static string Compose(string action,string value) {
+            if (Array.IndexOf(Actions,action)<0 || action=="отказ" || value==null ||
+                value.Length>860 || Regex.IsMatch(value,@"[\p{C}\u2028\u2029]")) return "";
+            value=value.Trim();
+            switch(action) {
+                case "открой":case "переключись на":case "напечатай":case "найди в интернете":
+                    return value==""?"":action+" "+value;
+                case "таймер":case "громкость":
+                    int amount;
+                    if(!Regex.IsMatch(value,@"\A[0-9]{1,3}\z") || !Int32.TryParse(value,out amount)) return "";
+                    return action=="таймер"?(amount>0 && amount<=180?"таймер на "+amount+" минут":""):
+                        (amount<=100?"громкость на "+amount:"");
+                default: return action;
             }
         }
-        public class Answer {public Content message {get;set;}}
-        public class Content {public string content {get;set;}}
-        public class Parsed {public string command {get;set;}}
+        public const string Instruction=@"Ты переводишь одну просьбу в JSON. В command запиши действие из списка, в argument только его параметр или пустую строку.
+Допустимые действия: открой, переключись на (параметр — название приложения), сверни окно, разверни окно, восстанови окно, новая вкладка, следующая вкладка, предыдущая вкладка, найди в интернете (запрос), напечатай (текст), таймер (минуты цифрами), громкость (процент цифрами), тише, громче, пауза, следующий трек, отказ.
+Хочу что-нибудь записать = {""command"":""открой"",""argument"":""блокнот""}
+Нужно посчитать расходы = {""command"":""открой"",""argument"":""калькулятор""}
+Дай мне пять минут = {""command"":""таймер"",""argument"":""5""}
+Сохраняй смысл и имена. Не придумывай адрес или имя. Для путей, скриптов, удаления, отправки, платежей и прочих действий выбери отказ.";
     }
 }

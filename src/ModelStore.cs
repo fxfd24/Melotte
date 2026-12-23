@@ -1,0 +1,119 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace Orbit {
+    sealed class RuntimePack {
+        public string name {get;set;}
+        public long size {get;set;}
+        public string browser_download_url {get;set;}
+        public string digest {get;set;}
+        public string Hash {get{return digest.Substring("sha256:".Length);}}
+        public static readonly RuntimePack[] All=Embedded.Json<RuntimePack[]>("Runtimes");
+    }
+    sealed class ModelStore {
+        readonly string root;
+        public readonly Hardware Machine;
+        public ModelStore(Hardware machine,string folder=null) {
+            Machine=machine;
+            root=folder??Path.Combine(Path.GetDirectoryName(Preferences.PathName),"models");
+        }
+        public string Local(Model m,ModelFile f) {return Path.Combine(root,m.key,f.Name);}
+        public string Archive(RuntimePack pack) {return Path.Combine(root,pack.name);}
+        public RuntimePack Runtime(Model model) {
+            return RuntimePack.All.Single(p=>p.name.Contains(Machine.OnGPU(model)?"-vulkan-":"-cpu-"));
+        }
+        static bool Present(string file,long size) {
+            try {return File.Exists(file) && new FileInfo(file).Length==size;} catch(Exception){return false;}
+        }
+        public bool Ready(Model model) {
+            var runtime=Runtime(model);
+            return Present(Archive(runtime),runtime.size) && model.files.All(f=>Present(Local(model,f),f.size));
+        }
+        static long Progress(string file,long expected) {
+            if (Present(file,expected)) return expected;
+            try {return Math.Min(expected,new FileInfo(file+".part").Length);} catch(IOException){return 0;} catch(UnauthorizedAccessException){return 0;}
+        }
+        public long Downloaded(Model model) {
+            return model.files.Sum(f=>Progress(Local(model,f),f.size));
+        }
+        public long Missing(Model model) {
+            var pack=Runtime(model);
+            return model.Size-Downloaded(model)+pack.size-Progress(Archive(pack),pack.size);
+        }
+        public bool Space(Model model) {
+            return Machine.FreeDisk*Hardware.GiB>Missing(model)+200*1024*1024;
+        }
+        public void Delete(Model model) {
+            foreach(var file in model.files) {
+                var path=Local(model,file);
+                if (File.Exists(path)) File.Delete(path);
+                if (File.Exists(path+".part")) File.Delete(path+".part");
+            }
+            var runtime=Runtime(model);
+            if(!Model.All.Any(m=>Runtime(m)==runtime && Downloaded(m)>0)) {
+                if(File.Exists(Archive(runtime))) File.Delete(Archive(runtime));
+                if(File.Exists(Archive(runtime)+".part")) File.Delete(Archive(runtime)+".part");
+            }
+        }
+        public void Install(Model model,IProgress<string> progress,CancellationToken cancel) {
+            var pack=Runtime(model);
+            progress.Report("Загрузка llama.cpp");
+            Transfer.Download(pack.browser_download_url,Archive(pack),pack.size,pack.Hash,
+                bytes=>progress.Report("llama.cpp  ·  "+(int)(100*bytes/pack.size)+"%"),cancel);
+            long previous=0;
+            foreach(var file in model.files) {
+                Transfer.Download(model.Url(file),Local(model,file),file.size,file.digest,bytes=>{
+                    long amount=previous+bytes;
+                    progress.Report(bytes==file.size?"Проверяю SHA-256…":
+                        Hardware.Bytes(amount)+" из "+Hardware.Bytes(model.Size)+"  ·  "+(100*amount/model.Size)+"%");
+                },cancel);
+                previous+=file.size;
+            }
+        }
+        // Keep verified weights open, denying writes/deletion until the server exits.
+        public void LockWeights(Model model,List<FileStream> locks,CancellationToken cancel) {
+            foreach(var file in model.files) {
+                cancel.ThrowIfCancellationRequested();
+                var input=File.OpenRead(Local(model,file));
+                locks.Add(input);
+                if(input.Length!=file.size || Transfer.Digest(input,cancel)!=file.digest)
+                    throw new InvalidDataException("Проверка модели не пройдена. Удали её и скачай заново.");
+            }
+        }
+        static readonly Regex Allowed=new Regex(@"\A(?:llama-server\.exe|(?:ggml(?:-base|-vulkan|-cpu-[a-zA-Z0-9_-]+)?|libomp|llama(?:-common|-server-impl)?|mtmd)\.dll|LICENSE-LLVM-OpenMP)\z");
+        public string Prepare(RuntimePack pack,CancellationToken cancel) {
+            var folder=Path.Combine(root,"engine-"+Guid.NewGuid().ToString("N"));
+            try {
+                using(var input=File.OpenRead(Archive(pack))) {
+                    if(input.Length!=pack.size || Transfer.Digest(input,cancel)!=pack.Hash)
+                        throw new InvalidDataException("Ошибка проверки llama.cpp. Повтори загрузку.");
+                    input.Position=0;
+                    Directory.CreateDirectory(folder);
+                    using(var zip=new ZipArchive(input,ZipArchiveMode.Read))
+                        foreach(var entry in zip.Entries) {
+                            if(!Allowed.IsMatch(entry.Name)) continue;
+                            cancel.ThrowIfCancellationRequested();
+                            using(var output=File.Open(Path.Combine(folder,entry.Name),FileMode.CreateNew,FileAccess.Write))
+                            using(var origin=entry.Open()) origin.CopyTo(output);
+                        }
+                }
+                if (!File.Exists(Path.Combine(folder,"llama-server.exe"))) throw new InvalidDataException();
+                return folder;
+            } catch {Discard(folder);throw;}
+        }
+        public void Discard(string folder) {
+            try {
+                if (folder==null || Path.GetDirectoryName(folder)!=root || !Regex.IsMatch(Path.GetFileName(folder),@"\Aengine-[a-f0-9]{32}\z")
+                    || !Directory.Exists(folder) || (File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0) return;
+                foreach(string file in Directory.GetFiles(folder))
+                    if (Allowed.IsMatch(Path.GetFileName(file))) File.Delete(file);
+                Directory.Delete(folder,false);
+            } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        }
+    }
+}

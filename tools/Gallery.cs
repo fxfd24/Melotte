@@ -118,6 +118,7 @@ namespace Orbit {
                     dc.DrawImage(shot,new Rect(32,32,Wide,OptionsTall));
                 }),Path.Combine(docs,names[i]+".png"));
             }
+            prefs.Brain="rules";AssistantStatus(null);
             GalleryState(Page.Agent);
             phraseBox.Text="Открой Telegram, чат с Сашей и напиши ему привет как дела";
             for(int i=0;i<2;i++) {
@@ -126,11 +127,62 @@ namespace Orbit {
                     contactBox.Text="@example_user";
                 }
                 var shot=View(2);
-                SavePng(Paint(458,488,2,delegate(DrawingContext dc) {
-                    Backdrop(dc,458,488,i+1);
+                SavePng(Paint(458,544,2,delegate(DrawingContext dc) {
+                    Backdrop(dc,458,544,i+1);
                     dc.DrawImage(shot,new Rect(32,32,Wide,OptionsTall));
                 }),Path.Combine(docs,i==0?"agent.png":"draft.png"));
             }
+            GalleryState(Page.Time);
+            prefs.Brain="mini";
+            GalleryState(Page.Agent);EditCommand();
+            phraseBox.Text="Засеки 12 минут";
+            var mini=View(2);
+            SavePng(Paint(458,544,2,delegate(DrawingContext dc) {
+                Backdrop(dc,458,544,2);dc.DrawImage(mini,new Rect(32,32,Wide,OptionsTall));
+            }),Path.Combine(docs,"mini.png"));
+            ClosePanel();
+            var current=new Center(this);
+            var example=new Skill {Name="Время писать",Code="volume:20|timer:25",Enabled=true};
+            Book.Items.Add(example);
+            prefs.LearnSkills=true;
+            foreach(Section section in new[]{Section.Models,Section.Skills,Section.Updates}) {
+                var shot=RenderCenter(current,section,2);
+                SavePng(Paint(970,736,2,delegate(DrawingContext dc) {
+                    Backdrop(dc,970,736,(int)section+1);
+                    dc.DrawImage(shot,new Rect(40,40,890,656));
+                }),Path.Combine(docs,section.ToString().ToLowerInvariant()+".png"));
+            }
+            current.Close();
+            var skillFrames=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"skills");
+            Directory.CreateDirectory(skillFrames);
+            var panel=Paint(680,384,1,delegate(DrawingContext dc){
+                Backdrop(dc,680,384,1);
+                Label(dc,"Orbit",37,33,23,"#F5F8FF",true);
+                Label(dc,"Новый навык",36,78,36,"#FFFFFF",true);
+                Label(dc,"Три повтора. Теперь можно сказать «Время писать».",38,136,18,"#D5E4F9",false);
+            });
+            compactText.Text="18:42";
+            var sw=new Spring(156);var sh=new Spring(42);
+            for(int i=0;i<100;i++) {
+                if(i==13) {SkillCreated(example);sw.Target=306;sh.Target=66;}
+                if(i==86) {ClearBanner();sw.Target=156;sh.Target=42;}
+                sw.Step(1.0/20,true);sh.Step(1.0/20,true);
+                width.Value=sw.Value;height.Value=sh.Value;LayoutSurface();
+                var view=View(1);
+                var frame=Paint(680,384,1,delegate(DrawingContext dc){
+                    dc.DrawImage(panel,new Rect(0,0,680,384));
+                    dc.DrawImage(view,new Rect(143,Math.Round(223-sh.Value*.5),Wide,OptionsTall));
+                    double t=Math.Max(0,Math.Min(1,Math.Min((i-24)/10.0,(81-i)/8.0)));
+                    dc.PushOpacity(t);
+                    dc.DrawRoundedRectangle(Artwork.Ink("#CB101729"),null,new Rect(116,286,448,53),17,17);
+                    Label(dc,"Громкость 20%",144,300,17,"#9AF0D1",true);
+                    Label(dc,"+",318,300,17,"#E6E7FF",true);
+                    Label(dc,"Таймер на 25 мин",385,300,17,"#BCA6FF",true);
+                    dc.Pop();
+                });
+                SavePng(frame,Path.Combine(skillFrames,i.ToString("000")+".png"));
+            }
+            Book.Clear();prefs.LearnSkills=false;
             GalleryState(Page.Time);
             ClosePanel();
             compactText.Text="18:42";

@@ -14,7 +14,6 @@ using System.Windows.Media.Imaging;
 
 [assembly: AssemblyTitle("Orbit — установка и удаление")]
 [assembly: AssemblyProduct("Orbit")]
-[assembly: AssemblyVersion("1.0.0.0")]
 
 namespace Orbit
 {
@@ -46,6 +45,17 @@ namespace Orbit
                     }
                     bool removing = Install.Removing || args.Contains("--remove");
                     bool installed = Install.Installed;
+                    if (!removing && args.Contains("--upgrade"))
+                    {
+                        // Let the instance that opened this window finish saving and releasing its mutex.
+                        for (var i = 0; i < 50; i++)
+                        {
+                            Mutex gate;
+                            if (!Mutex.TryOpenExisting(@"Local\Orbit.Island.App.1", out gate)) break;
+                            gate.Dispose();
+                            Thread.Sleep(100);
+                        }
+                    }
                     return app.Run(new Setup(removing, installed, installed && Install.OnDesktop));
                 }
             }

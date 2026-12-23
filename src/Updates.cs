@@ -1,0 +1,209 @@
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using System.Diagnostics;
+using Microsoft.Win32;
+
+namespace Orbit {
+    partial class Island {
+        Release release;
+        double nextUpdate;
+        CancellationTokenSource updateCheck,updateFetch,artFetch;
+        string updateStatus,prepared,newsPath;
+        bool newsBalloon;
+        internal void ScheduleUpdate() {
+            if(!prefs.AutoUpdates || checking) return;
+            if(nextUpdate==0) nextUpdate=Now+25+new Random().Next(60);
+            if(Now<nextUpdate || updateCheck!=null || updateFetch!=null) return;
+            CheckUpdate(false);
+        }
+        async void CheckUpdate(bool manual) {
+            if(checking || updateCheck!=null || updateFetch!=null) return;
+            nextUpdate=Now+6*3600;
+            var cts=updateCheck=new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            updateStatus="Проверяю стабильную версию…";
+            if(center!=null) center.RefreshUpdate();
+            try {
+                var found=await Task.Run(()=>Release.Check(cts.Token),cts.Token);
+                cts.Token.ThrowIfCancellationRequested();
+                if (release==null || release.Number!=found.Number) {
+                    if(artFetch!=null) artFetch.Cancel();
+                    newsPath=prepared=null;
+                }
+                release=found.Available?found:null;
+                updateStatus=release==null?"У тебя последняя версия":"Доступна версия "+found.Number;
+                if(release!=null && prefs.AutoUpdates && !manual && prefs.SkipVersion!=found.Number && prefs.LastNotice!=found.Number) {
+                    prefs.LastNotice=found.Number;Save();
+                    if(!expanded && !hidden && !alarm && !fullScreen && !hasBanner) {
+                        Banner("drop","Доступен Orbit "+found.Number,found.notes.title,9);
+                        bannerLink=Section.Updates;
+                    }
+                    Balloon("Доступен Orbit "+found.Number,found.notes.title+"  ·  Посмотреть изменения");
+                    newsBalloon=true;
+                }
+            } catch(System.Security.Cryptography.CryptographicException) {
+                updateStatus="Не удалось подтвердить подпись. Файл отклонён.";
+            } catch(InvalidDataException) {updateStatus="Описание выпуска повреждено. Повтори проверку позже.";}
+            catch(Exception) {updateStatus="Не удалось проверить версию. Проверь интернет.";}
+            finally {
+                updateCheck=null;cts.Dispose();
+                if(center!=null) center.RefreshUpdate();
+            }
+        }
+        async void FetchNews(Release source) {
+            if(checking || source==null || artFetch!=null || newsPath!=null) return;
+            var cts=artFetch=new CancellationTokenSource(TimeSpan.FromMinutes(2));
+            try {
+                string path=await Task.Run(()=>source.Fetch(Release.Art,null,cts.Token),cts.Token);
+                if(!cts.IsCancellationRequested && source==release) {
+                    newsPath=path;
+                    if(center!=null) center.RefreshUpdate();
+                }
+            } catch(Exception) { /* Signed text is available even when illustrations are offline. */ }
+            finally {
+                artFetch=null;cts.Dispose();
+                if(source!=release && center!=null && center.IsVisible && release!=null && newsPath==null) center.RefreshUpdate();
+            }
+        }
+        async void GetUpdate() {
+            if(checking || release==null || !release.Available || updateCheck!=null) return;
+            if(updateFetch!=null) {updateFetch.Cancel();return;}
+            var source=release;
+            bool setup=Release.Installed;
+            if(prepared==source.Number) {
+                try {
+                    if(setup) {
+                        if(MessageBox.Show(center,"Orbit закроется и запустит установщик "+source.Number+". Настройки и навыки сохранятся. Таймер, секундомер и полка сбросятся. Продолжить?",
+                            "Установить обновление?",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
+                        using(var verified=source.VerifyBinary(true)) {
+                            Process.Start(new ProcessStartInfo(verified.Name){UseShellExecute=false,WorkingDirectory=source.DirectoryName,Arguments="--upgrade"});
+                        }
+                        Close();
+                    } else {
+                        var picker=new SaveFileDialog {Filter="Приложение Orbit|*.exe",FileName="Orbit-"+source.Number+".exe",DefaultExt=".exe",OverwritePrompt=true};
+                        if(picker.ShowDialog(center)!=true) return;
+                        using(var verified=source.VerifyBinary(false))
+                        using(var copy=File.Open(picker.FileName,FileMode.CreateNew,FileAccess.Write)) verified.CopyTo(copy);
+                        updateStatus="Копия сохранена. Закрой Orbit и открой новый файл.";
+                        if(center!=null) center.RefreshUpdate();
+                    }
+                } catch(IOException) {updateStatus="Файл занят или изменён. Выбери новое имя и повтори.";prepared=null;}
+                catch(Exception) {updateStatus="Проверка или запуск не удались. Скачай обновление ещё раз.";prepared=null;}
+                if(center!=null) center.RefreshUpdate();
+                return;
+            }
+            var cts=updateFetch=new CancellationTokenSource(TimeSpan.FromMinutes(10));
+            updateStatus="Скачиваю обновление…";
+            if(center!=null) center.RefreshUpdate();
+            try {
+                var total=setup?source.installer.size:source.portable.size;
+                var progress=new Progress<long>(n=>{
+                    if(updateFetch!=cts) return;
+                    updateStatus=n==total?"Проверяю SHA-256 и версию…":"Скачиваю   ·   "+(100*n/total)+"%";
+                    if(center!=null) center.UpdateProgress(updateStatus);
+                });
+                await Task.Run(delegate {
+                    source.Fetch(setup?Release.Setup:Release.Portable,((IProgress<long>)progress).Report,cts.Token);
+                    using(var file=source.VerifyBinary(setup)) {}
+                },cts.Token);
+                cts.Token.ThrowIfCancellationRequested();
+                updateStatus="Подпись, SHA-256 и версия проверены";
+                prepared=source.Number;
+            } catch(Exception) {updateStatus=cts.IsCancellationRequested?"Загрузка остановлена.":"Файл не загружен или не прошёл проверку.";}
+            finally {updateFetch=null;cts.Dispose();if(center!=null) center.RefreshUpdate();}
+        }
+        sealed partial class Center {
+            readonly DispatcherTimer artworkTick=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(160)};
+            BitmapSource[] frames;
+            Image artImage;
+            int artIndex,story;
+            string storyVersion;
+            TextBlock updateLine;
+            void AnimateNews(object sender,EventArgs e) {
+                if(!IsVisible || WindowState==WindowState.Minimized || frames==null || frames.Length<2) return;
+                artImage.Source=frames[++artIndex%frames.Length];
+            }
+            void StopNews() {
+                artworkTick.Stop();artworkTick.Tick-=AnimateNews;
+                if(artImage!=null) artImage.Source=null;
+                artImage=null;frames=null;
+            }
+            internal void RefreshUpdate() {if(!gone && active==Section.Updates) Page(active,false);}
+            internal void UpdateProgress(string text){if(active==Section.Updates && !gone && updateLine!=null) updateLine.Text=text;}
+            void LoadImages(int index,bool newer) {
+                try {
+                    if(newer && host.newsPath==null) {host.FetchNews(host.release);return;}
+                    using(var input=newer?(Stream)File.OpenRead(host.newsPath):Embedded.Open("Art")) {
+                        if(newer && Transfer.Digest(input,CancellationToken.None)!=host.release.art.sha256) return;
+                        input.Position=0;
+                        frames=News.Images(input,index);
+                    }
+                    if(frames.Length==0) return;
+                    artIndex=0;
+                    artImage.Source=frames[0];
+                    if(frames.Length>1 && host.Motion && !host.checking) {
+                        artworkTick.Tick+=AnimateNews;artworkTick.Start();
+                    }
+                } catch(Exception) {frames=null;}
+            }
+            void UpdatesPage() {
+                bool newer=host.release!=null && host.release.Available;
+                var news=newer?host.release.notes:News.Installed;
+                if(storyVersion!=news.version) {storyVersion=news.version;story=0;}
+                Heading("Обновления","Установлен Orbit "+ReleaseInfo.Version+"   ·   Стабильный канал   ·   Windows x64");
+                var top=Card(body,37,77,newer?Artwork.Ink("#163039"):card);
+                string state=host.updateStatus??"Проверяй обновления здесь";
+                updateLine=UI.Text(top,state,16,12,394,15,UI.White,true);
+                updateLine.ToolTip=state;updateLine.IsHitTestVisible=true;
+                UI.Text(top,newer?"Описание выпуска подписано разработчиком":"Установку всегда запускаешь ты",16,39,385,13,UI.Grey);
+                if(newer) {
+                    bool ready=host.prepared==news.version;
+                    string label=host.updateFetch!=null?"Остановить":ready?(Release.Installed?"Установить":"Сохранить копию"):
+                        "Скачать  "+Hardware.Bytes(Release.Installed?host.release.installer.size:host.release.portable.size);
+                    Btn(top,419,18,202,label,host.GetUpdate,true,null,41).IsEnabled=host.updateCheck==null;
+                } else Btn(top,438,18,184,"Проверить",delegate{host.CheckUpdate(true);},true,null,41).IsEnabled=host.updateCheck==null;
+                UI.Text(body,"Orbit "+news.version+"   /   "+news.title,3,132,516,19,UI.White,true);
+                DateTime date;
+                string printed=DateTime.TryParseExact(news.date,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None,out date)?date.ToString("d MMM yyyy",Russian):news.date;
+                UI.Text(body,printed,513,136,125,14,UI.Dim,false,TextAlignment.Right);
+                var feature=news.highlights[story];
+                var art=UI.Panel(body,0,180,302,223,18,card);
+                var image=artImage=new Image {Stretch=System.Windows.Media.Stretch.Uniform,Source=host.logo,Margin=new Thickness(5)};
+                System.Windows.Media.RenderOptions.SetBitmapScalingMode(image,System.Windows.Media.BitmapScalingMode.HighQuality);
+                UI.Name(image,feature.alt);art.Child=image;
+                LoadImages(story,newer);
+                var description=new StackPanel {Width=312};
+                description.Children.Add(new TextBlock{Text=feature.title,TextWrapping=TextWrapping.Wrap,FontSize=18,
+                    FontWeight=FontWeights.SemiBold,Foreground=cyan,Margin=new Thickness(0,0,0,9)});
+                description.Children.Add(new TextBlock{Text=feature.body,TextWrapping=TextWrapping.Wrap,FontSize=14,LineHeight=20,Foreground=UI.White});
+                description.Children.Add(new TextBlock{Text=feature.example,TextWrapping=TextWrapping.Wrap,FontSize=14,LineHeight=20,Foreground=UI.Grey,Margin=new Thickness(0,12,0,4)});
+                var details=UI.Put(body,new ScrollViewer{Width=322,Height=269,Content=description,
+                    VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled},319,176);
+                details.ToolTip="Примеры использования";
+                int count=news.highlights.Length;
+                UI.Symbol(body,3,413,37,"back","Назад",delegate{story=(story+count-1)%count;Page(active);},UI.White,line);
+                UI.Text(body,(story+1)+"  /  "+count,49,421,72,15,UI.White,true,TextAlignment.Center);
+                Btn(body,135,413,166,"Дальше",delegate{story=(story+1)%count;Page(active);});
+                UI.Panel(body,1,466,638,1,0,line);
+                Btn(body,0,483,208,host.prefs.AutoUpdates?"Автопроверка вкл.":"Автопроверка выкл.",delegate{
+                    host.prefs.AutoUpdates=!host.prefs.AutoUpdates;host.Save();
+                    if(!host.prefs.AutoUpdates && host.updateCheck!=null) host.updateCheck.Cancel();
+                    host.nextUpdate=0;RefreshUpdate();
+                },false,host.prefs.AutoUpdates?cyan:UI.Grey);
+                if(newer) Btn(body,219,483,212,host.prefs.SkipVersion==news.version?"Напоминать снова":"Пропустить выпуск",delegate{
+                    host.prefs.SkipVersion=host.prefs.SkipVersion==news.version?"":news.version;
+                    host.prefs.LastNotice="";host.Save();RefreshUpdate();
+                },false,UI.Grey);
+                Btn(body,444,483,196,"Открыть в блоге",delegate{Link(Release.Home+"blog/"+news.version+"/");});
+                if(newer) Btn(body,0,530,208,"Проверить ещё раз",delegate{host.CheckUpdate(true);},false,UI.Grey,32).IsEnabled=host.updateFetch==null && host.updateCheck==null;
+                UI.Text(body,Release.Installed?"Установка для этого пользователя":"Переносная версия   ·   сохраняется отдельно",newer?220:3,537,414,13,UI.Grey);
+            }
+        }
+    }
+}

@@ -2,8 +2,7 @@ name: Windows x64
 
 "on":
   push:
-    branches: [main]
-    tags: ['v*']
+    branches: ['**']
   pull_request:
 
 permissions:
@@ -29,10 +28,20 @@ jobs:
       - name: Build the installer
         run: .\installer\build.ps1 -Check
 
+      - name: Install, update, roll back and remove in an isolated profile
+        run: .\tools\Roundtrip.ps1
+
+      - name: Check release articles, gallery, blog and local links
+        run: |
+          node --check site/static/site.js
+          if ($LASTEXITCODE) {throw 'Site JavaScript check failed'}
+          python -X utf8 site/build.py
+
       - name: Collect Windows binaries and SHA-256 checksums
         run: |
           Copy-Item -LiteralPath .\Orbit.exe -Destination .\dist\Orbit.exe -Force
-          $lines = foreach ($file in 'Orbit-Setup.exe', 'Orbit.exe') {
+          Copy-Item -LiteralPath .\build\Orbit-News.zip -Destination .\dist\Orbit-News.zip -Force
+          $lines = foreach ($file in 'Orbit-Setup.exe', 'Orbit.exe', 'Orbit-News.zip') {
             $item = Get-Item -LiteralPath ".\dist\$file"
             if ($item.Length -eq 0) { throw "$file is empty" }
             $hash = Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256
@@ -47,25 +56,5 @@ jobs:
           path: |
             dist/Orbit-Setup.exe
             dist/Orbit.exe
+            dist/Orbit-News.zip
             dist/SHA256SUMS.txt
-
-  release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: windows-2025
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: Orbit-Windows-x64
-
-      - name: Publish the tested binaries
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $tag = $env:GITHUB_REF_NAME
-          $url = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/download/$([uri]::EscapeDataString($tag))"
-          $notes = "[Скачать установщик для Windows x64]($url/Orbit-Setup.exe) · [Запустить без установки]($url/Orbit.exe) · [SHA-256]($url/SHA256SUMS.txt)"
-          gh release create $tag Orbit-Setup.exe Orbit.exe SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --verify-tag --title "Orbit $tag" --notes $notes --generate-notes

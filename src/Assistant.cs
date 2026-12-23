@@ -9,10 +9,10 @@ using System.Threading;
 
 namespace Orbit {
     partial class Island {
-        const double AssistantTall=424;
+        const double AssistantTall=480;
         Canvas assistant,commandPage,reviewPage;
         TextBlock agentHint,reviewTitle,preview,agentShortcut;
-        Button microphone,interpret,analyze,applyPlan;
+        Button microphone,interpret,analyze,applyPlan,modeButton,skillButton,sample;
         TextBox phraseBox,contactBox,draftBox;
         CheckBox remember;
         Border addressPanel,draftPanel;
@@ -20,6 +20,10 @@ namespace Orbit {
         IntPtr previousApp,commandTarget;
         VoiceInput speech;
         CancellationTokenSource downloading,ai;
+        ModelStore modelStore;
+        LocalBrain brain;
+        ModelStore Models {get{return modelStore??(modelStore=new ModelStore(Hardware.Detect()));}}
+        LocalBrain Brain {get{return brain??(brain=new LocalBrain(Models));}}
         string original,planned,description;
         ChatDraft draft;
         Action localAction;
@@ -51,31 +55,38 @@ namespace Orbit {
                     Plan(s,false);
                 };
             }
-            assistant=UI.Box(dashboard,17,54,360,360);
+            assistant=UI.Box(dashboard,17,54,360,414);
             UI.Symbol(assistant,0,0,32,"back","Назад",delegate {
                 if (reviewPage.Visibility==Visibility.Visible) EditCommand();
                 else Switch(lastPage);
             });
             UI.Text(assistant,"Ассистент",39,0,142,21,UI.White,true);
             agentShortcut=UI.Text(assistant,voiceKey?"Ctrl + Alt + Пробел":"Сочетание занято",185,7,168,13,UI.Grey,false,TextAlignment.Right);
-            commandPage=UI.Box(assistant,0,42,360,307);
+            modeButton=UI.Button(assistant,0,43,229,37,"Orbit Mini","Режим работы и каталог моделей",delegate{OpenCenter(Section.Models);},UI.Well);
+            modeButton.Foreground=Accent;
+            skillButton=UI.Button(assistant,236,43,124,37,"Навыки","Открыть навыки",delegate{OpenCenter(Section.Skills);},UI.Well);
+            commandPage=UI.Box(assistant,0,93,360,307);
             Border input;
             phraseBox=Edit(commandPage,0,86,900,"Введи команду",out input);
-            placeholder=UI.Text(commandPage,"Например, «открой блокнот»",14,31,325,15,UI.Dim);
+            placeholder=UI.Text(commandPage,"",14,31,325,15,UI.Dim);
             phraseBox.TextChanged+=delegate{UI.Show(placeholder,phraseBox.Text.Length==0);};
             phraseBox.PreviewKeyDown+=delegate(object s,KeyEventArgs e) {
                 if (e.Key==Key.Return) {e.Handled=true;Plan(phraseBox.Text,false);}
             };
             microphone=UI.Button(commandPage,0,98,220,43,"Голос","Распознавание речи на компьютере",Talk,UI.Soft);
-            interpret=UI.Button(commandPage,228,98,132,43,"Через ИИ","Запрос к локальной модели qwen3.5:4b в Ollama",Interpret,UI.Well);
+            interpret=UI.Button(commandPage,228,98,132,43,"Модели","Выбрать локальную модель",delegate{
+                if (ai!=null || Model.Neural(prefs.Brain)) Interpret(); else OpenCenter(Section.Models);
+            },UI.Well);
             agentHint=UI.Text(commandPage,"",5,152,352,13,UI.Grey);
             agentHint.TextWrapping=TextWrapping.Wrap;
             agentHint.Height=52;
             UI.Button(commandPage,0,211,172,33,"Таймер на 10 минут","Пример команды",delegate{Example("Таймер на 10 минут");},UI.Well);
-            UI.Button(commandPage,180,211,180,33,"Черновик Telegram","Пример команды",delegate{Example("Напиши Саше: привет как дела");},UI.Well);
+            sample=UI.Button(commandPage,180,211,180,33,"","Пример команды",delegate{
+                Example(Model.PC(prefs.Brain)?"Напиши Саше: привет как дела":"Покажи загрузку процессора");
+            },UI.Well);
             analyze=UI.Button(commandPage,0,257,360,45,"Проверить команду","Предпросмотр команды",delegate{Plan(phraseBox.Text,false);},Accent);
             analyze.Foreground=UI.Dark;analyze.FontSize=15;
-            reviewPage=UI.Box(assistant,0,42,360,307);
+            reviewPage=UI.Box(assistant,0,93,360,307);
             reviewTitle=UI.Text(reviewPage,"",4,0,352,15,UI.White,true);
             contactBox=Edit(reviewPage,29,44,40,"Публичное имя @username или номер с +",out addressPanel);
             addressText=UI.Text(reviewPage,"@username или +номер телефона",14,40,325,15,UI.Grey);
@@ -102,16 +113,24 @@ namespace Orbit {
             phraseBox.Text=phrase;phraseBox.Focus();phraseBox.SelectAll();
         }
         void AssistantStatus(string text) {
+            bool pc=Model.PC(prefs.Brain),neural=Model.Neural(prefs.Brain);
+            modeButton.Content=(pc?"ПК  ·  ":"Островок  ·  ")+Model.Display(prefs.Brain);
+            modeButton.IsEnabled=skillButton.IsEnabled=ai==null && !speech.Busy;
+            skillButton.Content=Book.Items.Count==0?"Навыки":"Навыки  ·  "+Book.Items.Count;
+            sample.Content=pc?"Черновик Telegram":"Загрузка ПК";
+            placeholder.Text=pc?"Например, «открой блокнот»":"Например, «засеки 12 минут»";
             bool installed=VoicePack.Ready;
             microphone.Content=downloading!=null?"Отменить загрузку":speech.Recording?"●  Завершить запись":speech.Busy?"Отменить":
                 installed?"Говорить":"Скачать голос · 61 МБ";
             microphone.Foreground=speech.Recording?Artwork.Ink("#FFAA98"):Accent;
-            interpret.Content=ai==null?"Через ИИ":"Отмена";
+            interpret.Content=ai!=null?"Отмена":neural?"Через ИИ":"Модели";
+            UI.Name(interpret,ai!=null?"Отменить запрос":neural?"Спросить "+Model.Display(prefs.Brain):"Выбрать локальную модель");
             interpret.IsEnabled=!speech.Busy;
             microphone.IsEnabled=ai==null;
             analyze.IsEnabled=phraseBox.IsEnabled=!speech.Busy && ai==null;
-            agentHint.Text=text??(installed?"Микрофон включается по нажатию на 12 секунд. Нажми ещё раз, чтобы закончить раньше.":
-                "Введи команду или скачай Vosk для русской речи. Распознавание работает без интернета.");
+            agentHint.Text=text??(!pc?"Таймер, плеер, звук и разделы Orbit работают сразу. Для программ и Telegram открой «Модели».":
+                neural?"Простые команды распознаю сразу. Сложные фразы разберу на этом ПК. Выполню после проверки.":
+                "Назови приложение или попроси написать в Telegram. Перед действием покажу, что сделаю.");
         }
         void OpenAssistant(bool listen) {
             if (expanded && page==Page.Agent && speech.Busy) {Talk();return;}
@@ -130,10 +149,12 @@ namespace Orbit {
             draft=null;planned=original=description=null;
             phraseBox.Clear();draftBox.Clear();contactBox.Clear();
             reviewTitle.Text=preview.Text="";localAction=null;
+            reviewBrain=null;
             UI.Show(reviewPage,false);UI.Show(commandPage,true);
         }
         void EditCommand() {
             draft=null;localAction=null;
+            reviewBrain=null;
             UI.Show(reviewPage,false);UI.Show(commandPage,true);
             AssistantStatus(null);
             phraseBox.Focus();phraseBox.CaretIndex=phraseBox.Text.Length;
@@ -163,50 +184,57 @@ namespace Orbit {
             }
             speech.Start();
         }
+        string reviewBrain;
         async void Interpret() {
             if (ai!=null) {ai.Cancel();return;}
-            if (speech.Busy) return;
+            if (speech.Busy || !Model.Neural(prefs.Brain)) return;
             string value=phraseBox.Text.Trim();
-            if (value.Length==0) {AssistantStatus("Введи фразу. Нужна модель qwen3.5:4b в локальном Ollama.");return;}
+            if (value.Length==0) {AssistantStatus("Введи фразу для локальной модели.");return;}
+            if(ChatDraft.Parse(value)!=null) {Plan(value,false);return;}
             var cts=ai=new CancellationTokenSource();
             AssistantStatus("Разбираю команду на этом ПК…");
-            string result=null;
-            try {result=await LocalCommands.Interpret(value,cts.Token);}
+            string result=null,error=null;
+            string chosen=prefs.Brain;
+            var progress=new Progress<string>(message=>{if(ai==cts && expanded && page==Page.Agent) AssistantStatus(message);});
+            try {result=await Brain.Interpret(chosen,value,progress,cts.Token);}
+            catch (System.IO.InvalidDataException ex) {error=ex.Message;}
             catch (Exception) {}
             bool cancelled=cts.IsCancellationRequested;
             ai=null;cts.Dispose();
             if (page!=Page.Agent || !expanded) return;
-            if (cancelled) AssistantStatus("Отменено.");
-            else if (result==null) AssistantStatus("Нужен Ollama с моделью qwen3.5:4b на этом ПК. Обычные команды работают без него.");
+            if (cancelled || prefs.Brain!=chosen || phraseBox.Text.Trim()!=value) AssistantStatus("Отменено.");
+            else if (result==null) AssistantStatus(error??"Модель недоступна. Проверь файлы и свободную память в разделе «Модели».");
             else if (result.Length==0) AssistantStatus("Не удалось выбрать команду. Уточни фразу.");
             else {AssistantStatus(null);Plan(result,true);}
         }
         void Plan(string command,bool model) {
-            if (speech.Busy || ai!=null) return;
+            if (speech.Busy || ai!=null || page!=Page.Agent) return;
             planned=command.Trim();original=phraseBox.Text;
             if (planned.Length==0) {AssistantStatus("Сначала напиши или произнеси команду.");return;}
-            string simple=planned.TrimEnd('.','?','!').ToLowerInvariant();
-            int minutes=LocalCommands.Minutes(simple);
-            draft=ChatDraft.Parse(planned);
+            if (planned.Length>900) {AssistantStatus("Сократи фразу до 900 символов.");return;}
+            bool pc=Model.PC(prefs.Brain);
+            reviewBrain=prefs.Brain;
+            draft=pc && !model?ChatDraft.Parse(planned):null;
             bool chat=draft!=null;
             localAction=null;description=null;
             if (!chat) {
-                if (minutes>0) {
-                    description="Запустить таймер на "+minutes+" мин. Текущий таймер сбросится.";
-                    localAction=delegate {watch=false;SetMinutes(minutes,true);TimeMode();ToggleTime();Switch(Page.Time);};
-                } else if (simple=="тише" || simple=="громче" || simple=="сделай потише" || simple=="сделай погромче") {
-                    int diff=simple.EndsWith("тише")?-5:5;
-                    description=diff<0?"Уменьшить громкость на 5%":"Увеличить громкость на 5%";
-                    localAction=delegate {devices.SetVolume(devices.Volume+diff);};
-                } else if (simple=="следующий трек") {description="Переключить трек";localAction=media.Next;}
-                else if (simple=="пауза" || simple=="поставь на паузу") {
-                    description="Поставить воспроизведение на паузу";
-                    localAction=delegate {if (media.Playing) media.Toggle();};
+                var skill=model?null:Book.Lookup(planned);
+                if (skill!=null) {
+                    if(skill.PC && !pc) {AssistantStatus("Этот навык открывает приложение. Выбери режим ПК в разделе «Модели».");return;}
+                    if(!PrepareSkill(skill)) {AssistantStatus("Шаг навыка недоступен. Открой «Навыки» и проверь его.");return;}
                 } else {
-                    try {description=DesktopActions.Describe(planned,commandTarget);} catch (Exception) {}
+                    string intent=Mini.Intent(planned);
+                    bool desktopFirst=pc && System.Text.RegularExpressions.Regex.IsMatch(Mini.Clean(planned),
+                        @"^(?:открой|запусти|переключись|найди|напечатай|поищи|введи|покажи окно|загугли|вставь)\b");
+                    if(desktopFirst && (intent==null || intent=="other" || intent=="player" || intent=="stats" || intent=="time"))
+                        description=DesktopActions.Describe(planned,commandTarget);
+                    if(description==null && intent!=null) PrepareIsland(intent);
+                    if(description==null && pc && !desktopFirst) description=DesktopActions.Describe(planned,commandTarget);
                 }
                 if (String.IsNullOrWhiteSpace(description)) {
-                    AssistantStatus("Не понял команду. Уточни фразу или используй Qwen через локальный Ollama.");
+                    if(!model && Model.Neural(prefs.Brain)) {Interpret();return;}
+                    AssistantStatus(pc?"Не понял команду. Попробуй «открой блокнот» или «напиши Дане привет».":
+                        "Сейчас управляю островком. Попробуй «таймер на 10 минут». Для приложений выбери режим ПК в «Моделях».");
                     return;
                 }
             }
@@ -215,7 +243,7 @@ namespace Orbit {
             UI.Show(addressText,false);
             Canvas.SetTop(draftPanel,chat?112:38);draftPanel.Height=chat?92:164;
             draftBox.IsReadOnly=!chat;
-            reviewTitle.Text=chat?"Telegram   ·   "+(draft.Instrumental?"Чат с ":"Кому  ")+draft.Name:model?"Предложение Qwen":"Подтверди действие";
+            reviewTitle.Text=chat?"Telegram   ·   "+(draft.Instrumental?"Чат с ":"Кому  ")+draft.Name:model?Model.Display(prefs.Brain)+"   ·   План":"Подтверди действие";
             applyPlan.Content=chat?"Открыть черновик":"Выполнить";
             if (chat) {
                 string address=checking?"":draft.Contact();
@@ -227,16 +255,17 @@ namespace Orbit {
                 applyPlan.IsEnabled=ValidDraft();
                 if (address.Length==0) contactBox.Focus();
             } else {
-                draftBox.Text=description+"\n\n"+planned;
+                draftBox.Text=description+"\n\n"+(model?"Запрос   ·   "+original:planned);
                 preview.Text="Проверь команду перед выполнением.";
                 applyPlan.IsEnabled=true;
             }
         }
         void RunPlan() {
-            if (!expanded || page!=Page.Agent || original!=phraseBox.Text || checking) return;
+            if (!expanded || page!=Page.Agent || original!=phraseBox.Text || checking || reviewBrain!=prefs.Brain) return;
             var chat=draft;var action=localAction;
             try {
                 if (chat!=null) {
+                    if(!Model.PC(prefs.Brain)) return;
                     if (!ValidDraft()) return;
                     string address=contactBox.Text.Trim();
                     string link=ChatDraft.Link(address,draftBox.Text);
@@ -249,10 +278,12 @@ namespace Orbit {
                     action();if (page==Page.Agent) ClosePanel();
                     return;
                 }
+                if(!Model.PC(prefs.Brain)) return;
                 var cmd=planned;var target=commandTarget;
                 ClosePanel();
                 string status=DesktopActions.Execute(cmd,target);
                 if (!String.IsNullOrEmpty(status)) Banner("check","Ассистент",status,3.8);
+                if (status=="Запускаю приложение.") Learn(Skill.OpenedApp(cmd));
             } catch (Exception) {
                 if (page==Page.Agent) preview.Text=chat!=null?"Не удалось открыть Telegram. Проверь установку приложения.":"Действие недоступно.";
                 else Balloon("Ассистент","Действие недоступно.");

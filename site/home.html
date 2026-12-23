@@ -1,0 +1,88 @@
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="intro">
+      <a class="release" href="@ARTICLE@"><strong>Orbit @VERSION@</strong><span>Что нового</span></a>
+      <h1>Островок<br>для <em>Windows</em></h1>
+      <p class="lead">Музыка, файлы, таймер и личный помощник у края экрана. Открывай одним нажатием, пока работаешь или учишься.</p>
+      <div class="actions">@DOWNLOAD@<a href="@EXE@">Без установки</a></div>
+      <p class="fine">Бесплатно &nbsp;·&nbsp; Windows 10 и 11 &nbsp;·&nbsp; x64</p>
+    </div>
+    <div class="preview">
+      <div id="island" class="island" role="group" aria-label="Интерактивный пример Orbit">
+        <button id="fold" aria-expanded="true" aria-controls="panes"><img src="assets/logo.png" height="31" width="31" alt=""><b id="clock">18:42</b><span id="today">пт, 14 авг</span>
+          <svg class="soundwave" aria-hidden="true" viewBox="0 0 32 24"><path d="M3 9v6m6-11v16m6-11v6m6-13v20m6-15v10"/></svg>
+          <svg class="chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>
+          <span class="sr">Свернуть или раскрыть островок</span></button>
+        <div id="panes">
+          <div class="screen" id="timer">
+            <div class="alpine"><div class="modes"><span>Таймер</span></div>
+              <div id="readout" role="timer">25:00</div>
+              <button id="play" aria-label="Запустить таймер"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="triangle" d="M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z"/><path class="bars" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button>
+              <div class="time-track"><i></i></div>
+            </div>
+            <div class="presets"><button aria-label="Убавить минуту" data-add="-1">−</button><button data-min="5">5</button><button data-min="15">15</button><button data-min="25" class="chosen">25</button><button data-min="45">45</button><button aria-label="Добавить минуту" data-add="1">+</button><button id="reset" aria-label="Сбросить таймер"><svg viewBox="0 0 24 24"><path d="M4 10A8.5 8.5 0 1 1 6 18M4 4v6h6"/></svg></button></div>
+          </div>
+          <div class="screen" id="music" hidden><div class="playing"><img src="assets/alpine.png" alt=""><div><b>Дорога к перевалу</b><span>Пример плеера</span></div></div>
+            <div class="musictrack"><i></i></div><div class="duration"><span>01:37</span><span>03:52</span></div>
+            <p>Плеером управляет Windows. Звука в демо нет.</p></div>
+          <div class="screen" id="files" hidden><strong>На полке</strong><div class="file"><b>PDF</b>План прогулки.pdf</div><div class="file"><b>JPG</b>Восход.jpg</div><p>В приложении сюда можно перетащить файлы.</p></div>
+          <div class="screen" id="system" hidden><div class="gauges"><div><b>27%</b>Процессор</div><div><b>46%</b>Память</div></div><p>В демо показаны примерные значения.</p></div>
+          <div class="volume"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg><input aria-label="Громкость в демо" id="volume" type="range" min="0" max="100" value="62"><span id="vol">62%</span></div>
+          <div class="tabs">
+            <button data-tab="music"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 9l11-2M9 17a3.4 3.1 0 1 1-6.8 0 3.4 3.1 0 1 1 6.8 0M20 15a3.4 3.1 0 1 1-6.8 0 3.4 3.1 0 1 1 6.8 0"/></svg>Плеер</button>
+            <button data-tab="timer" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M9 2h6m-3 0v3m0 8 3-3"/></svg>Время</button>
+            <button data-tab="files"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7Q2 4 5 4h4l3 3h7q3 0 3 3v7q0 3-3 3H5q-3 0-3-3ZM3 10h18"/></svg>Файлы</button>
+            <button data-tab="system"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h4l4-9 4 18 4-9h4"/></svg>Система</button>
+          </div>
+        </div>
+      </div>
+      <p class="hint">Демо · Нажми на часы или запусти таймер</p>
+    </div>
+  </div>
+</section>
+<section class="wrap section" id="features">
+  <div class="eyebrow">Каждый день</div>
+  <h2>Под рукой, пока нужно</h2>
+  <div class="grid">
+    <article><img loading="lazy" src="assets/player.png" alt="Плеер Orbit с обложкой и перемоткой">
+        <h3>Смени трек</h3><p>Крути колёсико над островком, чтобы изменить громкость. Нажми на него, чтобы поставить музыку на паузу.</p></article>
+    <article><img loading="lazy" src="assets/files.png" alt="Файлы на временной полке">
+        <h3>Перенеси файлы</h3><p>Перетащи документы на островок, открой нужное окно и забери их с полки. Оригиналы останутся на месте.</p></article>
+    <article><img loading="lazy" src="assets/system.png" alt="Загрузка процессора и оперативной памяти">
+        <h3>Проверь нагрузку</h3><p>Взгляни на загрузку процессора и памяти. Заряд ноутбука виден в верхней строке панели.</p></article>
+  </div>
+</section>
+<section class="wrap section duo">
+  <div><div class="eyebrow">Локальный помощник</div>
+    <h2>Скажи, что сделать</h2>
+    <p>Нажми <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Пробел</kbd> и попроси засечь 12 минут. Для текста Orbit Mini уже внутри. Голос включается отдельно после загрузки русского пакета Vosk.</p>
+    <p>В режиме ПК можно открыть Блокнот или подготовить сообщение в Telegram. Проверь имя и текст перед открытием чата. Отправка остаётся за тобой.</p>
+    <a class="underline" href="blog/1.1.0/">Посмотреть примеры команд</a></div>
+  <img loading="lazy" src="assets/draft.png" alt="Проверка черновика Telegram в Orbit">
+</section>
+<section class="wrap section duo reverse">
+  <div><div class="eyebrow">Твой компьютер</div><h2>Выбери модель</h2>
+    <p>В каталоге 13 моделей разного размера. Orbit оценит память, видеокарту и место на диске. Видно, что поместится на видеокарте и что можно запустить на процессоре.</p>
+    <p>Загрузку большой модели запускаешь ты. Встроенная Mini и базовые команды Windows доступны сразу.</p></div>
+  <a href="assets/models.png" aria-label="Увеличить каталог моделей"><img loading="lazy" src="assets/models.png" alt="Каталог с рекомендацией для видеокарты"></a>
+</section>
+<section class="wrap section duo">
+  <div><div class="eyebrow">Навыки</div><h2>Одна фраза вместо двух</h2>
+    <p>Включи обучение, если хочешь запоминать повторы. Трижды приглуши звук и запусти таймер. Orbit предложит готовую пару действий. Дай ей удобное имя и вызывай его голосом.</p>
+    <p>В библиотеке виден каждый шаг. Можно приостановить обучение, переименовать навык или очистить память.</p></div>
+  <picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/skills.png"><img loading="lazy" src="assets/skills.gif" alt="Появление нового навыка Время писать"></picture>
+</section>
+<section class="section wrap" id="blog">
+  <div class="section-head"><h2>Что нового</h2><a class="underline" href="blog/">Все выпуски</a></div>
+  <div class="posts">@RECENT@</div>
+</section>
+<section class="wrap section faq" id="help"><h2>Перед установкой</h2>
+  <details open><summary>Как запустить Orbit?</summary><p>Скачай Orbit-Setup.exe, открой его и нажми «Установить Orbit». Права администратора не нужны. Нажми на часы сверху или вызови панель через Ctrl + Alt + O. Для настроек нажми правой кнопкой мыши.</p></details>
+  <details><summary>Какая нужна Windows?</summary><p>Windows 10 версии 1903 или новее либо Windows 11, x64, с .NET Framework 4.8. Портативный файл запускается без установки. Голосовой пакет загружается отдельно и занимает около 145 МБ на диске.</p></details>
+  <details><summary>Что остаётся на компьютере?</summary><p>Команды и голос разбираются локально. Микрофон включается по нажатию. Настройки, выбранные модели и навыки хранятся в папке %LocalAppData%\OrbitIsland. Для загрузок и проверки обновлений нужен интернет. Поиск передаёт фразу Google, черновик открывается в Telegram.</p></details>
+  <details><summary>Как приходят обновления?</summary><p>Начиная с 1.1.0 Orbit проверяет стабильные выпуски при запуске и затем каждые шесть часов. Открой «Обновления» в настройках, прочитай изменения и выбери, когда установить. Автопроверку можно отключить. Для версии 1.0.0 один раз скачай новый установщик вручную.</p></details>
+  <details><summary>Что делать, если Windows показывает предупреждение?</summary><p>У файла пока нет сертификата издателя Windows. Скачивай Orbit из <a href="@GIT@/releases/latest">официального релиза</a> и сверяй SHA-256 с опубликованными суммами. Встроенная проверка обновлений использует отдельную подпись Orbit.</p></details>
+  <details><summary>Как убрать островок?</summary><p>Для временного скрытия нажми правой кнопкой по значку в трее. Чтобы удалить приложение, открой список установленных программ Windows и выбери Orbit. Настройки и загруженные модели остаются в профиле. Удалить модели можно в каталоге.</p></details>
+</section>
+<section class="bottom"><div class="wrap"><img width="74" height="74" src="assets/logo.png" alt=""><h2>Попробуй Orbit</h2>
+  @DOWNLOAD@<div class="fine">Версия @VERSION@ &nbsp;·&nbsp; Для Windows x64</div></div></section>

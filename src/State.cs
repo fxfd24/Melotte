@@ -19,6 +19,11 @@ namespace Orbit {
         public bool ShowVolume = true;
         public bool ShowTrack = true;
         public bool Private = true;
+        public string Brain = "mini";
+        public bool LearnSkills;
+        public bool AutoUpdates = true;
+        public string SkipVersion = "";
+        public string LastNotice = "";
         public static string PathName {
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OrbitIsland","preferences.xml"); }
         }

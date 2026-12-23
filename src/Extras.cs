@@ -60,8 +60,10 @@ namespace Orbit {
                     prefs.Private=!prefs.Private;ClearNotice();Save();MakeOptions();
                 });
             privacy.Foreground=UI.Grey;
-            hint=UI.Text(options,hotKey?"Ctrl + Alt + O    ·    Открыть Orbit":"Orbit   ·   Ctrl + Alt + O занято",6,372,253,13,UI.Grey);
-            UI.Button(options,270,365,90,35,"Выйти","Завершить Orbit",Close,UI.Soft);
+            hint=UI.Text(options,hotKey?"Ctrl + Alt + O    ·    Открыть Orbit":"Orbit   ·   Ctrl + Alt + O занято",6,401,334,13,UI.Grey);
+            UI.Button(options,0,360,104,34,"Модели","Модели и навыки",delegate{OpenCenter(Section.Models);},UI.Soft);
+            UI.Button(options,111,360,164,34,"Обновления  "+ReleaseInfo.Version,"Проверить обновления",delegate{OpenCenter(Section.Updates);},UI.Well).Foreground=Accent;
+            UI.Button(options,282,360,78,34,"Выйти","Завершить Orbit",Close,UI.Soft);
         }
         void ToggleRow(double y,string label,bool active,Action toggle,string tip,bool right=false) {
             var c=UI.Box(null,0,0,170,36);

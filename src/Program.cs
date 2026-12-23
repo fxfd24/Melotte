@@ -10,7 +10,6 @@ using System.Windows.Controls;
 [assembly: AssemblyTitle("Orbit")]
 [assembly: AssemblyDescription("Островок для Windows")]
 [assembly: AssemblyProduct("Orbit")]
-[assembly: AssemblyVersion("1.0.0.0")]
 
 namespace Orbit {
     static class Program {
@@ -107,6 +106,9 @@ namespace Orbit {
             Assert(!ChatDraft.Valid("@name&evil=1") && !ChatDraft.Valid("Саша"),"Address validation");
             Assert(ChatDraft.Link("@example_user","Новая & идея").Contains("%26"),"Encode draft");
             phraseBox.Text="Открой телеграм переписку с Сашей напиши ему привет как дела";
+            Plan(phraseBox.Text,false);
+            Assert(draft==null && reviewPage.Visibility!=Visibility.Visible,"Mini isolation");
+            prefs.Brain="rules";AssistantStatus(null);
             Snapshot("agent"); Plan(phraseBox.Text,false);
             Assert(draft!=null && draft.Name=="Сашей" && draft.Message=="Привет, как дела?","Spoken draft");
             Assert(!applyPlan.IsEnabled,"No ambiguous contact");
@@ -123,8 +125,9 @@ namespace Orbit {
             Snapshot("notice");
             alarm=true;Banner("timer","Время вышло","Нажми, чтобы закрыть",0);
             DeviceChanged();Assert(bannerTitle.Text=="Время вышло","Alarm precedence");ClearAlarm();
+            CheckRelease();CheckAgent();
             File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"check.log"),
-                "OK: timer, spring, hit area, stopwatch, shelf, system, privacy, alarm, commands, draft safety, 13 WPF renders");
+                "OK: timer, spring, shelf, privacy, alarm, commands, draft safety, Mini, models, skills, signed releases, WPF renders");
         }
     }
 }

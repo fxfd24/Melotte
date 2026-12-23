@@ -54,6 +54,8 @@ namespace Orbit {
         }
         void Banner(string icon,string title,string body,double seconds) {
             if (expanded || (alarm && icon!="timer")) return;
+            if (hasBanner && bannerLink.HasValue && !alarm && icon!="spark") return;
+            bannerLink=null;
             bool sound=(icon=="volume"||icon=="mute");
             noticeActive=icon=="bell"||icon=="phone";
             trackBanner=icon=="music";
@@ -76,6 +78,7 @@ namespace Orbit {
         void ClearAlarm() {if (alarm) {alarm=false;ClearBanner();}}
         void ClearBanner() {
             if (!hasBanner) return;
+            bannerLink=null;
             hasBanner=noticeActive=trackBanner=false;
             bannerTitle.Text=bannerBody.Text="";
             Retarget();

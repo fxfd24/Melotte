@@ -149,6 +149,13 @@ namespace Orbit {
             speech.Dispose();
             if (downloading!=null) downloading.Cancel();
             if (ai!=null) ai.Cancel();
+            if (writing!=null) writing.Cancel();
+            if (modelDownload!=null) modelDownload.Cancel();
+            if (updateCheck!=null) updateCheck.Cancel();
+            if (updateFetch!=null) updateFetch.Cancel();
+            if (artFetch!=null) artFetch.Cancel();
+            if (center!=null) center.Close();
+            if (brain!=null) brain.Dispose();
             pulse.Stop(); meterTick.Stop();
             CompositionTarget.Rendering-=RenderFrame;
             devices.Dispose();media.Dispose();notices.Dispose();
@@ -167,6 +174,7 @@ namespace Orbit {
             RefreshClock();RefreshTime();UpdateSeek();
         }
         void ClosePanel() {
+            HideToast();
             expanded=false;
             hoverDeadline=leaveDeadline=peekDeadline=0;
             hoverOpened=dragOpened=false;
@@ -227,9 +235,11 @@ namespace Orbit {
 
         void Tick() {
             double now=Now;
+            if(toast!=null && now>=toastUntil) HideToast();
             if (now>nextWindowCheck) {
                 nextWindowCheck=now+.65;
                 CheckFullscreen();
+                ScheduleUpdate();
             }
             if (countdown.FinishIfDue(now)) {
                 watch=false;TimeMode();

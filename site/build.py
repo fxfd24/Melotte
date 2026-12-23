@@ -1,0 +1,236 @@
+"""Produce a static GitHub Pages site, an Atom feed and GitHub release notes from one catalog."""
+import datetime as dt
+import html
+import json
+from pathlib import Path
+import re
+import shutil
+import sys
+import xml.etree.ElementTree as ET
+from html.parser import HTMLParser
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "site" / "dist"
+ASSETS = OUT / "assets"
+BASE = "https://fxfd24.github.io/Orbit/"
+GIT = "https://github.com/fxfd24/Orbit"
+SETUP = GIT + "/releases/latest/download/Orbit-Setup.exe"
+EXE = GIT + "/releases/latest/download/Orbit.exe"
+VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+MONTHS = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
+escape = html.escape
+
+
+def number(version):
+    if not re.fullmatch(r"(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}", version):
+        raise ValueError(f"Bad version {version}")
+    parts = tuple(map(int, version.split(".")))
+    if max(parts) >= 65535:
+        raise ValueError("Version out of range")
+    return parts
+
+
+def validate(item, sizes):
+    for field, size in sizes.items():
+        value = item[field]
+        if (not isinstance(value, str) or not value.strip() or len(value) > size
+                or any(ord(char) < 32 for char in value)):
+            raise ValueError(f"Bad release field {field}")
+
+
+def read_post(path):
+    post = json.loads(path.read_text(encoding="utf-8-sig"))
+    assert path.stem == post["version"]
+    number(path.stem)
+    dt.date.fromisoformat(post["date"])
+    validate(post, {"title": 96, "summary": 340})
+    assert 1 <= len(post["highlights"]) <= 10
+    for part in post["highlights"]:
+        validate(part, {"title": 75, "body": 520, "example": 300, "alt": 150, "media": 80})
+        if not re.fullmatch(r"[a-z0-9._-]+\.(png|gif)", part["media"]):
+            raise ValueError("Invalid media filename")
+        image = ROOT / "docs" / part["media"]
+        if not image.is_file() or image.stat().st_size > 8 * 1024**2:
+            raise ValueError(f"Missing or oversized media {image.name}")
+    assert len(post["fixes"]) <= 20
+    for fix in post["fixes"]:
+        validate({"fix": fix}, {"fix": 340})
+    return post
+
+
+def stamp(post):
+    d = dt.date.fromisoformat(post["date"])
+    return f'<time datetime="{d}">{d.day} {MONTHS[d.month-1]} {d.year}</time>'
+
+
+def article(post):
+    return "blog/" + post["version"] + "/"
+
+
+def picture(part, base=""):
+    asset = base + "assets/" + part["media"]
+    alt = escape(part["alt"])
+    still = (ASSETS / (part["media"] + ".png")).is_file()
+    if still:
+        return (f'<picture><source media="(prefers-reduced-motion: reduce)" srcset="{asset}.png">'
+                f'<img src="{asset}" alt="{alt}" loading="lazy"></picture>')
+    return f'<img src="{asset}" alt="{alt}" loading="lazy">'
+
+
+def post_links(posts, base):
+    return "".join(f'''<a class="post" href="{base}{article(post)}">
+        <div class="post-image">{picture(post["highlights"][0], base)}</div>
+        <div><div class="meta">Orbit {post["version"]} <i></i> {stamp(post)}</div>
+        <h3>{escape(post["title"])}</h3><p>{escape(post["summary"])}</p></div></a>''' for post in posts)
+
+
+def download(label="Скачать для Windows"):
+    return f'''<a class="download" href="{SETUP}"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path d="M1 1h8.4v8.4H1zM10.6 1H19v8.4h-8.4zM1 10.6h8.4V19H1zM10.6 10.6H19V19h-8.4z"/></svg>{label}</a>'''
+
+
+def write(url, title, description, main, page_class=""):
+    base = "../" * url.count("/") or "./"
+    name = OUT / url / "index.html"
+    name.parent.mkdir(parents=True, exist_ok=True)
+    brand = f'<a class="brand" href="{base}"><img width="42" height="42" src="{base}assets/logo.png" alt="">Orbit</a>'
+    content = f'''<!doctype html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{escape(title)}</title>
+<meta name="description" content="{escape(description)}">
+<meta name="theme-color" content="#060a16">
+<link rel="canonical" href="{BASE}{url}">
+<meta property="og:type" content="{"article" if page_class=="story" else "website"}">
+<meta property="og:url" content="{BASE}{url}">
+<meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(description)}">
+<meta property="og:image" content="{BASE}assets/orbit.gif">
+<link rel="icon" href="{base}assets/logo.png">
+<link rel="alternate" type="application/atom+xml" title="Блог Orbit" href="{base}feed.xml">
+<link rel="stylesheet" href="{base}assets/site.css">
+<script src="{base}assets/site.js" defer></script>
+</head><body class="{page_class}">
+<a href="#main" class="skip">Перейти к содержанию</a>
+<header><nav class="wrap">{brand}
+<div class="links"><a href="{base}#features">Возможности</a><a href="{base}blog/">Блог</a><a href="{GIT}">GitHub</a></div>
+<a class="small-cta" href="{SETUP}">Скачать</a></nav></header>
+<main id="main">{main}</main>
+<footer class="wrap">{brand}<span>Для Windows 10 и 11 · x64</span><div class="links">
+<a href="{base}blog/">Обновления</a><a href="{base}feed.xml">Atom</a><a href="{GIT}/issues">Помощь</a><a href="{GIT}">GitHub</a></div></footer>
+</body></html>'''
+    name.write_text(content, encoding="utf-8")
+
+
+def homepage(posts):
+    template = (ROOT / "site" / "home.html").read_text(encoding="utf-8")
+    page = (template.replace("@DOWNLOAD@", download()).replace("@SETUP@", SETUP).replace("@EXE@", EXE)
+            .replace("@GIT@", GIT).replace("@VERSION@", VERSION).replace("@ARTICLE@", article(posts[0]))
+            .replace("@RECENT@", post_links(posts[:2], "")))
+    write("", "Orbit — островок для Windows", "Управляй музыкой, файлами, таймером и локальным помощником у края экрана. Бесплатно для Windows 10 и 11.", page, "home")
+
+
+def blog(posts):
+    title = "Блог Orbit"
+    write("blog/", title + " — новые версии для Windows", "Новые возможности, примеры команд и изменения в каждом выпуске Orbit.",
+          f'''<div class="wrap reading"><div class="eyebrow">Журнал обновлений</div><h1>{title}</h1>
+          <p class="lead">Что нового в островке и как это попробовать.</p>
+          <div class="posts">{post_links(posts, "../")}</div></div>''', "blog")
+    for idx, post in enumerate(posts):
+        story = f'''<article class="wrap reading">
+        <div class="meta"><a href="../">Блог</a><i></i>Orbit {post["version"]}<i></i>{stamp(post)}</div>
+        <h1>{escape(post["title"])}</h1><p class="lead">{escape(post["summary"])}</p>'''
+        for feature in post["highlights"]:
+            story += f'''<section class="feature"><div class="post-image">{picture(feature, "../../")}</div>
+            <div><h2>{escape(feature["title"])}</h2><p>{escape(feature["body"])}</p>
+            <blockquote>{escape(feature["example"])}</blockquote></div></section>'''
+        if post["fixes"]:
+            story += '<section class="fixes"><h2>Ещё в этом выпуске</h2><ul>' + "".join(
+                f"<li>{escape(text)}</li>" for text in post["fixes"]) + "</ul></section>"
+        story += f'''<div class="byline">{download("Скачать последнюю версию")}
+            <a href="{GIT}/releases/tag/v{post["version"]}">Файлы версии {post["version"]}</a></div></article>'''
+        related = posts[idx+1:idx+2] or posts[:1]
+        if related and related[0] != post:
+            story += f'<aside class="wrap reading"><h2>Ещё из блога</h2>{post_links(related, "../../")}</aside>'
+        write(article(post), f'{post["title"]} — Orbit {post["version"]}', post["summary"], story, "story")
+
+
+def feed(posts):
+    atom = ET.Element("feed", xmlns="http://www.w3.org/2005/Atom")
+    ET.SubElement(atom, "title").text = "Блог Orbit"
+    ET.SubElement(atom, "id").text = BASE + "blog/"
+    ET.SubElement(atom, "link", href=BASE + "feed.xml", rel="self")
+    ET.SubElement(atom, "link", href=BASE + "blog/")
+    ET.SubElement(ET.SubElement(atom, "author"), "name").text = "Orbit"
+    ET.SubElement(atom, "updated").text = posts[0]["date"] + "T00:00:00Z"
+    for post in posts:
+        entry = ET.SubElement(atom, "entry")
+        ET.SubElement(entry, "title").text = "Orbit " + post["version"] + ". " + post["title"]
+        ET.SubElement(entry, "id").text = BASE + article(post)
+        ET.SubElement(entry, "link", href=BASE + article(post))
+        ET.SubElement(entry, "updated").text = post["date"] + "T00:00:00Z"
+        ET.SubElement(entry, "summary").text = post["summary"]
+    ET.ElementTree(atom).write(OUT / "feed.xml", encoding="utf-8", xml_declaration=True)
+
+
+def markdown(post):
+    url = f'{GIT}/releases/download/v{post["version"]}'
+    body = [f'## {post["title"]}', post["summary"],
+            f'[Скачать для Windows x64]({url}/Orbit-Setup.exe) · [Без установки]({url}/Orbit.exe) · [Подробности в блоге]({BASE}{article(post)})']
+    for part in post["highlights"]:
+        src = f'https://raw.githubusercontent.com/fxfd24/Orbit/v{post["version"]}/docs/{part["media"]}'
+        body.extend([f'### {part["title"]}', part["body"], '> ' + part["example"],
+                     f'<img src="{src}" alt="{escape(part["alt"])}" width="650">'])
+    if post["fixes"]:
+        body.append("### Ещё в этом выпуске\n\n" + "\n".join("- " + s for s in post["fixes"]))
+    body.append(f'[Контрольные суммы]({url}/SHA256SUMS.txt) · [Сообщить о проблеме]({GIT}/issues)')
+    target = ROOT / "build" / "notes.md"
+    target.parent.mkdir(exist_ok=True)
+    target.write_text("\n\n".join(body) + "\n", encoding="utf-8")
+
+
+class CheckLinks(HTMLParser):
+    def __init__(self, path):
+        super().__init__()
+        self.path = path
+
+    def handle_starttag(self, tag, attrs):
+        for key, value in attrs:
+            if key not in ("href", "src", "srcset"):
+                continue
+            url = urlparse(value)
+            if url.scheme:
+                assert url.scheme == "https"
+                continue
+            if not url.path:
+                continue
+            item = (self.path.parent / url.path).resolve()
+            assert OUT.resolve() in item.parents or item == OUT.resolve(), value
+            if item.is_dir():
+                item = item / "index.html"
+            assert item.is_file(), (self.path, value)
+
+
+def build():
+    posts = sorted((read_post(p) for p in (ROOT / "releases").glob("*.json")), key=lambda p: number(p["version"]), reverse=True)
+    if not posts or posts[0]["version"] != VERSION:
+        raise ValueError("VERSION must match the newest release article")
+    OUT.mkdir(exist_ok=True)
+    ASSETS.mkdir(exist_ok=True)
+    for folder in (ROOT / "site" / "static", ROOT / "docs"):
+        for path in folder.iterdir():
+            if path.suffix in {".png", ".gif", ".webp", ".svg", ".js", ".css"}:
+                shutil.copyfile(path, ASSETS / path.name)
+    homepage(posts)
+    blog(posts)
+    feed(posts)
+    markdown(posts[0])
+    (OUT / ".nojekyll").write_text("", encoding="ascii")
+    for path in OUT.rglob("*.html"):
+        CheckLinks(path).feed(path.read_text(encoding="utf-8"))
+    ET.parse(OUT / "feed.xml")
+    print(f"Orbit {VERSION} · {len(posts)} articles · links OK")
+
+
+if __name__ == "__main__":
+    build()

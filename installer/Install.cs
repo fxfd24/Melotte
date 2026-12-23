@@ -11,7 +11,7 @@ namespace Orbit
 {
     static class Install
     {
-        public const string Version = "1.0.0";
+        public const string Version = ReleaseInfo.Version;
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string AppsKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitIsland";
         public const string CloseFirst = "Закройте Orbit через значок в трее и повторите попытку.";

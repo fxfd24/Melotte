@@ -7,14 +7,16 @@ try {
             throw "Missing $path. Run the top-level build.ps1 first."
         }
     }
+    $version = (Get-Content -Raw -LiteralPath 'VERSION').Trim()
+    if ((Get-Item build\Orbit.exe).VersionInfo.FileVersion -ne "$version.0") { throw 'Payload version mismatch. Rebuild Orbit.' }
     $null = New-Item -ItemType Directory -Force -Path 'dist'
     $fw = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319'
     $refs = @('/nologo','/optimize+','/platform:x64','/codepage:65001','/langversion:5',
-        '/target:winexe','/win32icon:build\Orbit.ico','/win32manifest:src\app.manifest',
+        '/target:winexe','/win32icon:build\Orbit.ico','/win32manifest:build\app.manifest',
         '/resource:build\Orbit.exe,Orbit.Payload','/out:dist\Orbit-Setup.exe',
         "/r:$fw\WPF\PresentationFramework.dll","/r:$fw\WPF\WindowsBase.dll",
         "/r:$fw\WPF\PresentationCore.dll","/r:$fw\System.Xaml.dll",'/r:Microsoft.CSharp.dll')
-    & "$fw\csc.exe" @refs src\Artwork.cs installer\*.cs
+    & "$fw\csc.exe" @refs build\Version.g.cs src\Artwork.cs installer\*.cs
     if ($LASTEXITCODE) {throw 'Installer compilation failed'}
     if ($Check) {
         $checkDir = New-Item -ItemType Directory -Force -Path 'installer\.checks'

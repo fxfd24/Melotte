@@ -1,0 +1,21 @@
+# Reuse the production transaction with a temporary profile, registry and independent mutex.
+$ErrorActionPreference = 'Stop'
+Push-Location (Split-Path -Parent $PSScriptRoot)
+try {
+    $target = New-Item -ItemType Directory -Force -Path 'build\.checks\roundtrip'
+    Copy-Item -LiteralPath 'dist\Orbit-Setup.exe','build\Orbit.exe' -Destination $target.FullName -Force
+    $source = (Get-Content -Raw -Encoding UTF8 installer\Install.cs).
+        Replace('using Microsoft.Win32;', '').
+        Replace('static readonly string Source = Assembly.GetExecutingAssembly().Location;', 'static string Source { get {return Fixture.Running ? Remover : Fixture.Source;} }').
+        Replace('Environment.GetFolderPath(name, Environment.SpecialFolderOption.DoNotVerify)', 'Fixture.Folder(name.ToString())').
+        Replace('Assembly.GetExecutingAssembly().GetManifestResourceStream', 'Fixture.Image.GetManifestResourceStream').
+        Replace('@"Local\Orbit.Island.App.1"', 'Fixture.Gate').
+        Replace('Path.GetTempPath()', 'Fixture.Temp')
+    if ($source -match 'Microsoft\.Win32|Environment\.GetFolderPath|GetTempPath|GetExecutingAssembly|Orbit\.Island\.App') {throw 'Isolation check failed.'}
+    Set-Content build\.checks\roundtrip\Isolated.cs $source -Encoding UTF8
+    $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+    & $csc /nologo /codepage:65001 /langversion:5 /platform:x64 /r:Microsoft.CSharp.dll /out:build\.checks\roundtrip\Roundtrip.exe build\Version.g.cs build\.checks\roundtrip\Isolated.cs tools\Roundtrip.cs
+    if ($LASTEXITCODE) {throw 'Isolation fixture build failed'}
+    & .\build\.checks\roundtrip\Roundtrip.exe
+    if ($LASTEXITCODE) {throw 'Installer transaction checks failed'}
+} finally {Pop-Location}

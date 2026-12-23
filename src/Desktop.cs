@@ -74,7 +74,7 @@ namespace Orbit {
                 el.ReleaseMouseCapture();
                 if (moved) Save();
                 else if (click) {
-                    if (alarm) ClearAlarm();else OpenPanel(Suggested);
+                    if (alarm) ClearAlarm();else if(bannerLink.HasValue) OpenCenter(bannerLink.Value);else OpenPanel(Suggested);
                 }
                 e.Handled=true;
             };
@@ -137,12 +137,14 @@ namespace Orbit {
             trayIcon=Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
             tray=new Forms.NotifyIcon {Icon=trayIcon,Text=hotKey?"Orbit  ·  Ctrl + Alt + O":"Orbit"};
             tray.MouseClick+=delegate(object sender,Forms.MouseEventArgs e) {if (e.Button==Forms.MouseButtons.Left) BringBack();};
-            tray.BalloonTipClicked+=delegate{BringBack();};
+            tray.BalloonTipClicked+=delegate{if(newsBalloon) OpenCenter(Section.Updates);else BringBack();};
             menu=new Forms.ContextMenuStrip();
             menu.Opening+=delegate{menuOpen=true;};
             menu.Closed+=delegate{menuOpen=false;};
             menu.Items.Add("Открыть Orbit",null,delegate{BringBack();});
             menu.Items.Add("Ассистент",null,delegate{OpenAssistant(false);});
+            menu.Items.Add("Модели и навыки",null,delegate{OpenCenter(Section.Models);});
+            menu.Items.Add("Обновления  ·  "+ReleaseInfo.Version,null,delegate{OpenCenter(Section.Updates);});
             menu.Items.Add("Настройки",null,delegate{BringBack();Switch(Page.Options);});
             menu.Items.Add("Вернуть в центр",null,delegate{
                 prefs.Monitor=Array.FindIndex(Forms.Screen.AllScreens,s=>s.Primary);prefs.Bottom=false;prefs.Anchor=.5;
@@ -163,6 +165,7 @@ namespace Orbit {
             tray.Visible=true;
         }
         void Balloon(string title,string text) {
+            newsBalloon=false;
             if (tray!=null) tray.ShowBalloonTip(4500,title,text,Forms.ToolTipIcon.Info);
         }
         void DisposeNative() {
