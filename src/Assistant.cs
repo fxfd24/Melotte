@@ -82,7 +82,7 @@ namespace Orbit {
             agentHint.Height=52;
             UI.Button(commandPage,0,211,172,33,"Таймер на 10 минут","Пример команды",delegate{Example("Таймер на 10 минут");},UI.Well);
             sample=UI.Button(commandPage,180,211,180,33,"","Пример команды",delegate{
-                Example(Model.PC(prefs.Brain)?"Напиши Саше: привет как дела":"Покажи загрузку процессора");
+                Example(Model.PC(prefs.Brain)?"Напиши Роману: привет как дела":"Покажи загрузку процессора");
             },UI.Well);
             analyze=UI.Button(commandPage,0,257,360,45,"Проверить команду","Предпросмотр команды",delegate{Plan(phraseBox.Text,false);},Accent);
             analyze.Foreground=UI.Dark;analyze.FontSize=15;
@@ -233,7 +233,7 @@ namespace Orbit {
                 }
                 if (String.IsNullOrWhiteSpace(description)) {
                     if(!model && Model.Neural(prefs.Brain)) {Interpret();return;}
-                    AssistantStatus(pc?"Не понял команду. Попробуй «открой блокнот» или «напиши Дане привет».":
+                    AssistantStatus(pc?"Не понял команду. Попробуй «открой блокнот» или «напиши Роману привет».":
                         "Сейчас управляю островком. Попробуй «таймер на 10 минут». Для приложений выбери режим ПК в «Моделях».");
                     return;
                 }

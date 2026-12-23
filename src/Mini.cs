@@ -134,6 +134,7 @@ namespace Orbit {
                 return null;
             }
             if (label=="other" || Regex.IsMatch(clean,@"[0-9]") || Number(phrase)>=0 && label!="previous") return null;
+            if (label.StartsWith("timer_") && label!="timer_page" && !Regex.IsMatch(clean,@"\b(таймер\w*|отсчет\w*|фокус\w*)\b")) return null;
             if ((label=="mute" || label=="unmute") && !Regex.IsMatch(clean,@"\b(\w*звук\w*|динамик\w*|громк\w*|мьют|тишин\w*)\b")) return null;
             return label;
         }

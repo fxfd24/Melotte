@@ -120,7 +120,7 @@ namespace Orbit {
             }
             prefs.Brain="rules";AssistantStatus(null);
             GalleryState(Page.Agent);
-            phraseBox.Text="Открой Telegram, чат с Сашей и напиши ему привет как дела";
+            phraseBox.Text="Открой Telegram, чат с Романом и напиши ему привет как дела";
             for(int i=0;i<2;i++) {
                 if (i==1) {
                     Plan(phraseBox.Text,false);

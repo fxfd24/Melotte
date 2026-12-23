@@ -48,7 +48,7 @@ namespace Orbit {
             foreach(string phrase in new[]{"не выключай звук","таймер на 10 секунд","таймер на 185","таймер на 2 часа","громкость 140",
                 "выключить компьютер","открой телеграм","привет","поставь таймер на 10 и 25 минут"}) Assert(Mini.Intent(phrase)==null,"Reject "+phrase);
             Assert(LocalCommands.Compose("таймер","30")=="таймер на 30 минут" && LocalCommands.Compose("запусти команду","test")==""
-                && LocalCommands.Compose("напиши","Саше: привет")=="" && LocalCommands.Compose("открой","а\nб")=="","Model output limits");
+                && LocalCommands.Compose("напиши","Роману: привет")=="" && LocalCommands.Compose("открой","а\nб")=="","Model output limits");
             Assert(Model.All.Length>=10 && Model.All.All(m=>m.files.Length>0 && m.files.All(f=>Regex.IsMatch(f.digest,"^[0-9a-f]{64}$")
                 && f.size>0 && f.Name.EndsWith(".gguf"))),"Pack metadata");
             var small=new Hardware {Ram=4,FreeRam=2,Threads=2};
