@@ -1,0 +1,138 @@
+using System;
+using System.IO;
+using System.Xml.Serialization;
+using System.Collections.Generic;
+using Microsoft.Win32;
+
+namespace Orbit {
+    public sealed class Preferences {
+        public int Minutes = 25;
+        public int Accent;
+        public int Scale = 1;
+        public int Monitor;
+        public double Anchor = .5;
+        public bool Bottom;
+        public bool Hover;
+        public bool Animate = true;
+        public bool FullScreen = true;
+        public bool Notices;
+        public bool ShowVolume = true;
+        public bool ShowTrack = true;
+        public bool Private = true;
+        public static string PathName {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OrbitIsland","preferences.xml"); }
+        }
+
+        public static Preferences Load() {
+            try {
+                using (var stream = File.OpenRead(PathName)) {
+                    var p=(Preferences)new XmlSerializer(typeof(Preferences)).Deserialize(stream);
+                    p.Minutes=Math.Max(1,Math.Min(180,p.Minutes));
+                    if (p.Anchor<0 || p.Anchor>1 || double.IsNaN(p.Anchor)) p.Anchor=.5;
+                    if (p.Scale<0 || p.Scale>=3) p.Scale=1;
+                    if (p.Accent<0 || p.Accent>=4) p.Accent=0;
+                    return p;
+                }
+            } catch (Exception) { return new Preferences(); }
+        }
+
+        public bool Save() {
+            try {
+                Directory.CreateDirectory(Path.GetDirectoryName(PathName));
+                using (var stream = File.Create(PathName+".tmp"))
+                    new XmlSerializer(typeof(Preferences)).Serialize(stream,this);
+                if (File.Exists(PathName)) File.Replace(PathName+".tmp",PathName,null);
+                else File.Move(PathName+".tmp",PathName);
+                return true;
+            } catch (Exception) { return false; }
+        }
+
+        const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
+        static string Launch { get { return "\""+System.Windows.Forms.Application.ExecutablePath+"\" --tray"; } }
+        public static bool AutoStart {
+            get {
+                try {
+                    using (var key=Registry.CurrentUser.OpenSubKey(RunKey))
+                        return key!=null && (key.GetValue("OrbitIsland") as string)==Launch;
+                } catch (Exception) {return false;}
+            }
+        }
+        public static bool SetAutoStart(bool on) {
+            try {
+                using (var key=Registry.CurrentUser.CreateSubKey(RunKey)) {
+                    if (on) key.SetValue("OrbitIsland",Launch);
+                    else key.DeleteValue("OrbitIsland",false);
+                }
+                return AutoStart==on;
+            } catch (Exception) {return false;}
+        }
+    }
+
+    // 'now' comes from a monotonic clock. Missed UI ticks never accumulate drift.
+    sealed class Counter {
+        public bool Running {get; private set;}
+        public bool Finished {get; private set;}
+        public double Length {get;private set;}
+        public double Elapsed(double now) {return Math.Max(0, saved+(Running ? now-start : 0));}
+        public double Read(double now) {return Length>0 ? Math.Max(0,Length-Elapsed(now)) : Elapsed(now);}
+        public bool Active {get {return Running || saved>0 || Finished;}}
+        double start, saved;
+
+        public Counter(double length) {Reset(length);}
+        public void Reset(double length) {
+            start=saved=0; Length=length;
+            Running=Finished=false;
+        }
+        public void Toggle(double now) {
+            if (Running) {
+                if (!FinishIfDue(now)) { saved=Elapsed(now); Running=false; }
+            } else {
+                if (Finished) Reset(Length);
+                start=now; Running=true;
+            }
+        }
+        public bool FinishIfDue(double now) {
+            if (!Running || Length<=0 || Elapsed(now)<Length) return false;
+            Running=false; saved=Length; Finished=true;
+            return true;
+        }
+        public void Adjust(double delta) {
+            Length=Math.Max(60,Math.Min(10800,Length+delta));
+            if (Finished || (!Running && saved>=Length)) Reset(Length);
+        }
+        public static string Format(double value,bool roundUp) {
+            int sec=(int)Math.Min(int.MaxValue,Math.Max(0,roundUp?Math.Ceiling(value):Math.Floor(value)));
+            return (sec>=3600 ? (sec/3600).ToString()+":" : "")+((sec/60)%60).ToString("00")+":"+(sec%60).ToString("00");
+        }
+    }
+
+    sealed class Spring {
+        public double Value, Target, Velocity;
+        public Spring(double value) {Value=Target=value;}
+        public bool Step(double dt,bool animate) {
+            // Closed form of a critically damped spring, preserving velocity on reversal.
+            double err=Value-Target;
+            if (!animate || (Math.Abs(err)<.05 && Math.Abs(Velocity)<1.0)) {
+                Value=Target;Velocity=0;return false;
+            }
+            const double frequency=26;
+            double f=Math.Exp(-frequency*dt), q=Velocity+frequency*err;
+            Value=Target+(err+q*dt)*f;
+            Velocity=(Velocity-frequency*q*dt)*f;
+            return true;
+        }
+    }
+
+    sealed class Shelf {
+        public readonly List<string> Items = new List<string>();
+        public int Add(string[] paths) {
+            int added=0;
+            foreach (string path in paths) {
+                if (String.IsNullOrWhiteSpace(path) || Items.Exists(p=>String.Equals(p,path,StringComparison.OrdinalIgnoreCase))) continue;
+                if (Items.Count>=30) break;
+                Items.Insert(0,path); added++;
+            }
+            return added;
+        }
+    }
+}

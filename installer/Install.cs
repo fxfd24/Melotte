@@ -1,0 +1,242 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading;
+using Microsoft.Win32;
+
+namespace Orbit
+{
+    static class Install
+    {
+        public const string Version = "1.0.0";
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        const string AppsKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitIsland";
+        public const string CloseFirst = "Закройте Orbit через значок в трее и повторите попытку.";
+        public static readonly string Folder = Path.Combine(UserFolder(Environment.SpecialFolder.LocalApplicationData), "Programs", "OrbitIsland");
+        public static readonly string Exe = Path.Combine(Folder, "Orbit.exe");
+        static readonly string Remover = Path.Combine(Folder, "Uninstall.exe");
+        static readonly string Source = Assembly.GetExecutingAssembly().Location;
+        static readonly string UninstallCommand = "\"" + Remover + "\" --remove";
+        static readonly string StartLink = Path.Combine(UserFolder(Environment.SpecialFolder.Programs), "Orbit.lnk");
+        static readonly string DesktopLink = Path.Combine(UserFolder(Environment.SpecialFolder.DesktopDirectory), "Orbit.lnk");
+
+        static string UserFolder(Environment.SpecialFolder name)
+        {
+            var result = Environment.GetFolderPath(name, Environment.SpecialFolderOption.DoNotVerify);
+            if (!Path.IsPathRooted(result)) throw new IOException("Недоступна папка профиля Windows.");
+            return result;
+        }
+
+        public static Stream Payload() { return Assembly.GetExecutingAssembly().GetManifestResourceStream("Orbit.Payload"); }
+        static bool Same(string a, string b) { return String.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
+        public static bool Removing { get { return Same(Source, Remover); } }
+        public static bool OurStartup(string command) { return Same(command, "\"" + Exe + "\" --tray"); }
+        public static bool OnDesktop { get { return OwnLink(DesktopLink); } }
+        public static bool Installed
+        {
+            get
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(AppsKey))
+                {
+                    if (key == null) return false;
+                    if (!Same(key.GetValue("InstallLocation") as string, Folder) ||
+                        !Same(key.GetValue("UninstallString") as string, UninstallCommand))
+                        throw new IOException("Имя OrbitIsland в списке приложений уже занято.");
+                    return true;
+                }
+            }
+        }
+
+        // The Windows shortcut API is used only for the two fixed, per-user links.
+        static bool Link(string path, bool write)
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
+            try
+            {
+                dynamic link = shell.CreateShortcut(path);
+                try
+                {
+                    if (!write) return Same((string)link.TargetPath, Exe);
+                    link.TargetPath = Exe;
+                    link.WorkingDirectory = Folder;
+                    link.IconLocation = Exe + ",0";
+                    link.Description = "Orbit — островок для Windows";
+                    link.Save();
+                    return true;
+                }
+                finally { Marshal.FinalReleaseComObject(link); }
+            }
+            finally { Marshal.FinalReleaseComObject(shell); }
+        }
+
+        static bool OwnLink(string path)
+        {
+            if (!File.Exists(path) || IsRedirected(path)) return false;
+            try { return Link(path, false); } catch { return false; }
+        }
+
+        static bool IsRedirected(string path)
+        {
+            return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+        }
+
+        static void Validate(string path, bool installed, string original)
+        {
+            if (!File.Exists(path)) return;
+            var info = FileVersionInfo.GetVersionInfo(path);
+            if (!installed || IsRedirected(path) || !Same(info.OriginalFilename, original) || !Same(info.ProductName, "Orbit"))
+                throw new IOException("Путь занят другим файлом. Переместите его и повторите попытку.\n" + path);
+        }
+
+        public static void Apply(bool remove, bool desktop)
+        {
+            bool free;
+            // Hold the same single-instance gate as Orbit throughout replacement.
+            using (var gate = new Mutex(false, @"Local\Orbit.Island.App.1", out free))
+            {
+                if (!free) throw new InvalidOperationException(CloseFirst);
+                bool installed = Installed;
+                if (Directory.Exists(Folder) && IsRedirected(Folder))
+                    throw new IOException("Папка Orbit перенаправлена. Проверьте путь установки.");
+                Validate(Exe, installed, "Orbit.exe");
+                Validate(Remover, installed, "Orbit-Setup.exe");
+                if (remove)
+                {
+                    if (!installed) throw new IOException("Orbit уже удалён.");
+                    Remove();
+                }
+                else Put(installed, desktop);
+            }
+        }
+
+        // Staging stays on the destination volume. Never overwrite another app's link.
+        static void Put(bool installed, bool desktop)
+        {
+            Directory.CreateDirectory(Folder);
+            using (var files = new Changes())
+            {
+                files.Write(Exe, delegate(string staged)
+                {
+                    using (var source = Payload())
+                    using (var output = new FileStream(staged, FileMode.CreateNew, FileAccess.Write))
+                        source.CopyTo(output);
+                });
+                files.Write(Remover, delegate(string staged) { File.Copy(Source, staged); });
+                files.Shortcut(StartLink, true);
+                files.Shortcut(DesktopLink, desktop);
+                try
+                {
+                    using (var key = Registry.CurrentUser.CreateSubKey(AppsKey))
+                    {
+                        key.SetValue("InstallLocation", Folder);
+                        key.SetValue("UninstallString", UninstallCommand);
+                        key.SetValue("DisplayIcon", "\"" + Exe + "\",0");
+                        key.SetValue("Publisher", "Orbit");
+                        key.SetValue("NoModify", 1);
+                        key.SetValue("NoRepair", 1);
+                        key.SetValue("EstimatedSize", (int)((new FileInfo(Exe).Length + new FileInfo(Remover).Length + 1023) / 1024));
+                        key.SetValue("DisplayVersion", Version);
+                        key.SetValue("DisplayName", "Orbit");
+                    }
+                }
+                catch
+                {
+                    if (!installed) Registry.CurrentUser.DeleteSubKey(AppsKey, false);
+                    throw;
+                }
+                files.Commit();
+            }
+        }
+
+        static void Remove()
+        {
+            // Keep preferences, shelf items and any unrelated files intact.
+            if (Same(Environment.CurrentDirectory, Folder)) Environment.CurrentDirectory = Path.GetTempPath();
+            using (var files = new Changes())
+            {
+                files.Shortcut(StartLink, false);
+                files.Shortcut(DesktopLink, false);
+                files.Retire(Exe);
+                // A running image can be renamed, but Windows may keep it locked
+                // through process exit. Leave only that temporary file to Windows.
+                files.Retire(Remover, Removing ? Path.Combine(Path.GetTempPath(), "Orbit-" + Guid.NewGuid().ToString("N") + ".tmp") : null);
+                using (var key = Registry.CurrentUser.OpenSubKey(RunKey, true))
+                {
+                    if (key != null && OurStartup(key.GetValue("OrbitIsland") as string))
+                        key.DeleteValue("OrbitIsland", false);
+                }
+                Registry.CurrentUser.DeleteSubKey(AppsKey, false);
+                files.Commit();
+            }
+            try { Directory.Delete(Folder, false); }
+            catch (IOException) { } // Not empty, or still in use.
+            catch (UnauthorizedAccessException) { }
+        }
+
+        sealed class Changes : IDisposable
+        {
+            readonly Stack<Action> rollback = new Stack<Action>();
+            readonly List<string> retired = new List<string>();
+            static string Temp(string path) { return Path.Combine(Path.GetDirectoryName(path), "Orbit-" + Guid.NewGuid().ToString("N")); }
+            static void Delete(string path) { try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+            public void Write(string path, Action<string> create)
+            {
+                string staged = Temp(path) + Path.GetExtension(path);
+                try
+                {
+                    create(staged);
+                    if (File.Exists(path))
+                    {
+                        string previous = Temp(path);
+                        File.Replace(staged, path, previous);
+                        retired.Add(previous);
+                        rollback.Push(delegate { File.Replace(previous, path, null); });
+                    }
+                    else
+                    {
+                        File.Move(staged, path);
+                        rollback.Push(delegate { File.Delete(path); });
+                    }
+                }
+                finally { Delete(staged); }
+            }
+
+            public void Shortcut(string path, bool wanted)
+            {
+                if (OwnLink(path)) { if (!wanted) Retire(path); return; }
+                if (!wanted) return;
+                if (File.Exists(path)) throw new IOException("Ярлык Orbit уже используется. Переименуйте его перед установкой.\n" + path);
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                Write(path, staged => Link(staged, true));
+            }
+
+            public void Retire(string path, string destination = null)
+            {
+                if (!File.Exists(path)) return;
+                var previous = destination ?? Temp(path);
+                File.Move(path, previous);
+                retired.Add(previous);
+                rollback.Push(delegate { File.Move(previous, path); });
+            }
+
+            public void Commit()
+            {
+                rollback.Clear();
+                foreach (var path in retired) Delete(path);
+            }
+
+            public void Dispose()
+            {
+                while (rollback.Count > 0)
+                {
+                    try { rollback.Pop()(); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+            }
+        }
+    }
+}
