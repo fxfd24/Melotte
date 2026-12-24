@@ -21,7 +21,7 @@
 
 | Область | Где смотреть и чем проверять |
 | --- | --- |
-| Орби и окна | `src/ChatLogic.cs`, `src/ChatAnswers.cs`, `src/ChatHandoff.cs`, `src/AgentPlan.cs`, `src/Flight.cs`, `src/AgentWindows.cs` и `src/SelfTest.cs`. Проверь неоднозначность, смену окна и «Стоп». Интерактивный `-WindowLab` оставь изолированному Windows CI |
+| Орби и окна | `src/ChatLogic.cs`, `src/ChatAnswers.cs`, `src/ChatHandoff.cs`, `src/AgentPlan.cs`, `src/WindowPermit.cs`, `src/Flight.cs`, `src/AgentWindows.cs`, `src/AgentOverlay.cs`, `src/ReviewKeys.cs` и `src/WindowChecks.cs`. Проверь неоднозначность, смену окна, точную цитату, повтор Enter и «Стоп». Интерактивный `-WindowLab` оставь изолированному Windows CI |
 | Интерфейс | `src/WindowMap.cs`, `src/ChatLayout.cs`, `src/Orbi.cs`, `src/RingPointer.cs`, `src/Tour.cs` и `src/ReplyMarkup.cs`. Проверь перетаскивание, фокус, длинные ответы, статичный режим и отмену в `src/LayoutChecks.cs`, `src/InteractionChecks.cs` и `src/ReplyChecks.cs`. Генераторы галереи перезаписывают иллюстрации |
 | Защита эфира | `src/ShieldCapture.cs`, `src/Shield.cs`, `src/OrbitChecks.cs`. Проверь маски на синтетическом кадре, потерю источника и отказ OCR |
 | Музыка | `src/QuickMusic.cs`, `src/PlayerPage.cs`. Проверь название при смене трека, отмену удержания, паузу и временное скрытие подсказки |

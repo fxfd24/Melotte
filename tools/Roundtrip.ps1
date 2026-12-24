@@ -1,5 +1,14 @@
 # Reuse the production transaction with a temporary profile, registry and independent mutex.
+param([string]$PreviousRelease)
 $ErrorActionPreference = 'Stop'
+if ($PreviousRelease) {
+    $PreviousRelease = (Resolve-Path -LiteralPath $PreviousRelease).Path
+    $sums = Get-Content -LiteralPath (Join-Path $PreviousRelease 'SHA256SUMS.txt') -Encoding UTF8
+    foreach($name in 'Orbit.exe','Orbit-Setup.exe') {
+        $hash=(Get-FileHash -LiteralPath (Join-Path $PreviousRelease $name) -Algorithm SHA256).Hash
+        if ("$hash  $name" -notin $sums) {throw "Previous release mismatch for $name"}
+    }
+}
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
     $target = New-Item -ItemType Directory -Force -Path 'build\.checks\roundtrip'
@@ -16,6 +25,10 @@ try {
     $csc = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
     & $csc /nologo /codepage:65001 /langversion:5 /platform:x64 /r:Microsoft.CSharp.dll /out:build\.checks\roundtrip\Roundtrip.exe build\Version.g.cs build\.checks\roundtrip\Isolated.cs tools\Roundtrip.cs
     if ($LASTEXITCODE) {throw 'Isolation fixture build failed'}
-    & .\build\.checks\roundtrip\Roundtrip.exe
+    if ($PreviousRelease) {
+        & .\build\.checks\roundtrip\Roundtrip.exe "$PreviousRelease"
+    } else {
+        & .\build\.checks\roundtrip\Roundtrip.exe
+    }
     if ($LASTEXITCODE) {throw 'Installer transaction checks failed'}
 } finally {Pop-Location}

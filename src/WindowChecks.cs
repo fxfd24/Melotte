@@ -54,6 +54,8 @@ namespace Orbit {
             string title=person+" @ Пример";
             view.Title=person+"ов @ Пример";
             Assert(!plan().Options.Any(a=>a.Op==Operation.Type || a.Op==Operation.Enter),"Reject title prefix");
+            view.Title=person+" — Группа";
+            Assert(!grant.Text.AtDestination(view),"A longer name with a dash is not proof");
             view.Title=title;
             var compose=plan();
             var enterText=compose.Decode(compose.Options.Single(a=>a.Op==Operation.Type).Id+"\nВстреча в 12, жду!");
@@ -62,6 +64,8 @@ namespace Orbit {
             view.Controls.Add(new ControlView {Key="f2",Enabled=true,Edit=true,Name="Сообщение…",Value=""});
             Assert(enterText.Review(goal,grant) && !plan().Options.Any(a=>a.Op==Operation.Type),"Ambiguous fields");
             view.Controls.RemoveAt(view.Controls.Count-1);
+            var unrelated=new DeskAction {Op=Operation.Click,Item=new ControlView {Name="Отправить",Enabled=true,Clickable=true},View=view};
+            Assert(blocked(unrelated),"No submission of a pre-existing draft");
             grant.Record(enterText);
             field.Value=literal;
             other.Name="Отправить";

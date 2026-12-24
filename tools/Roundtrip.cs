@@ -29,10 +29,11 @@ namespace Orbit {
         public static bool Running;
         public static Assembly Image;
         static void Assert(bool value,string assertion) {if(!value)throw new Exception(assertion);Console.WriteLine("OK "+assertion);}
-        [STAThread] static int Main() {
-            try { Execute(); return 0; } catch(Exception ex) {Console.WriteLine(ex.ToString());return 1;}
+        [STAThread] static int Main(string[] args) {
+            if(args.Length>1) throw new ArgumentException("Expected a single previous release path.");
+            try { Execute(args.Length==1?args[0]:null); return 0; } catch(Exception ex) {Console.WriteLine(ex.ToString());return 1;}
         }
-        static void Execute() {
+        static void Execute(string previous) {
             if (!TestRoot.EndsWith(@"\.checks\roundtrip\", StringComparison.OrdinalIgnoreCase)) throw new Exception("wrong test path");
             Directory.CreateDirectory(Temp);
             Image=Assembly.Load(File.ReadAllBytes(Source));
@@ -55,11 +56,32 @@ namespace Orbit {
             Assert(release.SequenceEqual(File.ReadAllBytes(Install.Exe)) && setup.SequenceEqual(File.ReadAllBytes(own)),"release images byte-for-byte");
             Assert(File.Exists(menu) && File.Exists(desktop) && Install.OnDesktop,"real shell links in temporary profile");
             Assert(run.GetValue("OrbitIsland")==null,"no startup registration");
+            // Exercise the real replace transaction on bytes from a previous
+            // published version without executing either of the older files.
+            if(!String.IsNullOrEmpty(previous)) {
+                string app=Path.Combine(previous,"Orbit.exe");
+                string installer=Path.Combine(previous,"Orbit-Setup.exe");
+                var before=System.Diagnostics.FileVersionInfo.GetVersionInfo(app).ProductVersion;
+                Assert(before==System.Diagnostics.FileVersionInfo.GetVersionInfo(installer).ProductVersion &&
+                    new Version(before)<new Version(Install.Version),"older paired images "+before);
+                File.Copy(app,Install.Exe,true);File.Copy(installer,own,true);
+                var apps=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitIsland");
+                apps.SetValue("DisplayVersion",before);
+                Console.WriteLine("Testing upgrade "+before+" to "+Install.Version);
+            }
+            var directory=Path.Combine(Folder("LocalApplicationData"),"OrbitIsland");
+            Directory.CreateDirectory(directory);
+            var prefs=Path.Combine(directory,"preferences.xml");
+            const string selected="<Preferences><Brain>Qwen3.5-4B</Brain><Scale>0</Scale><ChatZoom>120</ChatZoom><LearnSkills>false</LearnSkills><Floating>true</Floating><FloatY>0.72</FloatY></Preferences>";
+            File.WriteAllText(prefs,selected);
             File.WriteAllText(foreign, "preserve");
             run.SetValue("OrbitIsland","foreign-run-string");
             Install.Apply(false,false);
             Assert(Install.Installed && !Install.OnDesktop && !File.Exists(desktop) && File.Exists(menu),"update removing optional shortcut");
             Assert(release.SequenceEqual(File.ReadAllBytes(Install.Exe)) && setup.SequenceEqual(File.ReadAllBytes(own)),"replacement integrity");
+            Assert(File.ReadAllText(prefs)==selected && (string)Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitIsland").GetValue("DisplayVersion")==Install.Version,
+                "profile preserved and installed version advanced");
             File.WriteAllText(desktop,"preserve");
             bool threw=false;
             try { Install.Apply(false,true); } catch (IOException) {threw=true;}
@@ -75,6 +97,8 @@ namespace Orbit {
             run.SetValue("OrbitIsland","\""+Install.Exe+"\" --tray");
             Install.Apply(true,false);
             Assert(!Install.Installed && !Directory.Exists(Install.Folder) && run.GetValue("OrbitIsland")==null, "empty folder and owned startup removed");
+            Assert(File.ReadAllText(prefs)==selected,"preferences survive rollback and removal");
+            File.Delete(prefs);
             Assert(!Directory.EnumerateFiles(Root,"*",SearchOption.AllDirectories).Any(), "no remaining temporary profile files");
         }
     }

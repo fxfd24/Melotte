@@ -25,7 +25,7 @@ namespace Orbit {
         readonly MotionClock clock=new MotionClock();
         AgentGlass pointer;
         int offset;
-        bool closed,detached,leaving;
+        bool closed,detached,leaving,indicate;
         Point current,from,to;
         double epoch,seconds;
         static double Now {get{return Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;}}
@@ -42,7 +42,10 @@ namespace Orbit {
             var box=Rect.Intersect(area,element);
             if(box.IsEmpty || box.Width<2 || box.Height<2)
                 throw new InvalidDataException("Элемент за пределами экрана. Перемести окно и повтори просьбу.");
-            return new Point(box.X+(edit?Math.Min(box.Width*.4,19):box.Width*.5),box.Y+box.Height*.5);
+            // Point near the lower left of an edit control so the body of
+            // the cursor cannot cover the first letters as they appear.
+            return edit?new Point(box.X+Math.Min(box.Width*.25,9),box.Bottom-Math.Min(box.Height*.25,5)):
+                new Point(box.X+box.Width*.5,box.Y+box.Height*.5);
         }
         internal AgentOverlay(IntPtr window,double factor,double scale,Orbi actor,bool animate,CancellationToken cancel) {
             host=window;dpi=factor;ringScale=scale;badge=actor;motion=animate;token=cancel;
@@ -70,10 +73,12 @@ namespace Orbit {
         }
         void Frame(object sender,EventArgs args) {
             if(!Active || token.IsCancellationRequested) {Dispose();return;}
-            double t=Math.Max(0,(Now-epoch)/seconds);
-            if(!Render(Math.Min(1,t)) || t>=1) clock.Stop();
+            double elapsed=Math.Max(0,Now-epoch);
+            double t=elapsed/seconds;
+            double pulse=indicate && t>=1?Math.Min(1,(elapsed-seconds)/.15):-1;
+            if(!Render(Math.Min(1,t),pulse) || t>=1 && (!indicate || pulse>=1)) clock.Stop();
         }
-        bool Render(double t) {
+        bool Render(double t,double pulse=-1) {
             double progress=RingPointer.Ease(t);
             var position=from+(to-from)*progress;
             // Keep the arc in the same coordinate system as the monitor.
@@ -84,7 +89,7 @@ namespace Orbit {
             }
             current=position;
             double morph=leaving && motion?Math.Min(1,t*1.35):1;
-            marker.Draw(morph,t<.62?-1:(t-.62)/.38,ringScale);
+            marker.Draw(morph,pulse,ringScale);
             if(motion) {
                 badge.Departure=RingPointer.Ease(morph/.2);
                 var center=badge.PointToScreen(new Point(30,22));
@@ -92,8 +97,9 @@ namespace Orbit {
             }
             return true;
         }
-        internal async Task Aim(Point destination) {
+        internal async Task Aim(Point destination,bool showContact=false) {
             EnsureCurrent();
+            indicate=showContact;
             leaving=!detached;
             if(leaving) current=badge.PointToScreen(new Point(30,22+badge.Lift*.438));
             from=current;to=destination;
@@ -103,17 +109,18 @@ namespace Orbit {
                 if(!Render(0)) throw new InvalidDataException("Не удалось показать указатель.");
                 clock.Start();
                 // A missing compositor frame must never hang the job.
-                try {await Task.Delay((int)Math.Ceiling(1000*seconds),token);}
+                try {await Task.Delay((int)Math.Ceiling(1000*seconds)+(indicate?150:0),token);}
                 finally {clock.Stop();}
             }
             EnsureCurrent();
             if(!Render(1)) throw new InvalidDataException("Не удалось показать указатель.");
             detached=true;
         }
-        internal Task Aim(DeskAction step) {
+        internal Task Aim(DeskAction step,bool indicateAction=true) {
             if(step.View==null || step.View.App.Window!=host || step.Item==null) throw new InvalidDataException("Проверь окно.");
             var area=Rect.Intersect(bounds,step.View.Bounds);
-            return Aim(Target(area,step.Item.Box,step.Item.Edit));
+            return Aim(Target(area,step.Item.Box,step.Item.Edit),
+                indicateAction && (step.Op==Operation.Click || step.Op==Operation.Type || step.Op==Operation.Enter));
         }
         public void Dispose() {
             if(closed) return;

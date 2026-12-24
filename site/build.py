@@ -110,7 +110,7 @@ def write(url, title, description, main, page_class=""):
 <meta property="og:type" content="{"article" if page_class=="story" else "website"}">
 <meta property="og:url" content="{BASE}{url}">
 <meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(description)}">
-<meta property="og:image" content="{BASE}assets/hero-21.png">
+<meta property="og:image" content="{BASE}assets/hero-22.png">
 <link rel="icon" href="{base}assets/logo.png">
 <link rel="alternate" type="application/atom+xml" title="Блог Orbit" href="{base}feed.xml">
 <link rel="stylesheet" href="{base}assets/site.css">
@@ -234,7 +234,7 @@ def build():
         raise ValueError("VERSION must match the newest release article")
     OUT.mkdir(exist_ok=True)
     ASSETS.mkdir(exist_ok=True)
-    published_assets = {"hero-21.png", "orbi-gaze-21.png"}
+    published_assets = {"hero-22.png", "orbi-gaze-21.png"}
     for post in posts:
         for part in post["highlights"]:
             published_assets.update([part["media"], part["media"] + ".png"])

@@ -77,7 +77,7 @@ namespace Orbit {
             return !repeat && mods==ModifierKeys.None && active && enabled;
         }
         bool ReviewKey(KeyEventArgs e) {
-            if(e.Key!=Key.Return || !expanded || page!=Page.Agent) return false;
+            if((e.Key==Key.System?e.SystemKey:e.Key)!=Key.Return || !expanded || page!=Page.Agent) return false;
             if(Observing) {e.Handled=true;return true;}
             if(reviewPage.Visibility!=Visibility.Visible) return false;
             if(!FreshReturn(e.IsRepeat,Keyboard.Modifiers,IsActive,applyPlan.IsEnabled)) {

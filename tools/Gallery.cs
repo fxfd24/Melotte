@@ -109,19 +109,24 @@ namespace Orbit {
                 Geometry.Parse("M0,0 L20,13 L12,15 L17,25 13,27 8,17 2,23 Z"));
             dc.Pop();
         }
-        void WriteTour(string rootPath) {
+        void WriteTour(string rootPath,bool smooth=false) {
             NewChat();OpenPanel(Page.Agent);EditCommand();StartTour(false);
             var backdrop=Paint(784,540,1,dc=>Backdrop(dc,784,540,1));
             string[] headings={"Просто спроси","Скажи вслух","Выбери модель","Дай поручение","Загляни в меню","Подстрой окно"};
             string[] first={"Начни с одной фразы.","Диктуй без интернета","Узнай, что подходит","Проверь следующий шаг","Виджеты и настройки","Перемести островок"};
             string[] second={"Орби подскажет дальше.","после загрузки голоса.","твоему компьютеру.","и подтверди действие.","живут под кнопкой «…».","или растяни чат за угол."};
-            for(int i=0;i<180;i++) {
-                double position=i/30.0;
+            int frames=smooth?60:30;
+            double rate=smooth?25:12;
+            for(int i=0;i<6*frames;i++) {
+                double position=i/(double)frames;
                 int n=(int)position;
-                planet.Frame(i/12.0);headerPlanet.Frame(i/12.0);TourFrame(position*StepSeconds);
+                double local=position-n;
+                // Keep the full motion, condense only the pauses in the web preview.
+                var elapsed=smooth?n*StepSeconds+local*2.4+(StepSeconds-2.4)*Ease((local-.5)*8):position*StepSeconds;
+                planet.Frame(i/rate);headerPlanet.Frame(i/rate);TourFrame(elapsed);
                 var tip=tourPointer.Tip;
-                planet.AdvancePose(1d/12,Orbi.Target(tip.X-180,tip.Y-130,120));
-                headerPlanet.AdvancePose(1d/12,Orbi.Target(tip.X-19,tip.Y-32,70));
+                planet.AdvancePose(1d/rate,Orbi.Target(tip.X-180,tip.Y-130,120));
+                headerPlanet.AdvancePose(1d/rate,Orbi.Target(tip.X-19,tip.Y-32,70));
                 var shot=View();
                 var frame=Paint(784,540,1,delegate(DrawingContext dc) {
                     dc.DrawImage(backdrop,new Rect(0,0,784,540));
@@ -133,7 +138,7 @@ namespace Orbit {
                     for(int j=0;j<6;j++) dc.DrawRoundedRectangle(Artwork.Ink(j<=n?"#7CF1E9":"#464568"),null,new Rect(49+45*j,464,38,5),2.5,2.5);
                     DrawPanelShot(dc,shot,418,21,Wide*.825,AssistantTall*.825);
                 });
-                SavePng(frame,Path.Combine(rootPath,"tour-frames",i.ToString("000")+".png"));
+                SavePng(frame,Path.Combine(rootPath,smooth?"guide-frames":"tour-frames",i.ToString("000")+".png"));
             }
             EndTour();ClosePanel();
         }
@@ -203,7 +208,7 @@ namespace Orbit {
             }
             SyncQuick(false,false,null,"","");ClosePanel();
         }
-        public void Gallery() {
+        void ArchiveGallery() {
             string rootPath=AppDomain.CurrentDomain.BaseDirectory;
             string docs=Path.GetFullPath(Path.Combine(rootPath,"../docs"));
             prefs.Minutes=25;countdown.Reset(1500);watch=false;TimeMode();

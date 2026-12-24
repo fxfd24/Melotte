@@ -14,9 +14,13 @@ try {
         if ($media -cnotmatch '^[a-z0-9._-]+\.(png|gif)$') { throw 'Invalid media name' }
         $path = Join-Path $root "docs/$media"
         if ($Preview -and !(Test-Path -LiteralPath $path)) { continue }
+        # Lite embeds the same static illustration as the website.
+        if ($Lite -and $media.EndsWith('.gif') -and (Test-Path -LiteralPath "$path.png" -PathType Leaf)) {
+            $path += '.png'
+        }
         $image = [Drawing.Image]::FromFile($path)
         try {
-            $count = if ($media.EndsWith('.gif')) { $image.GetFrameCount([Drawing.Imaging.FrameDimension]::Time) } else {1}
+            $count = if ($path.EndsWith('.gif')) { $image.GetFrameCount([Drawing.Imaging.FrameDimension]::Time) } else {1}
             $frames = if ($Lite) {1} else {[Math]::Min(24,$count)}
             $width = if ($Lite) {340} elseif ($count -gt 1) { 500 } else { 720 }
             $height = [int]($image.Height*$width/$image.Width)

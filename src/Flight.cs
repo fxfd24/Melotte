@@ -19,6 +19,10 @@ namespace Orbit {
             public readonly List<string> Trail=new List<string>();
             public bool Ask,Compact,Escape,Opening,ReadImage,Briefed;
             public AgentOverlay Overlay;
+            public void Cancel() {
+                Stop.Cancel();ReleaseScreen();
+                if(Approval!=null) Approval.TrySetCanceled();
+            }
             public void ReleaseScreen() {
                 if(Overlay==null) return;
                 Overlay.Dispose();Overlay=null;
@@ -106,7 +110,7 @@ namespace Orbit {
         void CheckScreen() {
             var run=flight;
             if(run==null || run.Overlay==null || run.Overlay.Active) return;
-            run.ReleaseScreen();run.Stop.Cancel();
+            run.Cancel();
         }
         async Task ShowScreen(Flight run,DeskAction next) {
             var token=run.Stop.Token;
@@ -135,8 +139,7 @@ namespace Orbit {
             if(run==null) return;
             flight=null;ai=null;
             if(run.Escape) UnregisterHotKey(hwnd,101);
-            run.Stop.Cancel();run.ReleaseScreen();
-            if(run.Approval!=null) run.Approval.TrySetCanceled();
+            run.Cancel();
             CompactFlight(false);
         }
         void ApproveStep() {
@@ -185,15 +188,17 @@ namespace Orbit {
             if(action.Op==Operation.Click && entered.Length>0) detail+="\nВведено  ·  «"+entered+"»";
             return detail;
         }
-        static string ApprovalNote(DeskAction action) {
-            if(action.Op==Operation.Open) return "Разреши читать это окно, искать и открывать точные совпадения. Цитату можно ввести как черновик. Отправка отдельно.";
+        static string ApprovalNote(DeskAction action,string goal=null) {
+            if(action.Op==Operation.Open) return new TaskText(goal).ExactDraft?
+                "Орби прочитает окно, найдёт адресата и введёт цитату. Для отправки спросит ещё раз.":
+                "Орби сможет читать окно, искать и открывать точные совпадения. Ввод текста потребует подтверждения.";
             if(action.Op==Operation.Scan) return "Модель получит только подписи. Для нажатия потребуется отдельное разрешение.";
             if(action.MaySubmit) return "Проверь окно, адресата и текст. Это действие может отправить данные.";
             return "Проверь, в какое поле попадёт текст. Он может стать виден другим.";
         }
-        static string AuthorizeLabel(DeskAction action) {
+        static string AuthorizeLabel(DeskAction action,string goal=null) {
             switch(action.Op) {
-                case Operation.Open:return "Начать";
+                case Operation.Open:return new TaskText(goal).ExactDraft?"Подготовить":"Начать";
                 case Operation.Type:return "Ввести текст";
                 case Operation.Scan:return "Прочитать окно";
                 case Operation.Ask:return "Продолжить";
@@ -235,7 +240,7 @@ namespace Orbit {
                     if(run.Permit!=null && run.Permit.Submitted) {
                         // A single attempt is final, even when the result is ambiguous.
                         finished=verified=run.Permit.DraftCleared(scene);
-                        result=finished?"После отправки поле очистилось. Доставку можно проверить в приложении.":
+                        result=finished?"Поле сообщения очистилось. Проверь статус отправки в приложении.":
                             "Проверь результат в приложении. Повторно отправлять не буду.";
                         break;
                     }
@@ -269,13 +274,17 @@ namespace Orbit {
                     if(run.Permit!=null && action.Item!=null) run.Permit.CheckStep(action,goal);
                     bool review=action.Review(goal,run.Permit);
                     if(review) {
+                        if(submit && run.Overlay!=null && run.Overlay.Active) {
+                            Busy(run,"Проверяю перед отправкой…",Orbi.Mood.Looking);
+                            await run.Overlay.Aim(action,false);
+                        }
                         run.Opening=action.Op==Operation.Open;
                         string title=action.Op==Operation.Ask?"Вопрос Орби":"Шаг "+run.Step+"   ·   "+(action.Op==Operation.Open?"Доступ к окну":action.Text);
                         if(submit) title="Отправить сообщение?";
                         string reply=await Permission(run,title,ApprovalBody(action,goal,run.LastTarget,run.LastInput,run.Permit),
                             submit?(action.Op==Operation.Enter?"Проверь адресата и текст. Орби нажмёт Enter в этом поле один раз.":
-                                "Проверь адресата и текст. Орби нажмёт «Отправить» один раз."):ApprovalNote(action),
-                            submit?"Отправить":AuthorizeLabel(action),action.Op==Operation.Ask);
+                                "Проверь адресата и текст. Орби нажмёт «Отправить» один раз."):ApprovalNote(action,goal),
+                            submit?"Отправить":AuthorizeLabel(action,goal),action.Op==Operation.Ask);
                         if(action.Op==Operation.Ask) {
                             if(run.Permit!=null && run.Permit.HasDraft) {
                                 result="Черновик остался в приложении. Проверь текст перед новой задачей.";break;

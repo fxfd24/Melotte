@@ -68,8 +68,12 @@ namespace Orbit {
         public bool AtDestination(Scene scene) {
             if(scene==null || Recipient.Length==0) return false;
             // Do not accept substrings or a match in an unrelated row/message.
-            var title=Regex.Split(scene.Title??"",@"\s+(?:@|\||—|–|-)\s+")[0].Trim();
-            if(!Same(title,Recipient)) return false;
+            var title=(scene.Title??"").Trim();
+            if(!Same(title,Recipient)) {
+                var parts=Regex.Split(title,@"\s+(@|\||—|–|-)\s+");
+                if(parts.Length!=3 || !Same(parts[0],Recipient) ||
+                    parts[1]!="@" && (scene.App==null || !Same(parts[2],scene.App.Name))) return false;
+            }
             var selected=scene.Controls.Where(c=>c.Selected && c.Record && !c.Visual).ToArray();
             return scene.Controls.Count(c=>c.Record && Same(c.Name,Recipient))<=1 &&
                 (selected.Length==0 || selected.Length==1 && Same(selected[0].Name,Recipient));
@@ -152,11 +156,10 @@ namespace Orbit {
         public void CheckStep(DeskAction step,string goal) {
             if(!Bound(step.View,goal) || Submitted)
                 throw new InvalidDataException("Изменились задача или окно. Начни заново.");
-            if(Submission(step) && (!Text.Send || Text.Negated ||
-                HasDraft && CheckedDraft(step.View)==null))
+            if(Submission(step) && (!Text.Send || Text.Negated || !HasDraft || CheckedDraft(step.View)==null))
                 throw new InvalidDataException("Проверь задачу и содержимое поля. Отправка остановлена.");
             if(!Text.ExactDraft) return;
-            if(HasDraft && !Submission(step) || step.Op==Operation.Enter && !Submission(step) ||
+            if((HasDraft || step.Op==Operation.Enter) && !Submission(step) ||
                 step.Op==Operation.Click && !Submission(step) &&
                 (!step.Item.Record || !TaskText.Same(step.Item.Name,Text.Recipient)))
                 throw new InvalidDataException("Проверь адресата и задачу. Действие остановлено.");
