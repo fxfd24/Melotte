@@ -18,6 +18,9 @@ namespace Orbit {
             prefs.Animate=true;prefs.AnimateOrbi=true;prefs.Brain="mini";prefs.LearnSkills=true;
             Rebuild();NewChat();GalleryState(Page.Agent);
             SetChatDimensions(394,604);ZoomChat(100);
+            ReviewIllustration(rootPath,docs,"В приложении Пример отправь ❤️ в чат „Роман“","❤️","message-221.png",false);
+#if ARCHIVE21
+            prefs.Brain="mini";Rebuild();NewChat();GalleryState(Page.Agent);
             planet.Frame(1.25);
             planet.AdvancePose(.5,Orbi.Target(-100,20,124));
             headerPlanet.AdvancePose(.32,Orbi.Target(-190,180,64));
@@ -36,37 +39,42 @@ namespace Orbit {
                 DrawPanelShot(dc,chat,629,31,Wide*.85,AssistantTall*.85);
             }),Path.Combine(docs,"hero-22.png"));
             WriteTour(rootPath,true);
+            ReviewIllustration(rootPath,docs,DemoRequest,DemoBody,"review-22.png",true);
+            ArchiveGallery();
+#endif
+        }
+        void ReviewIllustration(string rootPath,string docs,string request,string body,string output,bool animate) {
+            var text=new TaskText(request);
+            if(!text.ExactDraft || text.Payload!=body || text.Recipient!="Роман")
+                throw new InvalidDataException("Sample command does not match the preview.");
             prefs.Brain="Qwen3.5-4B";Rebuild();GalleryState(Page.Agent);EditCommand();
             var app=new DeskApp {Name="Пример",Window=new IntPtr(1),Pid=1,Started=1};
             var run=flight=new Flight {Step=1,Escape=true,Opening=true};
             var open=new DeskAction {Op=Operation.Open,App=app};
-            Review("Шаг 1   ·   Доступ к окну",ApprovalBody(open,DemoRequest,"",""),ApprovalNote(open,DemoRequest),AuthorizeLabel(open,DemoRequest),Orbi.Mood.Review);
+            Review("Шаг 1   ·   Доступ к окну",ApprovalBody(open,request,"",""),ApprovalNote(open,request),AuthorizeLabel(open,request),Orbi.Mood.Review);
             Settle();var access=View();
             run.Opening=false;run.Briefed=true;run.Step=4;
-            var confirm=DemoConfirmation(app);
-            SavePng(Paint(928,566,2,delegate(DrawingContext dc) {
-                Backdrop(dc,928,566,1);
+            var confirm=DemoConfirmation(app,request,body);
+            SavePng(Paint(928,596,2,delegate(DrawingContext dc) {
+                Backdrop(dc,928,596,1);
                 Label(dc,"01",48,40,22,"#9AF6F0",true);
                 Label(dc,"Дай доступ",96,33,30,"#FFFFFF",true);
                 Label(dc,"02",486,40,22,"#9AF6F0",true);
                 Label(dc,"Сверь текст",534,33,30,"#FFFFFF",true);
                 DrawPanelShot(dc,access,48,100,Wide,access.PixelHeight/2.0);
                 DrawPanelShot(dc,confirm,486,100,Wide,confirm.PixelHeight/2.0);
-            }),Path.Combine(docs,"review-22.png"));
-            WriteActivity(rootPath,run,confirm);
+            }),Path.Combine(docs,output));
+            if(animate) WriteActivity(rootPath,run,confirm);
             StopFlight();run.Stop.Dispose();EditCommand();ClosePanel();
-#if ARCHIVE21
-            ArchiveGallery();
-#endif
         }
-        BitmapSource DemoConfirmation(DeskApp app) {
+        BitmapSource DemoConfirmation(DeskApp app,string request,string body) {
             var window=new Scene {App=app,Title="Роман"};
-            var note=new ControlView {Key="editor",Name="Сообщение…",Edit=true,Enabled=true,Value=DemoBody};
+            var note=new ControlView {Key="editor",Name="Сообщение…",Edit=true,Enabled=true,Value=body};
             window.Controls.Add(note);
-            var grant=new WindowPermit(app,DemoRequest,false);
-            grant.Record(new DeskAction {View=window,Item=note,Op=Operation.Type,Argument=DemoBody});
+            var grant=new WindowPermit(app,request,false);
+            grant.Record(new DeskAction {View=window,Item=note,Op=Operation.Type,Argument=body});
             var action=new DeskAction {View=window,Op=Operation.Click,Item=new ControlView {Enabled=true,Name="Отправить",Clickable=true}};
-            Review("Отправить сообщение?",ApprovalBody(action,DemoRequest,"","",grant),
+            Review("Отправить сообщение?",ApprovalBody(action,request,"","",grant),
                 "Проверь адресата и текст. Орби нажмёт «Отправить» один раз.","Отправить",Orbi.Mood.Review);
             Settle();return View();
         }

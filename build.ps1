@@ -50,6 +50,7 @@ if ($Gallery) {
     $null = New-Item -ItemType Directory -Force -Path 'docs','build/agent-frames','build/guide-frames','build/tour-frames','build/music-frames','build/live-frames','build/layout-frames','build/states-frames'
     $proc = Start-Process -FilePath '.\build\Gallery.exe' -ArgumentList '--check' -WindowStyle Hidden -PassThru -Wait
     if ($proc.ExitCode -ne 0) { throw 'Gallery rendering failed. See build\check.log' }
+    if (!$IncludeArchive) {return}
     $palette='format=rgb24,split[frames][copy];[copy]palettegen=stats_mode=diff[pal];[frames][pal]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle'
     & ffmpeg -y -loglevel error -framerate 25 -i 'build/agent-frames/%03d.png' -filter_complex $palette -frames:v 220 -loop 0 docs/agent-22.gif
     if ($LASTEXITCODE) {throw 'Screen pointer animation failed'}
@@ -57,7 +58,6 @@ if ($Gallery) {
     & ffmpeg -y -loglevel error -framerate 25 -i 'build/guide-frames/%03d.png' -filter_complex $palette -frames:v 360 -loop 0 docs/tour-22.gif
     if ($LASTEXITCODE) {throw 'Chat tour animation failed'}
     Copy-Item build/guide-frames/162.png docs/tour-22.gif.png -Force
-    if (!$IncludeArchive) {return}
     & ffmpeg -y -loglevel error -framerate 12 -i 'build/tour-frames/%03d.png' -filter_complex $palette -frames:v 180 -loop 0 docs/tour-21.gif
     if ($LASTEXITCODE) {throw 'Tour animation failed'}
     Copy-Item build/tour-frames/076.png docs/tour-21.gif.png -Force
