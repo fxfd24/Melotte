@@ -28,10 +28,15 @@ jobs:
       - name: Build Orbit and run offline checks
         run: .\build.ps1 -Check
 
+      - name: Measure Orbit Lite idle memory and CPU on one logical processor
+        run: .\tools\IdleLab.ps1
+
       - name: Test Excel calculations, charts, Lite limits and workbook safety
         run: |
           .\tools\SheetTests.ps1
+          .\tools\ValidateBooks.ps1
           .\tools\SheetTests.ps1 -Rows 10000
+          .\tools\SheetTests.ps1 -Rows 50000
 
       - name: Build the installer
         run: .\installer\build.ps1 -Check

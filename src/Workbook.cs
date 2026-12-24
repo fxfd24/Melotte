@@ -216,7 +216,7 @@ namespace Orbit {
                         if(!cell.Present) continue;
                         string type=(string)c.Attribute("t")??"n";
                         cell.Numeric=type=="n" && Double.TryParse(cell.Text,NumberStyles.Float,CultureInfo.InvariantCulture,out cell.Value)
-                            && !Double.IsNaN(cell.Value) && !Double.IsInfinity(cell.Value);
+                            && !Double.IsNaN(cell.Value) && Math.Abs(cell.Value)<1e300;
                         data.Add(col,cell);
                         grid.LastColumn=Math.Max(grid.LastColumn,col);
                         grid.LastRow=Math.Max(grid.LastRow,number);grid.FirstRow=Math.Min(grid.FirstRow,number);
