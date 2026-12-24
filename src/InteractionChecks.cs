@@ -76,7 +76,7 @@ namespace Orbit {
                 chatGeneration=null;replyStarted=false;AssistantStatus(null);
             }
             StartTour(false);
-            Assert(!tourPointer.IsHitTestVisible && !pointerLabel.IsHitTestVisible && touring && headerPlanet.Expression==Orbi.Mood.Looking,
+            Assert(!tourPointer.IsHitTestVisible && !actionCue.IsHitTestVisible && touring && headerPlanet.Expression==Orbi.Mood.Looking,
                 "Passive pointer and facial cue");
             if(CursorMotion) {
                 TourFrame(.08);
@@ -94,13 +94,26 @@ namespace Orbit {
                 !planet.FocusPoint.HasValue && tourPointer.Opacity==0,"Tour cleanup");
             bool before=prefs.AnimateOrbi;prefs.AnimateOrbi=false;
             StartTour(false);TourFrame(1.65);
-            Assert(!cueTimer.IsEnabled && !tourTimer.IsEnabled && headerPlanet.Departure==0 &&
+            Assert(!actionCue.HasAnimatedProperties && !tourTimer.IsEnabled && headerPlanet.Departure==0 &&
                 !headerPlanet.FocusPoint.HasValue && tourPointer.Shape==1,"Manual tour without motion");
             EndTour();prefs.AnimateOrbi=before;
-            PrepareTask("Пример");CueFrame(.66);Snapshot("cue");
-            Assert(tourPointer.Opacity==1 && actionMode && flight==null && !touring && tourPointer.Shape>0,
-                "Showing an in-app cue cannot start a task");
-            ToggleActions();Assert(tourPointer.Opacity==0 && !planet.FocusPoint.HasValue && !cueTimer.IsEnabled && headerPlanet.Departure==0,"Cancel cue");
+            if(CursorMotion) {
+                StartTour(false);TourFrame(.36);
+                var during=tourPointer.Tip;
+                tourNext.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert((during-tourPointer.Tip).Length<.1,"Next continues from the ring in flight");
+                for(int frame=0;frame<60;frame++) {
+                    var beforeFrame=tourPointer.Tip;
+                    TourFrame(StepSeconds+frame/60.0);
+                    Assert((tourPointer.Tip-beforeFrame).Length<47,"Smooth tutorial including manual skips");
+                }
+                EndTour();
+            }
+            PrepareTask("Пример");actionCue.Opacity=.94;Snapshot("cue");actionCue.Opacity=0;
+            Assert(tourPointer.Opacity==0 && actionMode && flight==null && !touring && headerPlanet.Departure==0 &&
+                Canvas.GetLeft(actionCue)==Canvas.GetLeft(actionToggle)-2 && actionCue.Width==actionToggle.Width+4,
+                "Preparing a task highlights only the button and cannot start desktop control");
+            ToggleActions();Assert(tourPointer.Opacity==0 && !planet.FocusPoint.HasValue && !actionCue.HasAnimatedProperties && headerPlanet.Departure==0,"Cancel cue");
             var run=flight=new Flight{Step=2};
             foreach(var state in new[]{Orbi.Mood.Looking,Orbi.Mood.Planning,Orbi.Mood.Acting,Orbi.Mood.Waiting}) {
                 Busy(run,"Проверяю пример…",state);

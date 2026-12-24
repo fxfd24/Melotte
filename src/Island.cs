@@ -113,7 +113,7 @@ namespace Orbit {
                 devices.SetVolume(devices.Volume+Math.Sign(e.Delta)*2);e.Handled=true;
             };
             PreviewKeyDown+=delegate(object sender,KeyEventArgs e) {
-                if(ChatShortcuts(e)) return;
+                if(ReviewKey(e) || ChatShortcuts(e)) return;
                 if(e.Key==Key.Escape) {
                     if(gesture!=null) FinishGesture(true);
                     else if(menuShown) CloseChatMenu(true);
@@ -279,6 +279,7 @@ namespace Orbit {
             Canvas.SetLeft(banner,(w-banner.Width)/2); Canvas.SetTop(banner,(h-banner.Height)/2);
         }
         void Tick() {
+            CheckScreen();
             double now=Now;
             if(quickIntroUntil>0) ExpireQuickIntro(now);
             if(quick && quickLeave!=0 && now>quickLeave && !surface.IsMouseOver && !movingWindow) QuickExit(true);

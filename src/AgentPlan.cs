@@ -20,7 +20,17 @@ namespace Orbit {
     sealed class ControlView {
         public string Kind,Name,Value,Key;
         public Rect Box;
-        public bool Edit,Selected,Focused,Enabled,Clickable,Visual,Scroll,Selectable,DataRow,Document;
+        public bool Edit,Selected,Focused,Enabled,Clickable,Visual,Scroll,Selectable,DataRow,Document,Activates;
+        // A provider can combine title, status and a preview in one list item.
+        // Never put status lines or message previews into a list title.
+        internal static string RowName(string raw) {
+            var name=(raw??"").Trim();
+            int split=name.IndexOfAny(new[]{'\r','\n','\t'});
+            if(split>=0) name=name.Substring(0,split);
+            var sep=Regex.Match(name,@",\s+(?=.+,\s+|.{64,}|\d{1,2}:\d{2}\b)|\s+[·•]\s+");
+            if(sep.Success && sep.Index>=2 && sep.Index<=80) name=name.Substring(0,sep.Index);
+            return AgentPlan.Short(name,130);
+        }
         public bool Record {get{return DataRow || Kind=="Строка" || Kind=="Элемент списка" || Kind=="List item";}}
         public bool Search {get{return Edit && Regex.IsMatch(Name??"",@"\b(поиск[а-я]*|search|найти|find|filter|фильтр)\b",RegexOptions.IgnoreCase);}}
         public string Label {get{return String.IsNullOrEmpty(Name)?Kind:Name;}}
@@ -35,6 +45,7 @@ namespace Orbit {
     sealed class Scene {
         public DeskApp App;
         public string Title;
+        public Rect Bounds;
         public List<ControlView> Controls=new List<ControlView>();
         public bool Visual,Truncated;
         public string Context {
@@ -61,7 +72,7 @@ namespace Orbit {
                 switch(Op) {
                     case Operation.Open:return App.Label;
                     case Operation.Type:return "Ввести в «"+Item.Label+"»";
-                    case Operation.Click:return "Нажать «"+Item.Label+"»";
+                    case Operation.Click:return (Item.Activates?"Открыть «":"Нажать «")+Item.Label+"»";
                     case Operation.Enter:return "Нажать Enter в «"+Item.Label+"»";
                     case Operation.Down:return "Прокрутить вниз";
                     case Operation.Up:return "Прокрутить вверх";
@@ -75,7 +86,7 @@ namespace Orbit {
         public bool MaySubmit {get{return Op==Operation.Enter || Op==Operation.Click;}}
         public string Detail {
             get {
-                if(Op==Operation.Open) return App.Name+"\n"+(App.Window!=IntPtr.Zero?"Открытое окно":App.Package!=null?"Приложение Windows":System.IO.Path.GetFileName(App.Path));
+                if(Op==Operation.Open) return App.Name+"  ·  "+(App.Window!=IntPtr.Zero?"Открытое окно":App.Package!=null?"Приложение Windows":System.IO.Path.GetFileName(App.Path));
                 if(Item==null) return Text;
                 var selection=View.VisibleSelection;
                 return View.App.Name+"  ·  "+View.Title+(selection.Length>0 && selection!=View.Title?"\nВыбрано  ·  "+selection:"")+
@@ -83,18 +94,12 @@ namespace Orbit {
             }
         }
         public string Trace {get{return Text+(Op==Operation.Type?" «"+Argument+"»":"");}}
-        public bool Review(string goal) {
-            // A model's description of an action never controls the approval policy.
+        public bool Review(string goal,WindowPermit permit=null) {
+            // Only a live grant can cover a low-risk step. Model text never grants access.
             if(Op==Operation.Wait || Op==Operation.Up || Op==Operation.Down) return false;
-            if(Op==Operation.Type && Item.Search && !Item.Visual && String.IsNullOrEmpty(Item.Value) &&
-                Regex.IsMatch(Argument,@"^[\p{L}\d][\p{L}\d-]{1,39}$") &&
-                Regex.IsMatch(goal,@"(?<![\p{L}\d])"+Regex.Escape(Argument)+@"(?:у|ом|е|а|ой|ю|ем)?(?![\p{L}\d])",RegexOptions.IgnoreCase)) return false;
-            if(Op==Operation.Click && Item.Selectable && !Item.Selected && !Item.Visual &&
-                Regex.IsMatch(Item.Name,@"^[\p{L}\d][\p{L}\d -]{2,45}$") &&
-                Regex.IsMatch(goal,@"(?<![\p{L}\d])"+Regex.Escape(Item.Name)+@"(?:у|ом|е|а|ой|ю|ем)?(?![\p{L}\d])",RegexOptions.IgnoreCase) &&
-                View.Controls.Count(c=>c.Clickable && (c.Name??"").IndexOf(Item.Name,StringComparison.OrdinalIgnoreCase)>=0)==1 &&
-                !View.Truncated) return false;
-            return true;
+            if(permit==null) return true;
+            if(Op==Operation.Scan) return !permit.Vision || !permit.Bound(View,goal);
+            return !permit.Allows(this,goal);
         }
     }
     sealed class AgentPlan {
@@ -105,6 +110,7 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
         public readonly List<DeskAction> Options=new List<DeskAction>();
         public readonly string Prompt;
         readonly Scene view;
+        readonly TaskText intent;
         public static string Short(string value,int length) {
             string s=Regex.Replace(value??"",@"[\p{Cc}\p{Cf}\u2028\u2029]+"," ").Trim();
             if(s.Length<=length) return s;
@@ -142,9 +148,12 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
         void Add(string id,Operation op,ControlView item=null,DeskApp app=null) {
             Options.Add(new DeskAction {Id=id,Op=op,Item=item,App=app,View=view});
         }
-        public AgentPlan(string goal,IList<string> past,DeskApp[] apps,Scene observation) {
+        public AgentPlan(string goal,IList<string> past,DeskApp[] apps,Scene observation,WindowPermit permit=null) {
             view=observation;
-            request=" "+Mini.Clean(goal)+" ";
+            intent=permit==null?new TaskText(goal):permit.Text;
+            request=" "+Mini.Clean(intent.Instruction)+" ";
+            bool scoped=view!=null && permit!=null && intent.ExactDraft;
+            bool canFinish=true;
             var text=new StringBuilder();
             text.AppendLine("Задача: "+Short(goal,1050));
             if(past.Count>0) text.AppendLine("Already performed (do not repeat):\n"+String.Join("\n",past.Skip(Math.Max(0,past.Count-7)).Select(s=>Short(s,130))));
@@ -154,51 +163,75 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
                 text.AppendLine("Active window: "+view.App.Name+" / "+Short(view.Title,135));
                 if(view.VisibleSelection.Length>0) text.AppendLine("Already selected: "+Short(view.VisibleSelection,145));
                 bool canSearch=view.Controls.Any(c=>c.Enabled && c.Search);
-                string forms=RussianForms.Hints(goal,candidates);
+                string forms=RussianForms.Hints(intent.Instruction,candidates);
                 var records=view.Controls.Where(c=>c.Record && c.Enabled && (c.Clickable || c.Selected))
-                    .Distinct().ToDictionary(c=>c,c=>MatchRow(c.Name,request));
+                    .Distinct().ToDictionary(c=>c,c=>intent.Recipient.Length==0?MatchRow(c.Name,request):
+                        TaskText.Same(c.Name,intent.Recipient)?intent.Recipient.Length:0);
                 int best=records.Count==0?0:records.Values.Max();
                 bool ambiguous=best>0 && records.Count(kv=>kv.Value==best)>1;
                 bool current=Regex.IsMatch(request,@" (?:текущ[а-я]+|выбранн[а-я]+|current|selected) ");
                 bool wrongSelection=canSearch && !current && records.Any(kv=>kv.Key.Selected) &&
                     !records.Any(kv=>kv.Key.Selected && kv.Value>0 && kv.Value==best);
+                bool hasEditor=view.Controls.Any(c=>c.Edit && !c.Search && c.Enabled);
+                bool destination=scoped && intent.AtDestination(view);
+                var draft=scoped?permit.CheckedDraft(view):null;
+                bool canSubmit=destination && intent.Send && draft!=null && !view.Truncated && !ambiguous;
+                canFinish=!scoped && !(records.Any(kv=>kv.Value>0 && kv.Key.Activates && !hasEditor) &&
+                    Regex.IsMatch(request,@" (?:открой|открыть|перейди|open) "));
+                if(scoped) {
+                    text.AppendLine("Target: "+intent.Recipient+(destination?" [active]":" [not confirmed]"));
+                    if(canSubmit) text.AppendLine("The requested text matches the draft exactly. Choose submission for user review.");
+                    else if(destination) text.AppendLine("Use an empty message field. The user's literal text is provided by Orbit.");
+                    else text.AppendLine("Locate the target. A highlighted row alone does not mean the target is open.");
+                }
                 bool standalone=!view.Controls.Any(c=>c.Enabled && (c.Clickable || c.Search)) && view.Controls.Count(c=>c.Edit)==1;
                 bool explicitEnter=Regex.IsMatch(request,@" (?:enter|return|энтер|ввод) ");
                 if(ambiguous) text.AppendLine("Several equally plausible items. Use ASK for a distinguishing detail. Do not select or submit.");
-                if(canSearch && best==0) text.AppendLine("«Поиск» предназначен только для имени нужного объекта. В диктовке может не быть знаков препинания. Отделяй адресата или название от содержания просьбы. Введи имя в именительном падеже с заглавной буквы, без самой команды или текста для ввода.");
-                if(canSearch && best==0 && forms.Length>0) text.AppendLine("Возможные формы имени из запроса, если подходят по смыслу: "+forms);
-                if(canSearch && records.Count>0 && best==0) text.AppendLine("None of the visible list items match a name in the task. Find the requested item using search if needed.");
+                if(canSearch && !destination && best==0) text.AppendLine("«Поиск» предназначен только для имени нужного объекта. В диктовке может не быть знаков препинания. Отделяй адресата или название от содержания просьбы. Введи имя в именительном падеже с заглавной буквы, без самой команды или текста для ввода.");
+                if(canSearch && !destination && best==0 && forms.Length>0) text.AppendLine("Возможные формы имени из запроса, если подходят по смыслу: "+forms);
+                if(canSearch && !destination && records.Count>0 && best==0) text.AppendLine("None of the visible list items match a name in the task. Find the requested item using search if needed.");
                 text.AppendLine("Visible UI and available actions:");
                 int i=0;
                 foreach(var c in view.Controls.OrderByDescending(c=>c.Edit || c.Selected || c.Focused)
-                    .ThenByDescending(c=>Score(c.Name,goal)).ThenByDescending(c=>c.Clickable)) {
+                    .ThenByDescending(c=>Score(c.Name,intent.Instruction)).ThenByDescending(c=>c.Clickable)) {
+                    if(scoped && !(c.Search || c.Edit && destination || records.ContainsKey(c) && records[c]>0 ||
+                        canSubmit && TaskText.SubmitButton(c))) continue;
                     if(canSearch && c.Record && !c.Selected && !c.Focused && !c.Edit && !c.Scroll && records.ContainsKey(c) && records[c]==0) continue;
                     if(text.Length>3600 || i>=46) {text.AppendLine("Показана часть элементов.");break;}
                     string n=(++i).ToString();
                     string codes="";
                     bool repeated=past.Any(s=>s.StartsWith("Ввести в «"+c.Label+"»",StringComparison.Ordinal));
                     bool type=c.Enabled && c.Edit && String.IsNullOrEmpty(c.Value) && !repeated;
+                    if(scoped) type=type && !permit.HasDraft && (c.Search?!destination && best==0:
+                        destination && TaskText.Composer(c) && view.Controls.Count(TaskText.Composer)==1);
                     if(type && (!ambiguous && !wrongSelection || c.Search)) {Add("TYPE"+n,Operation.Type,c);codes+="TYPE"+n+" ";}
-                    if(!ambiguous && (!wrongSelection || c.Search) && c.Enabled && c.Edit && (!c.Document && !standalone || explicitEnter || c.Search) &&
+                    if(scoped?canSubmit && c==draft:!ambiguous && (!wrongSelection || c.Search) && c.Enabled && c.Edit &&
+                        (!c.Document && !standalone || explicitEnter || c.Search) &&
                         !String.IsNullOrEmpty(c.Value) && c.Value.Length<=900 &&
-                        (!c.Search || best==0) && (FromRequest(c.Value) || past.Any(s=>s=="Ввести в «"+c.Label+"» «"+c.Value+"»"))) {
+                        (!c.Search || best==0) && (FromRequest(c.Value) || intent.Payload==c.Value || past.Any(s=>s=="Ввести в «"+c.Label+"» «"+c.Value+"»"))) {
                         Add("ENTER"+n,Operation.Enter,c);codes+="ENTER"+n+" ";
                     }
                     bool choice=!c.Record || (!canSearch && best==0) ||
                         (best>0 && !ambiguous && records.ContainsKey(c) && records[c]==best);
-                    if(c.Enabled && c.Clickable && !c.Edit && !c.Selected && choice && !ambiguous) {Add("CLICK"+n,Operation.Click,c);codes+="CLICK"+n+" ";}
+                    if(scoped) choice=!destination && records.ContainsKey(c) && records[c]>0 ||
+                        canSubmit && TaskText.SubmitButton(c) && view.Controls.Count(TaskText.SubmitButton)==1;
+                    bool canActivate=c.Activates && (!hasEditor || scoped && !destination) && best>0 && !past.Contains("Открыть «"+c.Label+"»");
+                    if(c.Enabled && c.Clickable && !c.Edit && (!c.Selected || canActivate) && choice && !ambiguous) {
+                        Add("CLICK"+n,Operation.Click,c);codes+="CLICK"+n+" ";
+                        if(c.Selected && canActivate) codes+="[highlighted only, click to open] ";
+                    }
                     text.AppendLine(codes+Short(c.State,170));
                 }
                 var scroll=view.Controls.FirstOrDefault(c=>c.Scroll);
-                if(scroll!=null) {
+                if(scroll!=null && !destination) {
                     Add("DOWN",Operation.Down,scroll);Add("UP",Operation.Up,scroll);
                     text.AppendLine("DOWN или UP для прокрутки");
                 }
-                if(!view.Visual) {Add("SCAN",Operation.Scan);text.AppendLine("SCAN прочитать подписи с изображения окна, если нужного элемента нет в списке");}
+                if(!view.Visual && !destination) {Add("SCAN",Operation.Scan);text.AppendLine("SCAN прочитать подписи с изображения окна, если нужного элемента нет в списке");}
                 Add("WAIT",Operation.Wait);text.AppendLine("WAIT подождать загрузки");
             }
             int ordinal=0;
-            foreach(var app in apps.Where(a=>view==null || a!=view.App && Score(a.Name,goal)>0 &&
+            foreach(var app in apps.Where(a=>view==null || !scoped && a!=view.App && Score(a.Name,intent.Instruction)>0 &&
                 !String.Equals(a.Name,view.App.Name,StringComparison.OrdinalIgnoreCase)).Take(view==null?55:5)) {
                 if(text.Length>4200) break;
                 string code="OPEN"+(++ordinal);
@@ -206,7 +239,7 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
                 text.AppendLine(code+" "+Short(app.Name,50)+(app.Current?" [текущее]":app.Window!=IntPtr.Zero?" [окно]":""));
             }
             Add("ASK",Operation.Ask);text.AppendLine("ASK уточнить у пользователя");
-            if(view!=null) {Add("DONE",Operation.Done);text.AppendLine("DONE если задача действительно выполнена");}
+            if(view!=null && canFinish) {Add("DONE",Operation.Done);text.AppendLine("DONE если задача действительно выполнена");}
             text.AppendLine("Goal: "+Short(goal,760)+"\nWhich one action advances the goal now?");
             Prompt=text.ToString();
         }
@@ -216,6 +249,9 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
             var match=Options.SingleOrDefault(x=>x.Id==answer.Substring(0,split));
             if(match==null) return null;
             string arg=answer.Substring(split+1).Trim();
+            // The model chooses a field. Never ask it to reproduce an exact quote or fix a typo.
+            if(match.Op==Operation.Type && intent.ExactDraft)
+                arg=match.Item.Search?intent.Recipient:intent.Payload;
             if(arg.Length>900 || Regex.IsMatch(arg,@"[\p{Cc}\p{Cf}\u2028\u2029]")) return null;
             if(match.Op==Operation.Type || match.Op==Operation.Ask || match.Op==Operation.Done) {
                 if(arg.Length==0) return null;

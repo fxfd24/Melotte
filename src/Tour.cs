@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Automation;
-using System.Windows.Threading;
+using System.Windows.Media.Animation;
 
 namespace Orbit {
     partial class Island {
@@ -16,7 +16,7 @@ namespace Orbit {
             public readonly Point Tip;
             public Stopover(string name,string text,double x,double y,double w,double h) {
                 Name=name;Text=text;Target=new Rect(x,y,w,h);
-                Tip=new Point(x+w*.70,y+h*.68);
+                Tip=new Point(x+w*(w>190?.82:.61),y+h-(w>190?Math.Min(h*.44,30):7));
             }
         }
         Stopover[] tourSteps=new Stopover[6];
@@ -36,58 +36,56 @@ namespace Orbit {
                 new Stopover("С чего начнём?","Напиши, что хочешь сделать. Например, «Оставь только планетку». Я помогу с настройкой.",1,cy,w-2,keys-cy-4),
                 new Stopover("Можно голосом","Нажми на микрофон. При первом запуске предложу скачать распознавание русской речи. Запись останется на ПК.",w-106,keys,41,41),
                 new Stopover("Выбери модель","Orbit Mini уже здесь. Для беседы я подберу модель по памяти твоего компьютера.",9,keys,modeButton.Width,41),
-                new Stopover("Работа в приложениях","Дай задачу в режиме «Действия». Объясню следующий шаг и попрошу подтвердить его. Esc останавливает задачу.",Canvas.GetLeft(actionToggle),keys,actionToggle.Width,41),
+                new Stopover("Работа в приложениях","Включи «Действия» и опиши задачу. Перед работой покажу окно и спрошу разрешение. Esc останавливает задачу.",Canvas.GetLeft(actionToggle),keys,actionToggle.Width,41),
                 new Stopover("Всё под рукой","Нажми на три точки. Здесь собраны виджеты, навыки, защита эфира и этот обзор. Здесь же можно менять размер текста.",dots,10+Canvas.GetTop(chatOptions),button,button),
                 new Stopover("Удобное место","Потяни за шапку, чтобы перенести островок. За угол с точками можно растянуть чат. Ctrl и колесо меняют размер текста.",48,10,Canvas.GetLeft(historyButton)-51,43)
             };
+            Canvas.SetLeft(actionCue,Canvas.GetLeft(actionToggle)-2);
+            Canvas.SetTop(actionCue,Canvas.GetTop(actionToggle)-2);
+            actionCue.Width=actionToggle.Width+4;actionCue.Height=actionToggle.Height+4;
             if(touring) {tourStep=-1;TourFrame(tourElapsed);}
         }
         bool touring,tourPaused;
         int tourStep;
         double tourEpoch,tourElapsed;
-        Canvas tourLayer,pointerLabel;
+        Canvas tourLayer;
         RingPointer tourPointer;
-        readonly DispatcherTimer cueTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(33)};
-        double cueEpoch;
+        Border actionCue;
+        Point? skippedFrom;
+        double skippedPhase,tourPhase;
+        int skippedStep;
         bool CursorMotion {get{return Motion && prefs.AnimateOrbi;}}
         Point PlanetCenter {
             get {
                 return new Point(Canvas.GetLeft(chatFace)+27.2,Canvas.GetTop(chatHead)+22.68+headerPlanet.Lift*.412);
             }
         }
+        // Preparing a draft grants no access. Keep the ring on the planet
+        // and highlight just the button, without crossing the conversation.
         void CueActions() {
+            EndCue();
             if(!CursorMotion || checking || !IsChat || !IsVisible || !actionMode) return;
-            cueEpoch=Now;
-            cueTimer.Start();CueFrame(0);
-        }
-        void AdvanceCue(object sender,EventArgs e) {
-            double elapsed=Now-cueEpoch;
-            if(elapsed>=1.82 || !CursorMotion || touring || !IsChat || !IsVisible || !actionMode || historyOpen || menuShown) {
-                EndCue();return;
-            }
-            CueFrame(elapsed);
-        }
-        void CueFrame(double t) {
-            var end=new Point(Canvas.GetLeft(actionToggle)+actionToggle.Width*.68,
-                Canvas.GetTop(composer)+Canvas.GetTop(actionToggle)+24);
-            planet.FocusPoint=Orbi.Target(end.X-commandPage.Width*.5,end.Y-130,124);
-            tourPointer.Frame(headerPlanet,PlanetCenter,end,Math.Min(1,Math.Min(t/1.03,(1.82-t)/.55)),.85,26.35/.85);
+            var pulse=new DoubleAnimationUsingKeyFrames {FillBehavior=FillBehavior.Stop};
+            pulse.KeyFrames.Add(new LinearDoubleKeyFrame(0,KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            pulse.KeyFrames.Add(new SplineDoubleKeyFrame(.96,KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(185)),new KeySpline(.2,0,0,1)));
+            pulse.KeyFrames.Add(new LinearDoubleKeyFrame(.96,KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(430))));
+            pulse.KeyFrames.Add(new SplineDoubleKeyFrame(0,KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(1070)),new KeySpline(.25,0,.2,1)));
+            actionCue.BeginAnimation(OpacityProperty,pulse);
         }
         void EndCue() {
-            cueTimer.Stop();
-            if(tourPointer!=null && headerPlanet!=null && !touring) {
-                tourPointer.Reset(headerPlanet);
-                if(planet!=null) planet.FocusPoint=null;
-            }
+            if(actionCue!=null) actionCue.BeginAnimation(OpacityProperty,null);
         }
         Border tourRing;
         Button tourNext,tourPause;
         TextBlock tourHead,tourNote,tourIndex;
         Border[] tourDots;
-        readonly DispatcherTimer tourTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(33)};
+        readonly MotionClock tourTimer=new MotionClock();
         void MakeTour() {
             if(touring) EndTour();
-            EndCue();cueTimer.Tick-=AdvanceCue;cueTimer.Tick+=AdvanceCue;
+            EndCue();
+            actionCue=UI.Panel(composer,0,0,1,1,23,UI.Clear);
+            actionCue.BorderBrush=Accent;actionCue.BorderThickness=new Thickness(1.7);
+            actionCue.Opacity=0;actionCue.IsHitTestVisible=false;
             tourTimer.Tick-=AdvanceTour;
             tourTimer.Tick+=AdvanceTour;
             tourLayer=UI.Box(commandPage,0,0,360,600);
@@ -107,16 +105,17 @@ namespace Orbit {
             tourPause=UI.Symbol(guide,156,130,40,"pause","Приостановить показ",PauseTour,UI.White,UI.Soft);
             tourNext=UI.Button(guide,205,130,141,40,"Дальше","Следующий шаг",delegate {
                 if(tourStep+1>=tourSteps.Length) {EndTour();return;}
-                tourElapsed=(tourStep+1)*StepSeconds+(tourPaused?1.38:0);
+                // Continue from the position actually shown, even on rapid clicks.
+                skippedStep=tourStep+1;
+                skippedFrom=!tourPaused && CursorMotion?(Point?)tourPointer.Tip:null;
+                skippedPhase=tourPhase;
+                tourElapsed=skippedStep*StepSeconds+(tourPaused?1.38:0);
+                if(CursorMotion && !tourPaused && !checking) tourTimer.Start();
                 tourEpoch=Now-tourElapsed;
                 TourFrame(tourElapsed);
             },Accent);
             tourNext.Foreground=UI.Dark;
             tourPointer=UI.Put(commandPage,new RingPointer(Accent){Width=360,Height=600,Opacity=0},0,0);
-            var tag=pointerLabel=UI.Box(commandPage,16,12,56,23);
-            tag.IsHitTestVisible=false;UI.Show(tag,false);
-            UI.Panel(tag,0,0,56,23,11,Accent);
-            UI.Text(tag,"Орби",0,2,56,12.5,UI.Dark,true,TextAlignment.Center);
             UI.Show(tourLayer,false);
         }
         void StartTour(bool automatic) {
@@ -124,7 +123,7 @@ namespace Orbit {
             CloseChatMenu(false);EndTour();ShowHistory(false);
             if(!prefs.MetOrbi) {prefs.MetOrbi=true;Save();}
             tourPaused=!CursorMotion;
-            tourStep=-1;tourElapsed=0;tourEpoch=Now;touring=true;
+            tourStep=-1;tourElapsed=0;tourEpoch=Now;touring=true;skippedFrom=null;
             UI.Show(tourLayer,true);UI.Show(tourPause,CursorMotion);
             tourPause.Content=UI.Icon("pause",18,UI.White);
             UI.Name(tourPause,"Приостановить показ");
@@ -141,7 +140,7 @@ namespace Orbit {
         }
         void AdvanceTour(object sender,EventArgs e) {
             tourElapsed=Now-tourEpoch;
-            if(!touring || !CursorMotion || page!=Page.Agent || tourElapsed>=tourSteps.Length*StepSeconds) {EndTour();return;}
+            if(!touring || !CursorMotion || page!=Page.Agent || !IsVisible || !IsChat || tourElapsed>=tourSteps.Length*StepSeconds) {EndTour();return;}
             TourFrame(tourElapsed);
         }
         void TourFrame(double seconds) {
@@ -160,23 +159,33 @@ namespace Orbit {
             }
             bool moving=CursorMotion;
             double local=seconds-n*StepSeconds;
-            double fraction=moving?RingPointer.Ease(local/(n==0?1.18:.82)):1;
-            var target=n==0?step.Tip:RingPointer.At(tourSteps[n-1].Tip,step.Tip,fraction);
-            double phase=moving?Math.Max(0,Math.Min(1,Math.Min(seconds/1.18,(StepSeconds*tourSteps.Length-seconds)/.66))):1;
-            tourPointer.Frame(headerPlanet,PlanetCenter,target,phase);
-            if(!moving) {
-                headerPlanet.Departure=0;headerPlanet.FocusPoint=null;
-            }
-            Point tip=tourPointer.Tip;
-            if(moving && phase>0) planet.FocusPoint=Orbi.Target(tip.X-commandPage.Width*.5,tip.Y-130,124);
-            else planet.FocusPoint=null;
-            // The label travels with the arrow. Leave the controls uncovered at rest.
-            double opacity=moving?RingPointer.Ease((phase-.51)/.2)*(1-RingPointer.Ease((local-1.05)/.32)):0;
-            UI.Show(pointerLabel,opacity>.001);
-            pointerLabel.Opacity=opacity;
-            Canvas.SetLeft(pointerLabel,tip.X>commandPage.Width-79?tip.X-58:tip.X+19);
-            Canvas.SetTop(pointerLabel,tip.Y>commandPage.Height-54?tip.Y-14:tip.Y+19);
-            tourRing.Opacity=.2+.8*fraction;
+            bool skip=n==skippedStep && skippedFrom.HasValue;
+            double enter=n==0?1.12:.64;
+            double remaining=StepSeconds*tourSteps.Length-seconds;
+            var center=PlanetCenter;
+            var from=skip?skippedFrom.Value:n==0?center:tourSteps[n-1].Tip;
+            double fraction=moving?RingPointer.Ease(local/enter):1;
+            double arrival=skip?skippedPhase+(1-skippedPhase)*fraction:n==0?local/enter:1;
+            tourPhase=moving?Math.Max(0,Math.Min(1,Math.Min(arrival,remaining/.76))):1;
+            Point tip;
+            if(moving && remaining<.76) tip=RingPointer.At(center,step.Tip,RingPointer.Ease((tourPhase-.1)/.9));
+            else if(!moving || fraction>=1) tip=step.Tip;
+            else if(n==0) {
+                // Skirt the instruction card instead of flying through its text.
+                double along=RingPointer.Ease((arrival-.09)/.64);
+                double over=RingPointer.Ease((arrival-.53)/.47);
+                tip=new Point(center.X+(10-center.X)*along+(step.Tip.X-10)*over,
+                    center.Y+(step.Tip.Y-center.Y)*along);
+            } else if(n==4 && Math.Abs(from.Y-step.Tip.Y)>240) {
+                double edge=commandPage.Width-14;
+                tip=new Point(from.X+(edge-from.X)*RingPointer.Ease(local/.18)+(step.Tip.X-edge)*RingPointer.Ease((local-.46)/.18),
+                    from.Y+(step.Tip.Y-from.Y)*RingPointer.Ease((local-.1)/.44));
+            } else tip=RingPointer.At(from,step.Tip,fraction);
+            tourPointer.Pose(moving?headerPlanet:null,center,tip,tourPhase,.84,26.35/.84);
+            if(!moving) {headerPlanet.Departure=0;headerPlanet.FocusPoint=null;}
+            planet.FocusPoint=moving && tourPhase>0?(Vector?)Orbi.Target(tip.X-commandPage.Width*.5,tip.Y-130,124):null;
+            tourRing.Opacity=.18+.82*fraction;
+            if(local>=enter && remaining>.76) tourTimer.Rest(StepSeconds-local-(n==tourSteps.Length-1?.76:0));
         }
         void UpdateTourBackground() {
             bool intro=touring || (ChatBook.Current.Messages.Count==0 && choices.Count==0);
@@ -186,7 +195,7 @@ namespace Orbit {
         void EndTour() {
             if(!touring) {EndCue();return;}
             touring=false;tourTimer.Stop();tourPointer.Reset(headerPlanet);planet.FocusPoint=null;
-            UI.Show(pointerLabel,false);UI.Show(tourLayer,false);UpdateTourBackground();
+            skippedFrom=null;UI.Show(tourLayer,false);UpdateTourBackground();
             UpdateChatNote();AnimateAgent();
         }
     }

@@ -6,6 +6,8 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 
 namespace Orbit {
     partial class Island {
@@ -56,6 +58,31 @@ namespace Orbit {
             }
             PumpLayout();
             Assert(gesture==null && !movingWindow && !handle.IsMouseCaptured,"Capture released");
+        }
+        [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT where);
+        void OverlayLab(Flight run) {
+            var owner=new WindowInteropHelper(this).Handle;
+            Activate();PumpLayout();
+            var point=workStop.PointToScreen(new Point(34,20));
+            var spot=new POINT {x=(int)point.X,y=(int)point.Y};
+            Assert(GetForegroundWindow()==owner && WindowFromPoint(spot)==owner,"Start from the isolated Stop button");
+            var glass=run.Overlay=new AgentOverlay(owner,dpi,map.Scale,workPlanet,false,run.Stop.Token);
+            try {
+                glass.Aim(point).GetAwaiter().GetResult();PumpLayout();
+                Assert(glass.Passive && glass.Active && !glass.Running && (glass.Position-point).Length<.1,
+                    "No activation, focus movement or clock in reduced motion");
+                Assert(WindowFromPoint(spot)==owner && GetForegroundWindow()==owner,
+                    "Pointer directly over Stop must pass through to the underlying HWND");
+                Hit(workStop,"Stop under the screen pointer");
+            } finally {run.ReleaseScreen();}
+            Assert(!glass.Active && !glass.Passive && !glass.Running,"All five surfaces detached");
+            var animated=run.Overlay=new AgentOverlay(owner,dpi,map.Scale,workPlanet,true,run.Stop.Token);
+            var move=animated.Aim(point);
+            Assert(animated.Running && !move.IsCompleted,"Movement starts with the task");
+            workStop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));PumpLayout();
+            Assert(!animated.Active && !animated.Passive && !animated.Running && !workPlanet.FocusPoint.HasValue &&
+                workPlanet.Departure==0 && WindowFromPoint(spot)!=IntPtr.Zero,"Stop detaches an in-flight pointer");
+            Console.WriteLine("OK: five click-through surfaces, Stop reachable under pointer, immediate cancellation");
         }
         void LayoutLab() {
             ClosePanel();PumpLayout();Hit(compact,"compact pill");
@@ -111,7 +138,7 @@ namespace Orbit {
             var active=flight=new Flight{Step=1};
             Busy(active,"Пример",Orbi.Mood.Looking);ProgressFrame(.55);PumpLayout();
             Hit(workStop,"always accessible stop");
-            workStop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));PumpLayout();
+            OverlayLab(active);
             Assert(flight==null && IsChat && !progressTimer.IsEnabled && !workPlanet.Running,"Stop detaches work indicator");
             active.Stop.Dispose();
             ClosePanel();PumpLayout();

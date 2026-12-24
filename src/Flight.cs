@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Automation;
+using System.Windows.Input;
 using System.Windows.Threading;
 using System.Windows.Media;
 
@@ -16,7 +17,14 @@ namespace Orbit {
             public readonly CancellationTokenSource Stop=new CancellationTokenSource();
             public TaskCompletionSource<string> Approval;
             public readonly List<string> Trail=new List<string>();
-            public bool Ask,Compact,Escape;
+            public bool Ask,Compact,Escape,Opening,ReadImage,Briefed;
+            public AgentOverlay Overlay;
+            public void ReleaseScreen() {
+                if(Overlay==null) return;
+                Overlay.Dispose();Overlay=null;
+            }
+            public DeskApp Window;
+            public WindowPermit Permit;
             public int Step;
             public Orbi.Mood State=Orbi.Mood.Looking;
             public string LastInput="",LastTarget="";
@@ -26,8 +34,9 @@ namespace Orbit {
         TextBlock progressTitle,progressCaption,progressState;
         Orbi workPlanet;
         RingPointer workPointer;
+        FrameworkElement workSignal;
         Button workStop;
-        readonly DispatcherTimer progressTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(33)};
+        readonly MotionClock progressTimer=new MotionClock();
         double progressEpoch;
         bool Observing {get{return flight!=null && flight.Compact;}}
         void MakeProgress() {
@@ -44,6 +53,7 @@ namespace Orbit {
             workStop.Foreground=Artwork.Ink("#FFB1BE");
             UI.Panel(working,0,60,360,60,18,Artwork.Ink("#161A26"));
             UI.Panel(working,11,72,36,36,18,Artwork.Ink("#30294A"));
+            workSignal=UI.Put(working,UI.Icon("pulse",20,Artwork.Ink("#94DCFF")),19,80);
             progressTitle=UI.Text(working,"",57,66,286,15,UI.White,true);
             progressCaption=UI.Text(working,"",57,92,286,12.5,UI.Grey);
             workPointer=UI.Put(working,new RingPointer(Accent){Width=360,Height=136,Opacity=0},0,0);
@@ -74,7 +84,9 @@ namespace Orbit {
             if(compact) {
                 EndTour();
                 progressEpoch=Now;
-                if(CursorMotion && !checking && IsVisible) {ProgressFrame(0);progressTimer.Start();}
+                UI.Show(workSignal,flight.Briefed);
+                if(flight.Briefed) EndProgress();
+                else if(CursorMotion && !checking && IsVisible) {ProgressFrame(0);progressTimer.Start();}
                 else ProgressFrame(1);
             } else EndProgress();
             UI.Show(working,compact);
@@ -87,16 +99,43 @@ namespace Orbit {
             run.State=state;progressTitle.Text=text;
             progressState.Text=state==Orbi.Mood.Planning?"Думаю":state==Orbi.Mood.Acting?"Делаю":
                 state==Orbi.Mood.Waiting?"Жду изменений":"Смотрю";
-            progressCaption.Text="Шаг "+run.Step+" из "+AgentPlan.Limit+(run.Escape?"   ·   Esc для остановки":"   ·   Действия");
+            progressCaption.Text="Шаг "+Math.Min(run.Step,AgentPlan.Limit)+" из "+AgentPlan.Limit+(run.Escape?"   ·   Esc для остановки":"   ·   Действия");
             if(!run.Compact) CompactFlight(true);
             else SetProgressFace();
+        }
+        void CheckScreen() {
+            var run=flight;
+            if(run==null || run.Overlay==null || run.Overlay.Active) return;
+            run.ReleaseScreen();run.Stop.Cancel();
+        }
+        async Task ShowScreen(Flight run,DeskAction next) {
+            var token=run.Stop.Token;
+            token.ThrowIfCancellationRequested();
+            var app=run.Window;
+            if(run.Overlay==null) {
+                if(!await Task.Run(()=>DesktopActions.Restore(app,token),token))
+                    throw new InvalidDataException("Сменилось активное окно. Действие остановлено.");
+                token.ThrowIfCancellationRequested();
+                if(flight!=run || !Observing || !workPlanet.IsVisible) throw new OperationCanceledException();
+                try {run.Overlay=new AgentOverlay(app.Window,dpi,map.Scale,workPlanet,CursorMotion,token);}
+                catch(InvalidOperationException) {throw new InvalidDataException("Не получилось включить указатель. Действие остановлено.");}
+            }
+            if(next!=null) await run.Overlay.Aim(next);
+            else {
+                RECT box;
+                if(!GetWindowRect(app.Window,out box) || box.Left>=box.Right || box.Top>=box.Bottom)
+                    throw new InvalidDataException("Не вижу границы окна.");
+                var inside=Rect.Intersect(AgentOverlay.DisplayOf(app.Window),new Rect(new Point(box.Left,box.Top),new Point(box.Right,box.Bottom)));
+                if(inside.IsEmpty) throw new InvalidDataException("Окно за пределами экрана.");
+                await run.Overlay.Aim(new Point(inside.X+inside.Width*.42,inside.Y+Math.Min(inside.Height*.3,50*dpi)));
+            }
         }
         void StopFlight() {
             var run=flight;
             if(run==null) return;
             flight=null;ai=null;
             if(run.Escape) UnregisterHotKey(hwnd,101);
-            run.Stop.Cancel();
+            run.Stop.Cancel();run.ReleaseScreen();
             if(run.Approval!=null) run.Approval.TrySetCanceled();
             CompactFlight(false);
         }
@@ -111,21 +150,33 @@ namespace Orbit {
         async Task<string> Permission(Flight run,string title,string detail,string note,string button,bool ask=false) {
             var token=run.Stop.Token;
             token.ThrowIfCancellationRequested();
+            run.ReleaseScreen();
             run.Ask=ask;
             run.Approval=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             CompactFlight(false);
             Review(title,detail,note,button,Orbi.Mood.Review,ask);
-            if(ask) {Activate();clarification.Focus();}
             string reply=await run.Approval.Task;
-            run.Approval=null;
+            run.Approval=null;run.Briefed=true;
+            if(run.Opening) {run.ReadImage=allowVision.IsChecked==true;run.Opening=false;}
             token.ThrowIfCancellationRequested();
             if(flight!=run || page!=Page.Agent || !expanded || reviewBrain!=BrainKey || original!=phraseBox.Text)
                 throw new OperationCanceledException();
             Busy(run,"Проверяю окно…");
-            await Task.Delay(Motion?310:30,token);
+            await Task.Delay(Motion?260:40,token);
+            for(int i=0;i<60 && Keyboard.IsKeyDown(Key.Return);i++) await Task.Delay(20,token);
+            if(Keyboard.IsKeyDown(Key.Return)) throw new InvalidDataException("Отпусти Enter и повтори просьбу.");
             return reply;
         }
-        static string ApprovalBody(DeskAction action,string goal,string target,string entered) {
+        static string ApprovalBody(DeskAction action,string goal,string target,string entered,WindowPermit permit=null) {
+            if(permit!=null && permit.Submission(action) && permit.HasDraft) {
+                var draft=permit.CheckedDraft(action.View);
+                if(draft==null) throw new InvalidDataException("Черновик изменился. Отправка остановлена.");
+                string name=permit.Text.Recipient;
+                if(name.Length==0) name=action.View.VisibleSelection;
+                if(name.Length==0) name=target;
+                return action.View.App.Name+"  ·  "+(name.Length>0?name:action.View.Title)+
+                    (name.Length>0 && action.View.Title!=name?"\n"+action.View.Title:"")+"\n\n«"+draft.Value+"»";
+            }
             if(action.Op==Operation.Open) return action.Detail+"\n\n"+goal;
             if(action.Op==Operation.Scan) return action.View.App.Name+"\nПрочитать текст изображения окна средствами Windows? Снимок останется в памяти этого ПК.";
             if(action.Op==Operation.Ask) return action.Argument;
@@ -135,18 +186,18 @@ namespace Orbit {
             return detail;
         }
         static string ApprovalNote(DeskAction action) {
-            if(action.Op==Operation.Open) return "Локальная модель прочитает видимые элементы этого окна. Esc или «Стоп» прервёт работу.";
+            if(action.Op==Operation.Open) return "Разреши читать это окно, искать и открывать точные совпадения. Цитату можно ввести как черновик. Отправка отдельно.";
             if(action.Op==Operation.Scan) return "Модель получит только подписи. Для нажатия потребуется отдельное разрешение.";
             if(action.MaySubmit) return "Проверь окно, адресата и текст. Это действие может отправить данные.";
             return "Проверь, в какое поле попадёт текст. Он может стать виден другим.";
         }
         static string AuthorizeLabel(DeskAction action) {
             switch(action.Op) {
-                case Operation.Open:return "Начать в приложении";
+                case Operation.Open:return "Начать";
                 case Operation.Type:return "Ввести текст";
                 case Operation.Scan:return "Прочитать окно";
                 case Operation.Ask:return "Продолжить";
-                case Operation.Enter:return "Нажать Enter";
+                case Operation.Enter:return "Передать Enter";
                 default:return "Разрешить нажатие";
             }
         }
@@ -161,25 +212,42 @@ namespace Orbit {
             run.Step=1;AssistantStatus(null);
             Busy(run,"Ищу приложения…");
             string result="Достигнут предел шагов. Проверь результат в приложении.";
-            bool finished=false;
+            bool finished=false,verified=false;
             try {
                 var apps=await Task.Run(()=>DesktopActions.Discover(goal,start,token),token);
                 DeskApp app=null;
                 bool scan=false;
                 int waiting=0;
                 var performed=new HashSet<string>();
-                for(run.Step=1;run.Step<=AgentPlan.Limit;run.Step++) {
+                for(run.Step=1;run.Step<=AgentPlan.Limit || run.Permit!=null && run.Permit.Submitted;run.Step++) {
                     token.ThrowIfCancellationRequested();
                     Busy(run,app==null?"Выбираю программу…":"Читаю окно…");
                     Scene scene=null;
                     if(app!=null) {
+                        if(run.Overlay==null) await ShowScreen(run,null);
                         scene=await Task.Run(delegate {
                             if(!DesktopActions.Restore(app,token)) throw new InvalidDataException("Сменилось активное окно. Продолжи вручную.");
-                            return DesktopActions.Observe(app,scan,token);
+                            return DesktopActions.Observe(app,scan,token,run.ReadImage);
                         },token);
                     }
                     token.ThrowIfCancellationRequested();
-                    var plan=new AgentPlan(goal,run.Trail,apps,scene);
+                    if(scene!=null && scene.Visual) scan=true;
+                    if(run.Permit!=null && run.Permit.Submitted) {
+                        // A single attempt is final, even when the result is ambiguous.
+                        finished=verified=run.Permit.DraftCleared(scene);
+                        result=finished?"После отправки поле очистилось. Доставку можно проверить в приложении.":
+                            "Проверь результат в приложении. Повторно отправлять не буду.";
+                        break;
+                    }
+                    if(run.Permit!=null && run.Permit.HasDraft && run.Permit.Text.ExactDraft) {
+                        if(run.Permit.CheckedDraft(scene)==null) {
+                            result="Не удалось сверить введённый текст и адресата. Проверь черновик в приложении.";break;
+                        }
+                        if(!run.Permit.Text.Send) {
+                            finished=verified=true;result="Черновик готов. Текст совпадает с твоей просьбой.";break;
+                        }
+                    }
+                    var plan=new AgentPlan(goal,run.Trail,apps,scene,run.Permit);
                     Busy(run,"Выбираю следующий шаг…",Orbi.Mood.Planning);
                     int step=run.Step;
                     var log=new Progress<string>(text=>{
@@ -197,35 +265,48 @@ namespace Orbit {
                         run.Trail.Add(action.Text);await Task.Delay(900,token);continue;
                     }
                     waiting=0;
-                    bool review=action.Review(goal);
+                    bool submit=run.Permit!=null && run.Permit.Submission(action) && run.Permit.HasDraft;
+                    if(run.Permit!=null && action.Item!=null) run.Permit.CheckStep(action,goal);
+                    bool review=action.Review(goal,run.Permit);
                     if(review) {
+                        run.Opening=action.Op==Operation.Open;
                         string title=action.Op==Operation.Ask?"Вопрос Орби":"Шаг "+run.Step+"   ·   "+(action.Op==Operation.Open?"Доступ к окну":action.Text);
-                        string reply=await Permission(run,title,ApprovalBody(action,goal,run.LastTarget,run.LastInput),ApprovalNote(action),
-                            AuthorizeLabel(action),action.Op==Operation.Ask);
+                        if(submit) title="Отправить сообщение?";
+                        string reply=await Permission(run,title,ApprovalBody(action,goal,run.LastTarget,run.LastInput,run.Permit),
+                            submit?(action.Op==Operation.Enter?"Проверь адресата и текст. Орби нажмёт Enter в этом поле один раз.":
+                                "Проверь адресата и текст. Орби нажмёт «Отправить» один раз."):ApprovalNote(action),
+                            submit?"Отправить":AuthorizeLabel(action),action.Op==Operation.Ask);
                         if(action.Op==Operation.Ask) {
+                            if(run.Permit!=null && run.Permit.HasDraft) {
+                                result="Черновик остался в приложении. Проверь текст перед новой задачей.";break;
+                            }
                             run.Trail.Add("Уточнение пользователя: "+AgentPlan.Short(reply,200));
                             goal=planned+"\nУточнение: "+AgentPlan.Short(reply,200);
+                            if(app!=null) run.Permit=new WindowPermit(app,goal,run.Permit.Vision,false);
                             continue;
                         }
                     }
-                    if(action.Op==Operation.Scan) {scan=true;run.Trail.Add(action.Text);continue;}
+                    if(action.Op==Operation.Scan) {run.Permit.AllowVision();scan=true;run.Trail.Add(action.Text);continue;}
                     string mark=action.Op+"|"+(action.Op==Operation.Open?action.App.Name:scene.App.Name+"|"+scene.Title+"|"+action.Item.Signature+"|"+action.Argument);
                     if(action.Op!=Operation.Up && action.Op!=Operation.Down && !performed.Add(mark)) {
                         result="Модель повторила прежний шаг. Остановился, чтобы не выполнить его дважды.";break;
                     }
                     double began=Now;
                     Busy(run,action.Text,Orbi.Mood.Acting);
-                    await Task.Run(delegate {DesktopActions.Act(action,review,goal,token);},token);
+                    if(action.Item!=null) await ShowScreen(run,action);
+                    await Task.Run(delegate {DesktopActions.Act(action,review,goal,token,run.Permit);},token);
                     token.ThrowIfCancellationRequested();
                     if(action.Op==Operation.Open) {
-                        app=action.App;scan=false;run.LastTarget=run.LastInput="";
-                    }
+                        app=action.App;run.Window=app;scan=false;run.LastTarget=run.LastInput="";
+                        run.Permit=new WindowPermit(app,goal,run.ReadImage);
+                        await ShowScreen(run,null);
+                    } else run.Permit.Record(action);
                     if(action.Op==Operation.Type && !action.Item.Search) run.LastInput=action.Argument;
                     if(action.Op==Operation.Click) run.LastTarget=action.Item.Label;
                     run.Trail.Add(action.Trace);
                     // Share the existing settling delay with the activity indicator.
                     // A fast UI Automation call may finish before a single render.
-                    int settle=action.Op==Operation.Open?850:520;
+                    int settle=action.Op==Operation.Open?(int)Math.Max(100,850-(Now-began)*1000):420;
                     int hold=(int)Math.Max(0,350-(Now-began)*1000);
                     if(hold>0) await Task.Delay(hold,token);
                     Busy(run,"Проверяю результат…");
@@ -236,13 +317,17 @@ namespace Orbit {
             catch(Exception){result="Не могу проверить следующий шаг. Убедись, что модель доступна и окно открыто.";}
             finally {
                 if(flight==run) {
+                    run.ReleaseScreen();
+                    if(IsVisible && expanded && page==Page.Agent && run.Window!=null &&
+                        GetForegroundWindow()==run.Window.Window) Activate();
                     StopFlight();
                     AssistantStatus(null);
                     if(expanded && page==Page.Agent) {
                         localAction=EditCommand;
                         Review(finished?"Ответ Орби":"Остановлено",result+(run.Trail.Count>0?"\n\nШаги\n"+String.Join("\n",run.Trail):""),
-                            finished?"Это оценка модели. Сверь результат с приложением.":"Уже выполненные действия остаются в приложении.",
-                            "Готово",finished?Orbi.Mood.Done:Orbi.Mood.Ready);
+                            verified?"Окно приложения осталось открытым.":finished?"Это оценка модели. Сверь результат с приложением.":
+                                "Уже выполненные действия остаются в приложении.",
+                            "Готово",finished?Orbi.Mood.Done:Orbi.Mood.Ready,false,true);
                         returnButton.Content="К задаче";
                     }
                 }

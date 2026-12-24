@@ -83,6 +83,7 @@ namespace Orbit {
             returnButton=UI.Button(reviewPage,0,531,111,48,"Изменить","Вернуться к фразе",EditCommand,UI.Soft);
             applyPlan=UI.Button(reviewPage,118,531,242,48,"Выполнить","Подтвердить действие",RunPlan,Accent);
             applyPlan.Foreground=UI.Dark;applyPlan.FontSize=15;
+            MakeReviewKeys();
             UI.Show(reviewPage,false);
             AssistantStatus(null);
         }
@@ -169,20 +170,21 @@ namespace Orbit {
             }
             speech.Start();
         }
-        void Review(string title,string body,string hint,string button,Orbi.Mood state,bool ask=false) {
+        void Review(string title,string body,string hint,string button,Orbi.Mood state,bool ask=false,bool resultCard=false) {
             CloseChatMenu(false);EndTour();UI.Show(commandPage,false);UI.Show(reviewPage,true);
             UI.Show(clarifyPanel,ask);UI.Show(preview,!ask);
             reviewTitle.Text=title;draftBox.Text=body;draftBox.ScrollToHome();
             preview.Text=hint;
             returnButton.Content=flight!=null?"Стоп":"Изменить";
             UI.Name(returnButton,flight!=null?"Остановить задачу":"Изменить команду");
-            applyPlan.Content=button;
+            SetReviewLayout(button,ask,flight!=null || resultCard);
             applyPlan.IsEnabled=button.Length>0;
             UI.Name(applyPlan,button.Length>0?button:"Обработка");
+            applyPlan.ToolTip=null;
             reviewStatus.Text=state==Orbi.Mood.Done?"Готово":state==Orbi.Mood.Review?(ask?"Жду ответа":"Жду подтверждения"):"Остановлено";
             expression=state;AnimateAgent();
             if(expanded && page==Page.Agent) Retarget();
-            if(ask) {clarification.Clear();clarification.Focus();}
+            FocusReview(ask);
         }
         void Plan(string command,bool model) {
             if(speech.Busy || ai!=null || page!=Page.Agent) return;
@@ -212,7 +214,8 @@ namespace Orbit {
             Review("Подтверди действие",description+"\n\n"+planned,"Проверь команду перед выполнением.","Выполнить",Orbi.Mood.Review);
         }
         void RunPlan() {
-            if(!expanded || page!=Page.Agent || original!=phraseBox.Text || checking || reviewBrain!=BrainKey) return;
+            if(!expanded || page!=Page.Agent || original!=phraseBox.Text || checking || reviewBrain!=BrainKey ||
+                !applyPlan.IsEnabled || Observing || reviewPage.Visibility!=Visibility.Visible) return;
             if(flight!=null) {ApproveStep();return;}
             var action=localAction;
             try {

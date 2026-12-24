@@ -1,0 +1,177 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace Orbit {
+    // Information taken only from the user's command. It constrains what the
+    // planner may do. It never names an application or prescribes a sequence.
+    sealed class TaskText {
+        static readonly Regex quotes=new Regex(@"«([^«»\r\n]+)»|“([^“”\r\n]+)”|""([^""\r\n]+)""|„([^„“\r\n]+)“");
+        static readonly Regex send=new Regex(@"\b(отправ(?:ь|ить|ляй|ьте)|перешли|пошли|выслать|вышли|send|submit)\b",RegexOptions.IgnoreCase);
+        static readonly Regex compose=new Regex(@"\b(напиш(?:и|ите)|написать|введи|вставь|набери|напечатай|сообщение|message|write|type|draft)\b",RegexOptions.IgnoreCase);
+        static readonly Regex negative=new Regex(@"\b(не|без|нельзя|только обсудить|отмена|кроме|никогда|отмени|или|потом|но|not|never|except|don't|or)\b",RegexOptions.IgnoreCase);
+        static readonly Regex unsafeName=new Regex(@"\b(удали\w*|оплат\w*|купить|разреш\w*|запуск\w*|запусти\w*|установ\w*|скача\w*|перевод\w*|отправ\w*|delete|pay|buy|allow|install|run|send|submit)\b",RegexOptions.IgnoreCase);
+        public readonly string Request,Instruction,Recipient="",Payload="";
+        public readonly bool Send,Negated;
+        public bool ExactDraft {get{return !Negated && Recipient.Length>0 && Payload.Length>0;}}
+        static string Quoted(Match match) {
+            for(int i=1;i<match.Groups.Count;i++) if(match.Groups[i].Success) return match.Groups[i].Value;
+            return "";
+        }
+        public TaskText(string goal) {
+            Request=Instruction=goal??"";
+            var matches=quotes.Matches(Request);
+            string syntax=quotes.Replace(Request," ");
+            Negated=negative.IsMatch(syntax);
+            Send=send.IsMatch(syntax) && !Negated;
+            if(matches.Count==1 && Regex.IsMatch(Request.Substring(0,matches[0].Index),
+                @"\b(чат(?:е|а)?|переписку с|контакт|chat(?: with)?|contact)\s*$",RegexOptions.IgnoreCase)) {
+                var named=Quoted(matches[0]);
+                if(SafeName(named)) Recipient=named;
+            }
+            if(matches.Count==0 || matches.Count>2 || !(send.IsMatch(syntax) || compose.IsMatch(syntax))) return;
+            var last=matches[matches.Count-1];
+            string before=Request.Substring(0,last.Index);
+            if(!Regex.IsMatch(Request.Substring(last.Index+last.Length),@"^\s*[.!?]?\s*$") ||
+                !(send.IsMatch(before) || compose.IsMatch(before))) return;
+            string body=Quoted(last);
+            if(body.Length==0 || body.Length>900 || body.Trim()!=body || Regex.IsMatch(body,@"[\p{Cc}\p{Cf}\u2028\u2029]")) return;
+            if(matches.Count==2) {
+                var first=matches[0];
+                var link=before.Substring(first.Index+first.Length);
+                if(!send.IsMatch(link) && !compose.IsMatch(link) && !Regex.IsMatch(link,@"^\s*[:—-]\s*$")) return;
+                var name=Quoted(first);
+                if(SafeName(name) && Regex.IsMatch(before.Substring(0,first.Index),
+                    @"\b(?:чат(?:е|а)?(?: с)?|переписк[аеу] с|контакт(?:у)?|для|напиши|получатель|кому|chat(?: with)?|contact|to)\s*[:—-]?\s*$",RegexOptions.IgnoreCase))
+                    Recipient=name;
+            } else {
+                // A sole quotation after a bare destination word may be the name itself.
+                if(Regex.IsMatch(before,@"\b(?:в|для|контакту|чат|чате|переписку|to|in|chat)\s*$",RegexOptions.IgnoreCase)) return;
+                var address=Regex.Match(before,@"\b(?:чат(?:е|а)?|переписк[аеу] с|контакт(?:у)?|chat(?: with)?)\s+([\p{L}\d][\p{L}\d ._-]{1,54}?)\s*(?=[:,—]|\s+(?:и\s+)?(?:напиши|отправь|введи|сообщение|send|message)\b)",RegexOptions.IgnoreCase);
+                if(address.Success && SafeName(address.Groups[1].Value)) Recipient=address.Groups[1].Value;
+            }
+            Payload=body;Instruction=before.Trim();
+        }
+        public static bool SafeName(string name) {
+            return Regex.IsMatch(name??"",@"\A[\p{L}\d][\p{L}\d._-]*(?: [\p{L}\d][\p{L}\d._-]*){0,5}\z") &&
+                name.Length>=2 && name.Length<=60 && !unsafeName.IsMatch(name) && !negative.IsMatch(name);
+        }
+        public bool Named(string name) {
+            if(Negated || !SafeName(name)) return false;
+            if(Recipient.Length!=0) return Same(name,Recipient);
+            return Regex.IsMatch(Instruction,@"(?<![\p{L}\d])"+Regex.Escape(name)+@"(?:у|ом|е|а|ой|ю|ем)?(?![\p{L}\d])",RegexOptions.IgnoreCase);
+        }
+        public static bool Same(string a,string b) {
+            return !String.IsNullOrEmpty(a) && String.Equals(a,b,StringComparison.OrdinalIgnoreCase);
+        }
+        public bool AtDestination(Scene scene) {
+            if(scene==null || Recipient.Length==0) return false;
+            // Do not accept substrings or a match in an unrelated row/message.
+            var title=Regex.Split(scene.Title??"",@"\s+(?:@|\||—|–|-)\s+")[0].Trim();
+            if(!Same(title,Recipient)) return false;
+            var selected=scene.Controls.Where(c=>c.Selected && c.Record && !c.Visual).ToArray();
+            return scene.Controls.Count(c=>c.Record && Same(c.Name,Recipient))<=1 &&
+                (selected.Length==0 || selected.Length==1 && Same(selected[0].Name,Recipient));
+        }
+        public static bool Composer(ControlView item) {
+            return item.Edit && item.Enabled && !item.Search && !item.Visual &&
+                Regex.IsMatch((item.Name??"").Trim(),@"\A(?:(?:введите|напишите|текст) )?сообщени[ея][.… ]*\z|\A(?:(?:write|type|enter)(?: a)? )?message[.… ]*\z",RegexOptions.IgnoreCase);
+        }
+        public static bool SubmitButton(ControlView item) {
+            return item!=null && item.Enabled && !item.Visual && item.Clickable && !item.Record &&
+                Regex.IsMatch(item.Name??"",@"\A(?:отправить(?: сообщение)?|send(?: message)?)(?:\s*\((?:ctrl\s*\+\s*)?enter\))?\z",RegexOptions.IgnoreCase);
+        }
+    }
+
+    // Only the approval UI creates a permit. Keep it in one Flight and bind it
+    // to the same executable instance and window. Never persist or transfer it.
+    sealed class WindowPermit {
+        readonly DeskApp app;
+        readonly IntPtr handle;
+        readonly uint pid;
+        readonly long started;
+        public readonly TaskText Text;
+        public bool Vision {get;private set;}
+        readonly bool automatic;
+        public string DraftKey {get;private set;}
+        public string DraftTitle {get;private set;}
+        public string Draft {get;private set;}
+        public bool Submitted {get;private set;}
+        public bool HasDraft {get{return !String.IsNullOrEmpty(DraftKey);}}
+        public WindowPermit(DeskApp approved,string goal,bool vision,bool allowAutomatic=true) {
+            app=approved;handle=approved.Window;pid=approved.Pid;started=approved.Started;
+            Vision=vision;Text=new TaskText(goal);automatic=allowAutomatic;
+        }
+        public void AllowVision() {Vision=true;}
+        public bool Bound(Scene scene,string goal) {
+            return handle!=IntPtr.Zero && pid!=0 && started!=0 && scene!=null && scene.App==app &&
+                app.Window==handle && app.Pid==pid && app.Started==started && Text.Request==goal && (!scene.Visual || Vision);
+        }
+        static bool UniqueRow(Scene scene,ControlView item) {
+            return item.Enabled && item.Record && item.Clickable && item.Selectable && !item.Visual && !scene.Truncated &&
+                scene.Controls.Count(c=>c.Record && (c.Name??"").IndexOf(item.Name,StringComparison.OrdinalIgnoreCase)>=0)==1;
+        }
+        public bool Allows(DeskAction step,string goal) {
+            var scene=step.View;var item=step.Item;
+            if(!automatic || Submitted || HasDraft || !Bound(scene,goal) || item==null || item.Visual || !item.Enabled ||
+                !scene.Controls.Contains(item) || Text.Negated) return false;
+            if(step.Op==Operation.Click)
+                return Text.Named(item.Name) && UniqueRow(scene,item) && (!item.Selected || item.Activates) &&
+                    (!item.Activates || Text.Recipient.Length>0 ||
+                     Regex.IsMatch(Text.Instruction,@"\b(открой|открыть|перейди|выбери|open|select)\b",RegexOptions.IgnoreCase));
+            if(step.Op!=Operation.Type || !item.Edit || !String.IsNullOrEmpty(item.Value)) return false;
+            if(item.Search) return Text.Named(step.Argument) && (step.Argument.IndexOf(' ')<0 ||
+                Text.Recipient.Length>0 || Regex.IsMatch(step.Argument,@"\A\p{Lu}[\p{L}\d-]*(?: \p{Lu}[\p{L}\d-]*){1,3}\z"));
+            return Text.ExactDraft && !scene.Truncated && Text.AtDestination(scene) &&
+                TaskText.Composer(item) && scene.Controls.Count(TaskText.Composer)==1 &&
+                step.Argument==Text.Payload && !String.IsNullOrEmpty(item.Key);
+        }
+        public void Record(DeskAction step) {
+            if(step.Op==Operation.Type && !step.Item.Search) {
+                DraftKey=step.Item.Key;Draft=step.Argument;DraftTitle=step.View.Title;
+            }
+            if(Submission(step)) Submitted=true;
+        }
+        public ControlView CheckedDraft(Scene scene) {
+            if(!HasDraft || !Bound(scene,Text.Request) || scene.Title!=DraftTitle ||
+                (Text.Recipient.Length>0 && !Text.AtDestination(scene))) return null;
+            var matching=scene.Controls.Where(i=>i.Key==DraftKey && i.Enabled && i.Edit && !i.Search && !i.Visual).ToArray();
+            return matching.Length==1 && matching[0].Value==Draft?matching[0]:null;
+        }
+        public bool DraftCleared(Scene scene) {
+            if(!Submitted || !HasDraft || !Bound(scene,Text.Request) || scene.Truncated || scene.Title!=DraftTitle ||
+                (Text.Recipient.Length>0 && !Text.AtDestination(scene))) return false;
+            var edits=scene.Controls.Where(c=>c.Key==DraftKey && c.Edit && c.Enabled && !c.Search && !c.Visual).ToArray();
+            return edits.Length==1 && edits[0].Value=="";
+        }
+        public bool Submission(DeskAction step) {
+            return step.Op==Operation.Enter && !step.Item.Search && (TaskText.Composer(step.Item) ||
+                Text.Send && HasDraft && step.Item.Key==DraftKey) || step.Op==Operation.Click && TaskText.SubmitButton(step.Item);
+        }
+        public void CheckStep(DeskAction step,string goal) {
+            if(!Bound(step.View,goal) || Submitted)
+                throw new InvalidDataException("Изменились задача или окно. Начни заново.");
+            if(Submission(step) && (!Text.Send || Text.Negated ||
+                HasDraft && CheckedDraft(step.View)==null))
+                throw new InvalidDataException("Проверь задачу и содержимое поля. Отправка остановлена.");
+            if(!Text.ExactDraft) return;
+            if(HasDraft && !Submission(step) || step.Op==Operation.Enter && !Submission(step) ||
+                step.Op==Operation.Click && !Submission(step) &&
+                (!step.Item.Record || !TaskText.Same(step.Item.Name,Text.Recipient)))
+                throw new InvalidDataException("Проверь адресата и задачу. Действие остановлено.");
+            if(step.Op==Operation.Type && step.Item.Search && !TaskText.Same(step.Argument,Text.Recipient))
+                throw new InvalidDataException("Имя для поиска не совпало с задачей.");
+            if(step.Op==Operation.Type && !step.Item.Search &&
+                (!Text.AtDestination(step.View) || step.Argument!=Text.Payload || HasDraft || !TaskText.Composer(step.Item)))
+                throw new InvalidDataException("Не могу подтвердить адресата или текст. Ввод остановлен.");
+            if(Submission(step)) {
+                var draft=CheckedDraft(step.View);
+                if(!Text.Send || draft==null || draft.Value!=Text.Payload || step.View.Truncated ||
+                    step.Op==Operation.Enter && draft!=step.Item ||
+                    step.Op==Operation.Click && step.View.Controls.Count(TaskText.SubmitButton)!=1)
+                    throw new InvalidDataException("Не могу сверить черновик с задачей. Отправка остановлена.");
+            }
+        }
+    }
+}

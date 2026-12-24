@@ -80,10 +80,45 @@ namespace Orbit {
                 string file=KnownApp(program);
                 if(File.Exists(file)) apps.Add(new DeskApp {Name=program,Path=file});
             }
+            // Resolve a package/shortcut to the running window by OS identity,
+            // not by a possibly duplicated caption or a model-supplied path.
+            PreferRunning(apps,cancel);
             var latin=Latin(goal);
             return apps.OrderByDescending(a=>AgentPlan.Score(Latin(a.Name),latin)).ThenByDescending(a=>a.Current)
                 .ThenByDescending(a=>a.Window!=IntPtr.Zero).ThenBy(a=>a.Name)
-                .GroupBy(a=>a.Name,StringComparer.OrdinalIgnoreCase).Select(g=>g.First()).ToArray();
+                .GroupBy(a=>a.Window==IntPtr.Zero?"launch:"+a.Name:"window:"+a.Window,StringComparer.OrdinalIgnoreCase)
+                .Select(g=>g.First()).ToArray();
+        }
+        static void PreferRunning(List<DeskApp> apps,CancellationToken cancel) {
+            var byPackage=new Dictionary<string,List<DeskApp>>(StringComparer.OrdinalIgnoreCase);
+            var byFile=new Dictionary<string,List<DeskApp>>(StringComparer.OrdinalIgnoreCase);
+            foreach(var item in apps.Where(a=>a.Window!=IntPtr.Zero)) {
+                cancel.ThrowIfCancellationRequested();
+                try {
+                    using(var proc=Process.GetProcessById((int)item.Pid)) {
+                        if(proc.StartTime.Ticks!=item.Started) continue;
+                        var name=new StringBuilder(512);uint length=512;
+                        if(GetApplicationUserModelId(proc.Handle,ref length,name)==0 && name.Length>0)
+                            IndexApp(byPackage,name.ToString(),item);
+                        var file=proc.MainModule.FileName;
+                        if(!String.IsNullOrEmpty(file)) IndexApp(byFile,file,item);
+                    }
+                } catch(ArgumentException) {} catch(InvalidOperationException) {}
+                catch(System.ComponentModel.Win32Exception) {} catch(NotSupportedException) {}
+            }
+            foreach(var launch in apps.Where(a=>a.Window==IntPtr.Zero)) {
+                List<DeskApp> open;
+                if(!(launch.Package!=null?byPackage:byFile).TryGetValue(launch.Package??launch.Path??"",out open)
+                    || open.Count!=1) continue;
+                var match=open[0];
+                launch.Process=match.Process;launch.Started=match.Started;launch.Pid=match.Pid;
+                launch.Window=match.Window;launch.Current=match.Current;
+            }
+        }
+        static void IndexApp(Dictionary<string,List<DeskApp>> index,string name,DeskApp item) {
+            List<DeskApp> list;
+            if(!index.TryGetValue(name,out list)) index[name]=list=new List<DeskApp>();
+            list.Add(item);
         }
         [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr window,int attribute,out int value,int size);
         static bool Cloaked(IntPtr window) {

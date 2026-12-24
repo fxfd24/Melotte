@@ -4,8 +4,8 @@ using System.Windows.Controls;
 using System.Windows.Media;
 
 namespace Orbit {
-    // All coordinates belong to this panel. The indicator has no input,
-    // window handle, desktop access or ability to move the Windows cursor.
+    // Vector artwork shared by the tour and the non-interactive task pointer.
+    // A transform moves the arrow. Only the short shape change needs fresh geometry.
     sealed class RingPointer : FrameworkElement {
         static readonly Point[] vertices={
             new Point(0,0),new Point(24,11),new Point(13.5,14),new Point(19,24),
@@ -43,6 +43,7 @@ namespace Orbit {
             }
             line.Freeze();return line;
         }
+        readonly TranslateTransform shift=new TranslateTransform();
         readonly Pen edge;
         readonly Brush fill;
         Point tip;
@@ -51,7 +52,7 @@ namespace Orbit {
         internal Point Tip {get{return tip;}}
         internal double Shape {get{return shape;}}
         public RingPointer(Brush color) {
-            IsHitTestVisible=false;Focusable=false;
+            IsHitTestVisible=false;Focusable=false;RenderTransform=shift;
             var glow=new LinearGradientBrush(Artwork.ColorOf("#9BF9FF"),((SolidColorBrush)color).Color,42);
             glow.GradientStops.Add(new GradientStop(Artwork.ColorOf("#E7FFFF"),.34));
             glow.Freeze();fill=glow;edge=Stroke(glow,2.1);
@@ -62,17 +63,26 @@ namespace Orbit {
             return a+(b-a)*t-new Vector(0,arc*Math.Sin(Math.PI*t));
         }
         internal void Frame(Orbi actor,Point center,Point target,double phase,double size=1,double radius=26.35) {
-            // The ring loosens from behind the planet, tilts upright and
-            // folds into the pointer. The return plays the same curve backwards.
-            double release=Ease(phase/.19);
-            shape=Ease((phase-.22)/.42);
-            var position=At(center,target,Ease((phase-.09)/.91));
-            actor.Departure=release;
-            if(phase<=0) {actor.FocusPoint=null;Opacity=0;return;}
-            actor.FocusPoint=Orbi.Target(position.X-center.X,position.Y-center.Y,45);
-            if(tip==position && path==arrow && shape==1 && size==scale && Opacity==1) return;
-            tip=position;scale=size;Opacity=release;
-            path=Outline(shape,Ease((phase-.04)/.39),actor.RingAngle*(1-shape),radius);
+            Point position=At(center,target,Ease((phase-.1)/.9));
+            Pose(actor,center,position,phase,size,radius);
+        }
+        internal void Pose(Orbi actor,Point center,Point position,double phase,double size=1,double radius=26.35) {
+            double release=Ease(phase/.20);
+            shape=Ease((phase-.18)/.32);
+            if(actor!=null) {
+                actor.Departure=release;
+                actor.FocusPoint=phase<=0?(Vector?)null:Orbi.Target(position.X-center.X,position.Y-center.Y,45);
+            }
+            tip=position;
+            // Keep the centre of mass still as the ring folds, then move the
+            // hot spot to the tip. Subpixel moves do not trigger layout.
+            double balance=shape*(1-Ease((phase-.3)/.45));
+            shift.X=tip.X-size*10*balance;shift.Y=tip.Y-size*12*balance;
+            Opacity=release;
+            if(phase<=0) {path=null;return;}
+            if(path==arrow && shape==1 && size==scale) return;
+            scale=size;
+            path=Outline(shape,Ease((phase-.04)/.28),(actor==null?-15:actor.RingAngle)*(1-shape),radius);
             InvalidateVisual();
         }
         internal void Reset(Orbi actor) {
@@ -81,11 +91,10 @@ namespace Orbit {
         protected override void OnRender(DrawingContext dc) {
             base.OnRender(dc);
             if(path==null) return;
-            dc.PushTransform(new TranslateTransform(tip.X,tip.Y));
             dc.PushTransform(new ScaleTransform(scale,scale));
             if(shape<1) dc.DrawGeometry(null,halo,path);
-            if(shape>0) {
-                dc.PushOpacity(shape);
+            if(shape>.35) {
+                dc.PushOpacity(Ease((shape-.35)/.65));
                 dc.DrawGeometry(glass,border,path);
                 dc.Pop();
             }
@@ -96,7 +105,7 @@ namespace Orbit {
                 dc.DrawEllipse(fill,null,new Point(5,9),1.25,1.25);
                 dc.Pop();
             }
-            dc.Pop();dc.Pop();
+            dc.Pop();
         }
     }
 }

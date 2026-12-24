@@ -61,12 +61,12 @@ namespace Orbit {
             denied=false;
             try{DesktopActions.Validate(action,other);}catch(InvalidDataException){denied=true;}
             Assert(denied && DesktopActions.Validate(action,view)==button,"Window identity");
-            CheckDataChoices();
+            CheckDataChoices();CheckPermit();CheckAgentDisplay();
             Review("Шаг 4   ·   "+action.Text,ApprovalBody(action,task,"","Привет, как дела?"),ApprovalNote(action),AuthorizeLabel(action),Orbi.Mood.Review);
             returnButton.Content="Стоп";
         }
         void CheckDataChoices() {
-            var app=new DeskApp {Name="Практикум"};
+            var app=new DeskApp {Name="Практикум",Window=new IntPtr(22),Pid=61,Started=4};
             const string goal="Открой карточку Романа и введи «Готово»";
             var list=new Scene {App=app,Title=app.Name};
             var search=new ControlView{Key="1",Kind="Поле",Edit=true,Enabled=true,Name="Поиск"};
@@ -79,8 +79,9 @@ namespace Orbit {
             Assert(!plan("Выбери карточку Романа").Options.Any(a=>a.Op==Operation.Click),"Shared category does not identify a record");
             var enter=first.Options.Single(a=>a.Op==Operation.Type);
             Assert(first.Decode(enter.Id+"\nЕлена")==null && first.Decode(enter.Id+"\nРоман")!=null,"Search the requested name only");
-            Assert(!enter.Review(goal) && enter.Review("Найди карточку Романовского"),"No automatic search by a fragment of another name");
-            Assert(first.Decode(enter.Id+"\nкарточку Романа").Review(goal),"Review longer search phrases before exposing text");
+            var permit=new WindowPermit(app,goal,false);
+            Assert(enter.Review(goal) && !enter.Review(goal,permit) && enter.Review("Найди карточку Романовского",permit),"No automatic search by a fragment of another name");
+            Assert(first.Decode(enter.Id+"\nкарточку Романа").Review(goal,permit),"Review longer search phrases before exposing text");
             var spoken=plan("открой карточку льва");
             var field=spoken.Options.Single(a=>a.Op==Operation.Type);
             Assert(spoken.Prompt.Contains("Лев") && !spoken.Prompt.Contains("Старая карточка") &&

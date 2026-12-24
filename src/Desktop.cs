@@ -56,6 +56,7 @@ namespace Orbit {
                 handled=true;
                 if (!IsVisible || !expanded) BringBack();else ClosePanel();
             } else if (msg==0x7E || (msg==0x1A && wp.ToInt32()==47)) {
+                if(flight!=null) {flight.Stop.Cancel();flight.ReleaseScreen();}
                 Dispatcher.BeginInvoke(new Action(delegate {FinishGesture(false);Place();Retarget();}));
             } else if (msg==0x84 && IsVisible) {
                 // Inactive transparent pixels must not obstruct underlying windows.

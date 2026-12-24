@@ -62,7 +62,7 @@ namespace Orbit {
             get {return expanded && page==Page.Agent && !Observing && commandPage!=null && commandPage.Visibility==Visibility.Visible;}
         }
         double PageWidth {get {return IsChat?map.ChatW:Wide;}}
-        double PageHeight {get {return page==Page.Options?OptionsTall:page!=Page.Agent?Tall:Observing?136:IsChat?map.ChatH:AssistantTall;}}
+        double PageHeight {get {return page==Page.Options?OptionsTall:page!=Page.Agent?Tall:Observing?136:IsChat?map.ChatH:reviewPage!=null?reviewPage.Height:AssistantTall;}}
         Rect WorkRect(Forms.Screen display) {
             var a=display.WorkingArea;
             return new Rect(a.Left/dpi,a.Top/dpi,a.Width/dpi,a.Height/dpi);
