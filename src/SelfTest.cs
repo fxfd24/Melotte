@@ -141,6 +141,12 @@ namespace Orbit {
             modelStore=new ModelStore(hw,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test-models"));
             Assert(!Book.Items.Any() && !prefs.LearnSkills,"Default private");
             Assert(!Skill.Safe("open:shell") && !Skill.Safe("volume:900") && !Skill.Safe("timer:2|open:calc") && !Skill.Safe("Telegram"),"Reject unsafe skills");
+            foreach(SheetJob job in Enum.GetValues(typeof(SheetJob))) foreach(Plot chart in Enum.GetValues(typeof(Plot))) {
+                string code=Skill.TableCode(job,chart);
+                Assert(Skill.Safe(code) && SkillBook.ValidName(Skill.Title(code)) && !Skill.Safe(code+"|timer:5"),"Safe table preset "+code);
+            }
+            Assert(!Skill.Safe("sheet:Fill:Surface") && !Skill.Safe("sheet:0:1") && !Skill.Safe("sheet:Sum:Bars:A5") &&
+                !Skill.Safe("sheet:Sum:10") && !Skill.Safe("sheet:Fill:None:literal"),"Only task and chart may be persisted");
             var test=new SkillBook(null);
             test.Observe("volume:20",0);test.Observe("timer:25",130);
             test.Observe("volume:20",160);test.Observe("timer:25",310);
@@ -156,6 +162,14 @@ namespace Orbit {
             Assert(Book.Name(learned,"Время писать",false) && Book.Lookup("Запусти навык время писать")==learned && !Book.Name(learned,"under|pipe",false),"Skill naming");
             learned.Enabled=false;Assert(Book.Lookup("Время писать")==null,"Disabled skill");learned.Enabled=true;
             SkillCreated(learned);Snapshot("new-skill");ClearBanner();
+            Book.BreakChain();
+            string preset=Skill.TableCode(SheetJob.Readings,Plot.Lines);
+            Assert(Book.Observe(preset,140)==null && Book.Observe(preset,141)==null,"Wait for three manual calculations");
+            var measurement=Book.Observe(preset,142);
+            Assert(measurement!=null && !measurement.PC && measurement.Code==preset &&
+                Book.Lookup("Запусти навык "+measurement.Name)==measurement && Book.Observe(preset,143)==null,"Learn a table preset once");
+            Assert(Book.Name(measurement,"Мои замеры",false) && PrepareSkill(measurement) &&
+                description.Contains("Замеры") && description.Contains("Линия"),"Review the table skill");
             prefs.LearnSkills=true;
             prefs.Brain="mini";
             var view=new Center(this);
@@ -203,6 +217,19 @@ namespace Orbit {
                 SelectJob(SheetJob.Fill);
                 host.Assert(!export.IsEnabled && fillBack.Visibility==System.Windows.Visibility.Visible && outputBack.Visibility!=System.Windows.Visibility.Visible,
                     "Show literal input before saving");
+                fillBox.Text="не запоминать";
+                SelectTemplate(SheetJob.Readings,Plot.Lines);
+                host.Assert(job==SheetJob.Readings && plot==Plot.Lines && fillBox.Text=="" && nextTableTemplate=="sheet:Readings:Lines" &&
+                    !export.IsEnabled && results==null,"Table preset prepares task without a file or result");
+                LoadedSheet(sheetBook,sheetBook.Load(0,token),"B2:D4");
+                host.Assert(nextTableTemplate==null && job==SheetJob.Readings && plot==Plot.Lines && results==null &&
+                    addressBox.Text=="B2:D4","Apply preset to selected range in next workbook");
+                LoadedSheet(sheetBook,sheetBook.Load(1,token),null);
+                host.Assert(job==SheetJob.Invoice && plot==Plot.Auto,"Preset cannot silently carry to another workbook");
+                SelectTemplate(SheetJob.Fill,Plot.None);
+                host.Assert(fillBox.Text=="" && addressBox.Text=="E2:E13" && results==null,"Never retain a fill value");
+                SelectJob(SheetJob.Sum);
+                host.Assert(nextTableTemplate==null,"Manual choice cancels preset");
 #if !GALLERY
                 Page(Section.Updates,false);
                 zoomStory=true;

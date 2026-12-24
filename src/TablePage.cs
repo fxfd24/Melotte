@@ -14,15 +14,16 @@ using Microsoft.Win32;
 
 namespace Orbit {
     partial class Island {
-        void OpenTables(SheetJob? job) {
+        void OpenTables(SheetJob? job,Plot? graph=null) {
             OpenCenter(Section.Tables);
-            if(center!=null && job.HasValue) center.SelectTemplate(job.Value);
+            if(center!=null && job.HasValue) center.SelectTemplate(job.Value,graph);
         }
         sealed partial class Center {
             WorkbookSource sheetBook;
             WorkbookSource.Grid sheetData;
             SheetReport results;
             SheetBatch batch;
+            string nextTableTemplate;
             SheetView sheetView;
             CancellationTokenSource sheetTask;
             SheetJob job;
@@ -144,7 +145,7 @@ namespace Orbit {
                 hintOutput=UI.Text(fields,"Авто",418,28,83,13,UI.Dim);
                 fillBox=TableField(fields,409,231,120,"Число или текст для заполнения",out fillBack);
                 plotPicker=PickerButton(fields,517,123,"График",delegate{Choose(plotPicker,SheetTeam.ChartNames,(int)plot,n=>{
-                    plot=(Plot)n;InvalidateSheet();
+                    nextTableTemplate=null;plot=(Plot)n;InvalidateSheet();
                 });});
                 taskHelp=UI.Text(bookPage,"",4,153,636,13,UI.Grey);
                 var frame=UI.Panel(bookPage,0,180,640,285,15,card);
@@ -182,13 +183,38 @@ namespace Orbit {
                 replay.Tick+=ReplayTick;
                 ExampleBook(0);
             }
-            internal void SelectTemplate(SheetJob task) {
-                if(sheetTask!=null || bookPage==null) return;
+            internal void SelectTemplate(SheetJob task,Plot? graph=null) {
+                if(bookPage==null) return;
+                if(sheetTask!=null) {SetNote("Дождись завершения расчёта и повтори просьбу.");return;}
+                if(sheetBook!=null && !sheetBook.Demo && results!=null && savedFile==null &&
+                    !Confirm("Заменить текущий предпросмотр? Расчёт ещё не сохранён в копию.","Выбор задачи")) return;
                 if(batch!=null) ShowSheet(sheetBook,sheetData,null);
                 if(sheetBook==null || sheetBook.Demo) ExampleBook(task<=SheetJob.Readings?(int)task:0);
-                if(job!=task) SelectJob(task);
+                if(sheetBook==null) return;
+                if(graph.HasValue) plot=graph.Value;
+                if(graph.HasValue || job!=task) {
+                    if(sheetBook.Demo) {
+                        if(task==SheetJob.Percent || task==SheetJob.Difference) addressBox.Text="B2:C13";
+                        if(task==SheetJob.Fill || task==SheetJob.Number) addressBox.Text="E2:E13";
+                    }
+                    SelectJob(task);
+                }
+                if(sheetBook.Demo) {
+                    nextTableTemplate=Skill.TableCode(task,graph??Plot.Auto);
+                    SetNote("Открой свою книгу, чтобы применить эту задачу. Проверь лист и диапазон.");
+                }
+            }
+            void LoadedSheet(WorkbookSource book,WorkbookSource.Grid data,string area) {
+                string pending=nextTableTemplate;
+                ShowSheet(book,data,area);
+                SheetJob preset;Plot chart;
+                if(Skill.TableStep(pending,out preset,out chart)) {
+                    plot=chart;SelectJob(preset);
+                    SetNote("Задача Орби выбрана. Проверь лист, диапазон и вид графика.");
+                }
             }
             void SelectJob(SheetJob task) {
+                nextTableTemplate=null;
                 job=task;
                 setting=true;
                 fillBox.Text=task==SheetJob.Number?"1":"";
@@ -206,6 +232,7 @@ namespace Orbit {
                 } catch(Exception ex){Status(Reason(ex),true);}
             }
             void ShowSheet(WorkbookSource book,WorkbookSource.Grid data,string area) {
+                nextTableTemplate=null;
                 batch=null;
                 sheetBook=book;sheetData=data;job=SheetTeam.Guess(data);plot=Plot.Auto;
                 setting=true;addressBox.Text=area??data.Range;outputBox.Text="";fillBox.Text=job==SheetJob.Number?"1":"";setting=false;

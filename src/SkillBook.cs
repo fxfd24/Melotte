@@ -17,6 +17,18 @@ namespace Orbit {
         [ScriptIgnore] public string[] Steps {get{return Code.Split('|');}}
         [ScriptIgnore] public string Detail {get{return String.Join("   ·   ",Steps.Select(Label));}}
         [ScriptIgnore] public bool PC {get{return Code.Contains("open:");}}
+        // A table preset can hold only two named enum values. It cannot address a file, sheet or cell.
+        public static string TableCode(SheetJob task,Plot plot) {
+            if(task==SheetJob.Fill || task==SheetJob.Number) plot=Plot.None;
+            return "sheet:"+task+":"+plot;
+        }
+        public static bool TableStep(string code,out SheetJob task,out Plot plot) {
+            task=SheetJob.Grades;plot=Plot.Auto;
+            if(code==null || !code.StartsWith("sheet:",StringComparison.Ordinal) || code.Length>40) return false;
+            var parts=code.Split(':');
+            return parts.Length==3 && Enum.TryParse(parts[1],out task) && Enum.TryParse(parts[2],out plot) &&
+                Enum.IsDefined(typeof(SheetJob),task) && Enum.IsDefined(typeof(Plot),plot) && TableCode(task,plot)==code;
+        }
         public static string Label(string code) {
             switch(code) {
                 case "open:notepad": return "Открыть Блокнот";
@@ -26,6 +38,9 @@ namespace Orbit {
                 case "unmute": return "Включить звук";
             }
             if (code==null) return null;
+            SheetJob task;Plot plot;
+            if(TableStep(code,out task,out plot)) return "Таблицы   ·   "+SheetTeam.Names[(int)task]+
+                (task==SheetJob.Number || task==SheetJob.Fill?"":"   ·   "+SheetTeam.ChartNames[(int)plot]);
             var m=Regex.Match(code,@"\A(timer|volume):(0|[1-9][0-9]{0,2})\z");
             if (!m.Success) return null;
             int value=Int32.Parse(m.Groups[2].Value);
@@ -54,10 +69,18 @@ namespace Orbit {
             var steps=code.Split('|');
             if(steps.Length>2 || steps.Any(step=>Label(step)==null)) return false;
             if(steps.Length==1) return true;
+            if(steps.Any(step=>step.StartsWith("sheet:",StringComparison.Ordinal))) return false;
             return !steps[0].StartsWith("timer:") && !steps[1].StartsWith("open:") &&
                 (steps[0].StartsWith("open:") || steps[1].StartsWith("timer:"));
         }
         public static string Title(string code) {
+            SheetJob task;Plot plot;
+            if(TableStep(code,out task,out plot)) {
+                if(task==SheetJob.Number) return "Нумерация строк";
+                if(task==SheetJob.Fill) return "Заполнение пропусков";
+                string label=task==SheetJob.Percent?"Доля в процентах":SheetTeam.Names[(int)task];
+                return label+new[]{" по строкам"," с диаграммой"," с линиями"," в объёме"," без графика"}[(int)plot];
+            }
             var steps=code.Split('|');
             var last=steps.Last();
             string time=last.StartsWith("timer:")?" на "+last.Substring(6)+" минут":"";

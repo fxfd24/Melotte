@@ -76,6 +76,14 @@ namespace Orbit {
             take(view,Section.Tables,"batch",0);
             view.SurfaceExample();
             take(view,Section.Tables,"surface",1);
+            prefs.LearnSkills=true;
+            string template=Skill.TableCode(SheetJob.Readings,Plot.Lines);
+            Book.Observe(template,1);Book.Observe(template,10);
+            var skill=Book.Observe(template,20);
+            if(skill!=null) Book.Name(skill,"Мои замеры",false);
+            string grade=Skill.TableCode(SheetJob.Grades,Plot.Bars);
+            Book.Observe(grade,30);Book.Observe(grade,40);Book.Observe(grade,50);
+            take(view,Section.Skills,"table-skill",3);
             view.Close();
             prefs.Performance=1;
             var lite=new Center(this);

@@ -56,7 +56,7 @@ namespace Orbit {
                         data=pick.Sheet==null?book.Initial(token):book.Load(index,token);
                     },token);
                     token.ThrowIfCancellationRequested();
-                    if(!gone) ShowSheet(book,data,pick.Range);
+                    if(!gone) LoadedSheet(book,data,pick.Range);
                 });
             }
             async void SelectSheet(int index) {
@@ -117,7 +117,11 @@ namespace Orbit {
                     token.ThrowIfCancellationRequested();
                     report=completed;
                 });
-                if(!gone && sheetBook==source && sheetData==grid && report!=null) ShowReport(report,true);
+                if(!gone && sheetBook==source && sheetData==grid && report!=null) {
+                    ShowReport(report,true);
+                    // Only successful explicit calculations count. Never retain a path, range, cell or literal.
+                    if(report.Filling || report.Missing==0) host.Learn(Skill.TableCode(task,chart));
+                }
             }
             async void SaveBook() {
                 if(results==null || sheetTask!=null || host.checking) return;

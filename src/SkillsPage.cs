@@ -27,7 +27,7 @@ namespace Orbit {
                     book.BreakChain();
                     host.prefs.LearnSkills=!on;host.Save();RefreshSkills();
                 },!on);
-                Paragraph(top,18,57,602,69,"После трёх повторов Orbit запомнит длительность таймера, уровень звука или запуск Блокнота, Калькулятора, Проводника. В памяти только шаги. Тексты, контакты и содержимое экрана туда не попадают.",14);
+                Paragraph(top,18,57,602,69,"После трёх повторов Орби запомнит таймер, громкость, запуск Блокнота, Калькулятора, Проводника или задачу и график в таблицах. Содержимое ячеек, пути к файлам и контакты остаются за пределами памяти навыков.",14);
                 UI.Text(body,"Мои навыки   ·   "+book.Items.Count,4,191,336,19,UI.White,true);
                 if(book.Items.Count>0) {
                     var items=new StackPanel();
@@ -66,7 +66,7 @@ namespace Orbit {
                         Btn(row,179,68,125,s.Enabled?"Отключить":"Включить",delegate{
                             s.Enabled=!s.Enabled;book.Save();RefreshSkills();
                         },false,s.Enabled?UI.Grey:cyan);
-                        UI.Text(row,s.ByModel?"Имя от модели":s.PC?"Режим ПК":"Островок",322,76,151,14,UI.Dim);
+                        UI.Text(row,s.ByModel?"Имя от модели":s.PC?"Режим ПК":s.Code.StartsWith("sheet:")?"Таблицы":"Островок",322,76,151,14,UI.Dim);
                         Btn(row,509,68,113,"Удалить",delegate{
                             if(!Confirm("Удалить навык «"+s.Name+"»?","Удалить навык?")) return;
                             book.Forget(s);editing=null;RefreshSkills();host.AssistantStatus(null);
@@ -84,7 +84,8 @@ namespace Orbit {
                     UI.Text(hint,"Громкость 20%    ·    Таймер на 25 мин",79,173,490,14,UI.Grey);
                     UI.Text(hint,"Пример",516,159,91,14,cyan);
                 }
-                Paragraph(body,4,512,439,54,book.Error?"Ошибка памяти. Проверь доступ к папке OrbitIsland.":"В работе   ·   "+book.Patterns+" повторов. Память хранится под защитой учётной записи Windows.",14,book.Error?amber:UI.Grey);
+                string pending=book.Patterns>0?"Ожидают повтора   ·   "+book.Patterns+"\n":"";
+                Paragraph(body,4,512,439,54,book.Error?"Ошибка памяти. Проверь доступ к папке OrbitIsland.":pending+"Память навыков защищена учётной записью Windows.",14,book.Error?amber:UI.Grey);
                 Btn(body,465,516,175,"Очистить память",delegate{
                     if(!Confirm("Все навыки и счётчики повторов будут удалены, обучение выключится. Продолжить?","Очистить память?")) return;
                     if(host.writing!=null) host.writing.Cancel();
