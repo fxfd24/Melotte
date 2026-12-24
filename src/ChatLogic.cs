@@ -130,7 +130,7 @@ namespace Orbit {
             if((!neural || ClearLocalCommand(clean)) && ClassicIntent(Mini.Intent(input))) {
                 Plan(input,false);return;
             }
-            if(input.Length<=900 && TaskStart.IsMatch(clean) && !clean.StartsWith("напиши код")) {
+            if(input.Length<=900 && (TaskStart.IsMatch(clean) || new TaskText(input).Addressed) && !clean.StartsWith("напиши код")) {
                 if(BrainKey=="rules" && DesktopActions.Describe(input,commandTarget)!=null) Plan(input,false);
                 else {Ask(input);OfferActions(input);}
                 return;

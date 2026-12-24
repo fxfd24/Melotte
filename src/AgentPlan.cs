@@ -159,6 +159,18 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
             if(past.Count>0) text.AppendLine("Already performed (do not repeat):\n"+String.Join("\n",past.Skip(Math.Max(0,past.Count-7)).Select(s=>Short(s,130))));
             if(view==null) {
                 text.AppendLine("Выбери программу, которая нужна для задачи. OPEN запускает или активирует её.");
+                if(intent.ExactDraft) {
+                    text.AppendLine("Адресат: "+intent.Recipient+". Это имя в приложении.");
+                    if(intent.ApplicationHint.Length>0) {
+                        var ranked=apps.Select(a=>new {App=a,Rank=DesktopActions.AppScore(a.Name,intent.ApplicationHint)})
+                            .OrderByDescending(a=>a.Rank).ToArray();
+                        if(ranked.Length>0 && ranked[0].Rank>0) {
+                            apps=ranked.Select(a=>a.App).ToArray();
+                            if(ranked.Length==1 || ranked[1].Rank<ranked[0].Rank)
+                                text.AppendLine("Ближайшее имя приложения для «"+intent.ApplicationHint+"»: "+Short(apps[0].Name,65)+". При сомнении уточни.");
+                        }
+                    }
+                }
             } else {
                 text.AppendLine("Active window: "+view.App.Name+" / "+Short(view.Title,135));
                 if(view.VisibleSelection.Length>0) text.AppendLine("Already selected: "+Short(view.VisibleSelection,145));

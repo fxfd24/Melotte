@@ -180,7 +180,11 @@ namespace Orbit {
                 return action.View.App.Name+"  ·  "+(name.Length>0?name:action.View.Title)+
                     (name.Length>0 && action.View.Title!=name?"\n"+action.View.Title:"")+"\n\n«"+draft.Value+"»";
             }
-            if(action.Op==Operation.Open) return action.Detail+"\n\n"+goal;
+            if(action.Op==Operation.Open) {
+                var message=new TaskText(goal);
+                if(message.Addressed) return action.Detail+"\nКому · "+message.Recipient+"\nТекст · «"+message.Payload+"»\n\n"+goal;
+                return action.Detail+"\n\n"+goal;
+            }
             if(action.Op==Operation.Scan) return action.View.App.Name+"\nПрочитать текст изображения окна средствами Windows? Снимок останется в памяти этого ПК.";
             if(action.Op==Operation.Ask) return action.Argument;
             string detail=action.Detail;
@@ -190,7 +194,7 @@ namespace Orbit {
         }
         static string ApprovalNote(DeskAction action,string goal=null) {
             if(action.Op==Operation.Open) return new TaskText(goal).ExactDraft?
-                "Орби прочитает окно, найдёт адресата и введёт цитату. Для отправки спросит ещё раз.":
+                "Орби проверит окно, найдёт адресата и подготовит черновик. Для отправки спросит ещё раз.":
                 "Орби сможет читать окно, искать и открывать точные совпадения. Ввод текста потребует подтверждения.";
             if(action.Op==Operation.Scan) return "Модель получит только подписи. Для нажатия потребуется отдельное разрешение.";
             if(action.MaySubmit) return "Проверь окно, адресата и текст. Это действие может отправить данные.";
@@ -208,6 +212,11 @@ namespace Orbit {
         }
         async void StartFlight(string goal) {
             if(checking || flight!=null || !Model.Neural(BrainKey) || !expanded || page!=Page.Agent) return;
+            var intent=new TaskText(goal);
+            if(intent.HasSymbol && !intent.ExactDraft && intent.Send) {
+                AssistantStatus("Укажи точное название. Например, «Отправь ❤️ в чат „Роман“».");
+                return;
+            }
             var run=flight=new Flight();
             ai=run.Stop;
             run.Escape=RegisterHotKey(hwnd,101,0x4000,0x1B);

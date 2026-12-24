@@ -79,6 +79,32 @@ namespace Orbit {
             scene=DesktopActions.Observe(app,false,cancel);
             if(!scene.Controls.Any(c=>c.Name=="Done")) throw new Exception("Result was not visible");
             Console.WriteLine("OK: visible controls, Unicode, approval, stale state, invoke, observed result");
+            // Nothing leaves this process pair. "Send" checks the exact UTF-16
+            // sequence in a disposable WPF editor and changes a local label.
+            const string heart="\u2764\ufe0f";
+            goal="Отправь "+heart+" в чат «"+title+"»";
+            var permit=new WindowPermit(app,goal,false);
+            var editor=new AgentPlan(goal,new string[0],new[]{app},scene,permit);
+            var write=editor.Decode(editor.Options.Single(x=>x.Op==Operation.Type).Id+"\n<3");
+            if(write.Argument!=heart || write.Review(goal,permit)) throw new Exception("Bad literal or target");
+            DesktopActions.Act(write,false,goal,cancel,permit);
+            permit.Record(write);
+            Thread.Sleep(450);
+            scene=DesktopActions.Observe(app,false,cancel);
+            var checkedField=permit.CheckedDraft(scene);
+            if(checkedField==null || checkedField.Value!=heart) throw new Exception("Variation selector lost");
+            var final=new AgentPlan(goal,new[]{write.Trace},new[]{app},scene,permit);
+            var submit=final.Options.Single(x=>x.Op==Operation.Click && x.Item.Name=="Send");
+            blocked=false;
+            try {DesktopActions.Act(submit,false,goal,cancel,permit);} catch(InvalidOperationException) {blocked=true;}
+            if(!blocked) throw new Exception("Final approval missing");
+            DesktopActions.Act(submit,true,goal,cancel,permit);
+            permit.Record(submit);
+            Thread.Sleep(450);
+            scene=DesktopActions.Observe(app,false,cancel);
+            if(!permit.DraftCleared(scene) || !scene.Controls.Any(c=>c.Name=="Exact"))
+                throw new Exception("Expected exactly one accepted local fixture message");
+            Console.WriteLine("OK: preserved U+2764 U+FE0F through SendInput, UI Automation and one reviewed mock submit");
         }
         static int Fixture(string title) {
             var app=new Application();
@@ -88,7 +114,17 @@ namespace Orbit {
             System.Windows.Automation.AutomationProperties.SetName(field,"Topic");
             var button=new Button {Content="Apply",Height=43};
             var label=new TextBlock {Text="Waiting",FontSize=17};
-            button.Click+=delegate {label.Text=field.Text==Sample?"Done":"Error";};
+            int submitted=0;
+            button.Click+=delegate {
+                if((string)button.Content=="Apply") {
+                    label.Text=field.Text==Sample?"Done":"Error";
+                    field.Clear();System.Windows.Automation.AutomationProperties.SetName(field,"Message");
+                    button.Content="Send";
+                } else {
+                    label.Text=++submitted==1 && field.Text=="\u2764\ufe0f"?"Exact":"Error";
+                    field.Clear();
+                }
+            };
             panel.Children.Add(field);panel.Children.Add(button);panel.Children.Add(label);
             win.Content=panel;
             win.ContentRendered+=delegate {win.Activate();field.Focus();};

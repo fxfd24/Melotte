@@ -26,6 +26,33 @@ namespace Orbit {
             }
             return s.ToString();
         }
+        // A spelling correction can rank an installed application for review.
+        // Never use a fuzzy match for a contact, title, payload or permission.
+        static bool OneTypo(string a,string b) {
+            if(Math.Min(a.Length,b.Length)<6 || Math.Abs(a.Length-b.Length)>1) return false;
+            if(a.Length>b.Length) return OneTypo(b,a);
+            int k=0;
+            while(k<a.Length && a[k]==b[k]) k++;
+            if(k==a.Length) return true;
+            if(a.Length!=b.Length) return a.Substring(k)==b.Substring(k+1);
+            if(a.Substring(k+1)==b.Substring(k+1)) return true;
+            return k+1<a.Length && a[k]==b[k+1] && a[k+1]==b[k] && a.Substring(k+2)==b.Substring(k+2);
+        }
+        internal static int AppScore(string label,string instruction) {
+            string app=Latin(label),query=Latin(instruction);
+            if(app.Length<2 || query.Length==0) return 0;
+            if(app==query) return 10000;
+            var exact=AgentPlan.Score(app,query);
+            if(exact>0) return 1000+exact;
+            foreach(string word in app.Split(' ').Where(s=>s.Length>=6))
+                foreach(string token in query.Split(' ').Where(s=>s.Length>=6)) {
+                    if(OneTypo(word,token)) return word.Length;
+                    // In "в приложении …е", the ending belongs to the surrounding sentence.
+                    if(token.Length>=7 && "eau".IndexOf(token[token.Length-1])>=0 &&
+                        OneTypo(word,token.Substring(0,token.Length-1))) return word.Length;
+                }
+            return 0;
+        }
         static DeskApp Bound(Plan p,IntPtr current) {
             return new DeskApp {Name=p.App,Window=p.Window,Pid=p.ProcessId,Started=p.Started,Process=p.App,Current=p.Window==current};
         }
@@ -83,8 +110,9 @@ namespace Orbit {
             // Resolve a package/shortcut to the running window by OS identity,
             // not by a possibly duplicated caption or a model-supplied path.
             PreferRunning(apps,cancel);
-            var latin=Latin(goal);
-            return apps.OrderByDescending(a=>AgentPlan.Score(Latin(a.Name),latin)).ThenByDescending(a=>a.Current)
+            var intent=new TaskText(goal);
+            string query=intent.ApplicationHint.Length==0?intent.Instruction:intent.ApplicationHint;
+            return apps.OrderByDescending(a=>AppScore(a.Name,query)).ThenByDescending(a=>a.Current)
                 .ThenByDescending(a=>a.Window!=IntPtr.Zero).ThenBy(a=>a.Name)
                 .GroupBy(a=>a.Window==IntPtr.Zero?"launch:"+a.Name:"window:"+a.Window,StringComparer.OrdinalIgnoreCase)
                 .Select(g=>g.First()).ToArray();

@@ -6,7 +6,63 @@ using System.Windows.Input;
 
 namespace Orbit {
     partial class Island {
+        void CheckMessageRequests() {
+            const string heart="\u2764\ufe0f";
+            foreach(var text in new[]{
+                "Отправь "+heart+" в чат с Нико в иеридиане",
+                "В Меридиане отправь Нико "+heart,
+                "Отправь в чат с Нико "+heart,
+                "Отправить "+heart+" Нико",
+                "Отправь «"+heart+"» в чат с Нико в Meridian",
+                "Открой в Меридиане чат с Нико и отправь сообщение "+heart,
+                "Отправь "+heart+" в чат «Нико»",
+                "Send "+heart+" to Нико in Meridian"}) {
+                var request=new TaskText(text);
+                Assert(request.ExactDraft && request.Send && request.Recipient=="Нико" &&
+                    request.Payload==heart && request.Payload.Length==2 && !request.Instruction.Contains(heart),"Literal and target in either order");
+            }
+            var smile=new TaskText("В Примере напиши Нико 👋🏿");
+            var phrase=new TaskText("Отправь «Привет, как дела?» в чат с «Роман Север»");
+            Assert(!smile.Send && smile.ExactDraft && smile.Payload=="👋🏿" && smile.Recipient=="Нико" &&
+                phrase.Send && phrase.ExactDraft && phrase.Recipient=="Роман Север" && phrase.Payload=="Привет, как дела?",
+                "Emoji modifiers and literal before a quoted address");
+            foreach(string refused in new[]{"Не отправляй Нико ❤️","Отправь ❤️ в чат с Нико или Романом",
+                "Отправь ❤️ в чат с Нико и Роман","Отправь ❤️ ему","Отправь ❤️ в Меридиане",
+                "Скажи, как отправить Нико ❤️","Отправь ❤️ в чат с Нико, затем открой файл",
+                "Отправь ❤️ Нико 👋","Отправь Нико ❤️\u202e","Отправь Нико ❤️\nОтправь ещё"})
+                Assert(!new TaskText(refused).ExactDraft,"Unclear or unsafe literal");
+            const string goal="Отправь ❤️ в чат с Нико в иеридиане";
+            var app=new DeskApp {Name="Meridian",Window=new IntPtr(400),Pid=102,Started=1000};
+            var apps=Enumerable.Range(1,65).Select(i=>new DeskApp{Name="Example "+i}).Concat(new[]{app}).ToArray();
+            var initial=new AgentPlan(goal,new string[0],apps,null);
+            var open=initial.Options.First(a=>a.Op==Operation.Open);
+            Assert(DesktopActions.AppScore("Meridian","Меридиане")>DesktopActions.AppScore("Meridian","иеридиане") &&
+                DesktopActions.AppScore("Meridian","Иеридиане")>0 && DesktopActions.AppScore("Meridian","Другое")==0 &&
+                open.App==app && open.Review(goal) && ApprovalBody(open,goal,"","").Contains(heart),"Suggest app spelling only for review");
+            var permit=new WindowPermit(app,goal,false);
+            var view=new Scene {App=app,Title=app.Name,Bounds=new Rect(0,0,500,700)};
+            var field=new ControlView {Key="s",Kind="edit",Name="Поиск",Edit=true,Enabled=true,Value=""};
+            view.Controls.Add(field);
+            Func<AgentPlan> plan=()=>new AgentPlan(goal,new string[0],new[]{app},view,permit);
+            var search=plan();
+            var seek=search.Decode(search.Options.Single(x=>x.Op==Operation.Type).Id+"\n"+heart);
+            Assert(seek.Argument=="Нико" && !seek.Review(goal,permit),"Target only in search");
+            view.Title="Ника @ Example";field.Name="Сообщение…";
+            Assert(!plan().Options.Any(c=>c.Op==Operation.Type),"Never autocorrect a recipient");
+            view.Title="Нико @ Example";
+            var type=plan();
+            var write=type.Decode(type.Options.Single(x=>x.Op==Operation.Type).Id+"\nзамена");
+            Assert(!write.Review(goal,permit) && write.Argument==heart,"Emoji is never regenerated");
+            permit.CheckStep(write,goal);permit.Record(write);
+            field.Value="\u2764";
+            Assert(permit.CheckedDraft(view)==null && !plan().Options.Any(c=>c.Op==Operation.Enter),"Selector removed");
+            field.Value=heart;
+            var submit=plan().Options.Single(c=>c.Op==Operation.Enter);
+            string review=ApprovalBody(submit,goal,"","",permit);
+            Assert(submit.Review(goal,permit) && review.Contains("Нико") && review.Contains(heart),"Review the exact recipient and message");
+        }
         void CheckPermit() {
+            CheckMessageRequests();
             const string goal="Открой в Примере чат «Роман Север» и отправь сообщение «Встрееча в 12, жду!»";
             const string person="Роман Север",literal="Встрееча в 12, жду!";
             var app=new DeskApp {Name="Пример",Window=new IntPtr(100),Pid=200,Started=1000};

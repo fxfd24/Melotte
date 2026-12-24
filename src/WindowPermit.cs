@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace Orbit {
     // Information taken only from the user's command. It constrains what the
     // planner may do. It never names an application or prescribes a sequence.
-    sealed class TaskText {
+    sealed partial class TaskText {
         static readonly Regex quotes=new Regex(@"«([^«»\r\n]+)»|“([^“”\r\n]+)”|""([^""\r\n]+)""|„([^„“\r\n]+)“");
         static readonly Regex send=new Regex(@"\b(отправ(?:ь|ить|ляй|ьте)|перешли|пошли|выслать|вышли|send|submit)\b",RegexOptions.IgnoreCase);
         static readonly Regex compose=new Regex(@"\b(напиш(?:и|ите)|написать|введи|вставь|набери|напечатай|сообщение|message|write|type|draft)\b",RegexOptions.IgnoreCase);
@@ -25,6 +25,15 @@ namespace Orbit {
             string syntax=quotes.Replace(Request," ");
             Negated=negative.IsMatch(syntax);
             Send=send.IsMatch(syntax) && !Negated;
+            HasSymbol=symbols.IsMatch(Request);
+            if(!Negated && (Send || compose.IsMatch(syntax)) && (matches.Count>0 || HasSymbol)) {
+                var parts=SplitMessage(Request,matches);
+                if(parts!=null) {
+                    Recipient=parts.Recipient;Payload=parts.Payload;Instruction=parts.Instruction;
+                    ApplicationHint=parts.Program;Addressed=true;
+                    return;
+                }
+            }
             if(matches.Count==1 && Regex.IsMatch(Request.Substring(0,matches[0].Index),
                 @"\b(чат(?:е|а)?|переписку с|контакт|chat(?: with)?|contact)\s*$",RegexOptions.IgnoreCase)) {
                 var named=Quoted(matches[0]);
