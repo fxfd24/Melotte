@@ -83,8 +83,8 @@ namespace Orbit {
             agentHint=UI.Text(commandPage,"",5,125,350,13,UI.Grey);
             agentHint.TextWrapping=TextWrapping.Wrap;agentHint.Height=49;
             sample=UI.Button(commandPage,0,177,111,46,"Пример","Вставить пример задачи",delegate {
-                Example(Model.Neural(prefs.Brain)?"Открой Telegram и отправь Роману «Привет, как дела?»":
-                    Model.PC(prefs.Brain)?"Открой блокнот":"Засеки 12 минут");
+                Example(Model.Neural(BrainKey)?"Открой Telegram и отправь Роману «Привет, как дела?»":
+                    Model.PC(BrainKey)?"Открой блокнот":"Засеки 12 минут");
             },UI.Soft);
             analyze=UI.Button(commandPage,118,177,242,46,"Проверить команду","Разобрать задачу",delegate{Plan(phraseBox.Text,false);},Accent);
             analyze.Foreground=UI.Dark;analyze.FontSize=15;
@@ -112,12 +112,12 @@ namespace Orbit {
         Orbi.Mood expression;
         void AnimateAgent() {
             if(planet==null) return;
-            planet.Set(Model.Neural(prefs.Brain),speech.Recording?Orbi.Mood.Listening:expression,
+            planet.Set(Model.Neural(BrainKey),speech.Recording?Orbi.Mood.Listening:expression,
                 !checking && Motion && expanded && page==Page.Agent && !Observing && IsVisible);
         }
         void AssistantStatus(string text) {
-            bool pc=Model.PC(prefs.Brain),neural=Model.Neural(prefs.Brain);
-            modeButton.Content=(neural?"Вселенная   ·   ":pc?"":"Островок   ·   ")+Model.Display(prefs.Brain)+"   ⌄";
+            bool pc=Model.PC(BrainKey),neural=Model.Neural(BrainKey);
+            modeButton.Content=(neural?"Вселенная   ·   ":pc?"":"Островок   ·   ")+Model.Display(BrainKey)+"   ⌄";
             modeButton.Foreground=neural?UI.Colors[1]:Accent;
             modeButton.IsEnabled=skillButton.IsEnabled=sample.IsEnabled=ai==null && !speech.Busy;
             skillButton.Content=Book.Items.Count==0?"Навыки":"Навыки  ·  "+Book.Items.Count;
@@ -125,12 +125,12 @@ namespace Orbit {
             microphone.Content=downloading!=null?"Отменить загрузку":speech.Recording?"●  Завершить запись":speech.Busy?"Отменить":
                 VoicePack.Ready?"Говорить":"Скачать голос · 61 МБ";
             microphone.Foreground=speech.Recording?Artwork.Ink("#FFAA98"):Accent;
-            interpret.Content=ai!=null?"Стоп":neural?"Сменить модель":"Открыть Вселенную";
+            interpret.Content=ai!=null?"Стоп":Lite?"Режимы Орби":neural?"Сменить модель":"Открыть Вселенную";
             interpret.IsEnabled=!speech.Busy;
             microphone.IsEnabled=ai==null;
             analyze.IsEnabled=phraseBox.IsEnabled=!speech.Busy && ai==null;
             analyze.Content=neural?"Поручить Орби":"Проверить команду";
-            agentHint.Text=text??(neural?"Выберу приложение и покажу следующий шаг. Ты можешь остановить меня в любой момент.":
+            agentHint.Text=text??(Lite?"Режим Lite. Скажи «открой таблицы» или попроси поставить таймер.":neural?"Выберу приложение и покажу следующий шаг. Ты можешь остановить меня в любой момент.":
                 pc?"Открою программу или переключу окно. Для задач в несколько шагов выбери модель.":
                 "Я живу в островке. Управляю таймером, плеером и звуком. Для других приложений открой Вселенную.");
             AnimateAgent();
@@ -154,7 +154,7 @@ namespace Orbit {
             reviewTitle.Text=preview.Text="";localAction=null;
             UI.Show(reviewPage,false);UI.Show(commandPage,true);
             expression=Orbi.Mood.Ready;
-            planet.Set(Model.Neural(prefs.Brain),expression,false);
+            planet.Set(Model.Neural(BrainKey),expression,false);
         }
         void EditCommand() {
             bool stopped=flight!=null;
@@ -209,8 +209,8 @@ namespace Orbit {
             planned=command.Trim();original=phraseBox.Text;
             if(planned.Length==0) {AssistantStatus("Сначала напиши или произнеси команду.");return;}
             if(planned.Length>900) {AssistantStatus("Сократи фразу до 900 символов.");return;}
-            bool pc=Model.PC(prefs.Brain);
-            reviewBrain=prefs.Brain;
+            bool pc=Model.PC(BrainKey);
+            reviewBrain=BrainKey;
             localAction=null;description=null;
             var skill=model?null:Book.Lookup(planned);
             if(skill!=null) {
@@ -219,7 +219,7 @@ namespace Orbit {
             } else {
                 string intent=Mini.Intent(planned);
                 if(intent!=null) PrepareIsland(intent);
-                if(description==null && Model.Neural(prefs.Brain)) {
+                if(description==null && Model.Neural(BrainKey)) {
                     if(!checking) StartFlight(planned);
                     return;
                 }
@@ -232,7 +232,7 @@ namespace Orbit {
             Review("Подтверди действие",description+"\n\n"+planned,"Проверь команду перед выполнением.","Выполнить",Orbi.Mood.Review);
         }
         void RunPlan() {
-            if(!expanded || page!=Page.Agent || original!=phraseBox.Text || checking || reviewBrain!=prefs.Brain) return;
+            if(!expanded || page!=Page.Agent || original!=phraseBox.Text || checking || reviewBrain!=BrainKey) return;
             if(flight!=null) {ApproveStep();return;}
             var action=localAction;
             try {
@@ -240,7 +240,7 @@ namespace Orbit {
                     action();if(page==Page.Agent) ClosePanel();
                     return;
                 }
-                if(!Model.PC(prefs.Brain)) return;
+                if(!Model.PC(BrainKey)) return;
                 var cmd=planned;var target=commandTarget;
                 ClosePanel();
                 string status=DesktopActions.Execute(cmd,target);

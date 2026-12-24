@@ -26,15 +26,15 @@ namespace Orbit {
             AssistantStatus(null);
             SkillCreated(skill);
             if(center!=null) center.RefreshSkills();
-            if(Model.Neural(prefs.Brain)) Author(skill);
+            if(Model.Neural(BrainKey)) Author(skill);
         }
         async void Author(Skill skill) {
             if (writing!=null) writing.Cancel();
             var cts=writing=new CancellationTokenSource(TimeSpan.FromMinutes(3));
-            string selected=prefs.Brain;
+            string selected=BrainKey;
             try {
                 string name=await Brain.Name(selected,skill.Detail,new Progress<string>(),cts.Token);
-                if(!cts.IsCancellationRequested && prefs.LearnSkills && prefs.Brain==selected && Book.Name(skill,name,true)) {
+                if(!cts.IsCancellationRequested && prefs.LearnSkills && BrainKey==selected && Book.Name(skill,name,true)) {
                     if(center!=null) center.RefreshSkills();
                     if(hasBanner && bannerLink==Section.Skills) bannerBody.Text=skill.Name;
                 }
@@ -87,13 +87,13 @@ namespace Orbit {
             watch=false;SetMinutes(minutes,true);TimeMode();ToggleTime();Switch(Page.Time);
         }
         bool PrepareSkill(Skill skill) {
-            if(!skill.Enabled || !Skill.Safe(skill.Code) || skill.PC && !Model.PC(prefs.Brain)) return false;
+            if(!skill.Enabled || !Skill.Safe(skill.Code) || skill.PC && !Model.PC(BrainKey)) return false;
             string command=Skill.AppCommand(skill.Steps[0]);
             if (command!=null && DesktopActions.Describe(command,commandTarget)==null) return false;
             description="Навык «"+skill.Name+"»\n"+String.Join("\n",skill.Steps.Select((s,i)=>(i+1)+". "+Skill.Label(s)));
             if(skill.Code.Contains("timer:") && countdown.Active) description+="\nТекущий таймер сбросится.";
             localAction=delegate {
-                if(!skill.Enabled || !Book.Items.Contains(skill) || skill.PC && !Model.PC(prefs.Brain)) return;
+                if(!skill.Enabled || !Book.Items.Contains(skill) || skill.PC && !Model.PC(BrainKey)) return;
                 if(skill.Steps.Any(s=>s=="mute" || s=="unmute" || s.StartsWith("volume:")) && !devices.HasAudio)
                     throw new InvalidOperationException();
                 playingSkill=true;
@@ -143,6 +143,10 @@ namespace Orbit {
                 case "skills":description="Открыть список навыков";localAction=delegate{OpenCenter(Section.Skills);};break;
                 case "models":description="Выбрать локальную модель";localAction=delegate{OpenCenter(Section.Models);};break;
                 case "updates":description="Открыть обновления Orbit";localAction=delegate{OpenCenter(Section.Updates);};break;
+                case "tables":description="Открыть таблицы и выбрать книгу .xlsx";localAction=delegate{OpenTables(null);};break;
+                case "grades":description="Таблицы   ·   Суммы и средние баллы";localAction=delegate{OpenTables(SheetJob.Grades);};break;
+                case "invoice":description="Таблицы   ·   Стоимость по количеству и цене";localAction=delegate{OpenTables(SheetJob.Invoice);};break;
+                case "readings":description="Таблицы   ·   Обработка замеров с графиком";localAction=delegate{OpenTables(SheetJob.Readings);};break;
             }
         }
     }

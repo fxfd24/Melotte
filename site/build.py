@@ -17,6 +17,8 @@ BASE = "https://fxfd24.github.io/Orbit/"
 GIT = "https://github.com/fxfd24/Orbit"
 SETUP = GIT + "/releases/latest/download/Orbit-Setup.exe"
 EXE = GIT + "/releases/latest/download/Orbit.exe"
+LITE = GIT + "/releases/latest/download/Orbit-Lite.exe"
+SAMPLES = ("Orbit-Examples.xlsx", "Orbit-Results.xlsx", "Orbit-Surface.xlsx")
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 MONTHS = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
 escape = html.escape
@@ -113,7 +115,7 @@ def write(url, title, description, main, page_class=""):
 </head><body class="{page_class}">
 <a href="#main" class="skip">Перейти к содержанию</a>
 <header><nav class="wrap">{brand}
-<div class="links"><a href="{base}#features">Возможности</a><a href="{base}blog/">Блог</a><a href="{GIT}">GitHub</a></div>
+<div class="links"><a href="{base}#features">Возможности</a><a href="{base}#excel">Excel</a><a href="{base}blog/">Блог</a><a href="{GIT}">GitHub</a></div>
 <a class="small-cta" href="{SETUP}">Скачать</a></nav></header>
 <main id="main">{main}</main>
 <footer class="wrap">{brand}<span>Для Windows 10 и 11 · x64</span><div class="links">
@@ -125,9 +127,9 @@ def write(url, title, description, main, page_class=""):
 def homepage(posts):
     template = (ROOT / "site" / "home.html").read_text(encoding="utf-8")
     page = (template.replace("@DOWNLOAD@", download()).replace("@SETUP@", SETUP).replace("@EXE@", EXE)
-            .replace("@GIT@", GIT).replace("@VERSION@", VERSION).replace("@ARTICLE@", article(posts[0]))
+            .replace("@GIT@", GIT).replace("@LITE@", LITE).replace("@VERSION@", VERSION).replace("@ARTICLE@", article(posts[0]))
             .replace("@RECENT@", post_links(posts[:2], "")))
-    write("", "Orbit — островок для Windows", "Управляй музыкой, файлами, таймером и локальным помощником у края экрана. Бесплатно для Windows 10 и 11.", page, "home")
+    write("", "Orbit — островок для Windows", "Управляй музыкой, файлами и таймером. Заполняй таблицы Excel с Орби. Бесплатно для Windows 10 и 11, есть лёгкая версия Lite.", page, "home")
 
 
 def blog(posts):
@@ -141,13 +143,18 @@ def blog(posts):
         <div class="meta"><a href="../">Блог</a><i></i>Orbit {post["version"]}<i></i>{stamp(post)}</div>
         <h1>{escape(post["title"])}</h1><p class="lead">{escape(post["summary"])}</p>'''
         for feature in post["highlights"]:
-            story += f'''<section class="feature"><div class="post-image">{picture(feature, "../../")}</div>
+            story += f'''<section class="feature"><div class="post-image"><a href="../../assets/{feature["media"]}" aria-label="Увеличить изображение">{picture(feature, "../../")}</a></div>
             <div><h2>{escape(feature["title"])}</h2><p>{escape(feature["body"])}</p>
             <blockquote>{escape(feature["example"])}</blockquote></div></section>'''
+        if post["version"] == "1.2.0":
+            story += '''<div class="work-files"><a class="underline" href="../../assets/Orbit-Examples.xlsx" download>Скачать пример .xlsx</a>
+            <a class="underline" href="../../assets/Orbit-Results.xlsx" download>Скачать результат .xlsx</a>
+            <a class="underline" href="../../assets/Orbit-Surface.xlsx" download>Пример с 3D-графиком .xlsx</a></div>'''
         if post["fixes"]:
             story += '<section class="fixes"><h2>Ещё в этом выпуске</h2><ul>' + "".join(
                 f"<li>{escape(text)}</li>" for text in post["fixes"]) + "</ul></section>"
         story += f'''<div class="byline">{download("Скачать последнюю версию")}
+            <a href="{LITE}">Скачать Lite</a>
             <a href="{GIT}/releases/tag/v{post["version"]}">Файлы версии {post["version"]}</a></div></article>'''
         related = posts[idx+1:idx+2] or posts[:1]
         if related and related[0] != post:
@@ -175,8 +182,11 @@ def feed(posts):
 
 def markdown(post):
     url = f'{GIT}/releases/download/v{post["version"]}'
+    lite = f' · [Lite для слабых ПК]({url}/Orbit-Lite.exe)' if number(post["version"]) >= (1, 2, 0) else ''
     body = [f'## {post["title"]}', post["summary"],
-            f'[Скачать для Windows x64]({url}/Orbit-Setup.exe) · [Без установки]({url}/Orbit.exe) · [Подробности в блоге]({BASE}{article(post)})']
+            f'[Скачать для Windows x64]({url}/Orbit-Setup.exe){lite} · [Без установки]({url}/Orbit.exe) · [Подробности в блоге]({BASE}{article(post)})']
+    if post["version"] == "1.2.0":
+        body.append(f'[Скачать пример .xlsx]({BASE}assets/Orbit-Examples.xlsx) · [Скачать готовую книгу .xlsx]({BASE}assets/Orbit-Results.xlsx)')
     for part in post["highlights"]:
         src = f'https://raw.githubusercontent.com/fxfd24/Orbit/v{post["version"]}/docs/{part["media"]}'
         body.extend([f'### {part["title"]}', part["body"], '> ' + part["example"],
@@ -217,6 +227,8 @@ def build():
         raise ValueError("VERSION must match the newest release article")
     OUT.mkdir(exist_ok=True)
     ASSETS.mkdir(exist_ok=True)
+    for book in SAMPLES:
+        shutil.copyfile(ROOT / "assets" / book, ASSETS / book)
     for folder in (ROOT / "site" / "static", ROOT / "docs"):
         for path in folder.iterdir():
             if path.suffix in {".png", ".gif", ".webp", ".svg", ".js", ".css"}:
@@ -227,7 +239,10 @@ def build():
     markdown(posts[0])
     (OUT / ".nojekyll").write_text("", encoding="ascii")
     for path in OUT.rglob("*.html"):
-        CheckLinks(path).feed(path.read_text(encoding="utf-8"))
+        rendered = path.read_text(encoding="utf-8")
+        if re.search(r"@[A-Z_]{2,}@", rendered):
+            raise ValueError(f"Unresolved template placeholder in {path}")
+        CheckLinks(path).feed(rendered)
     ET.parse(OUT / "feed.xml")
     print(f"Orbit {VERSION} · {len(posts)} articles · links OK")
 

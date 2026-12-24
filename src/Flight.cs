@@ -71,7 +71,7 @@ namespace Orbit {
             string reply=await run.Approval.Task;
             run.Approval=null;
             token.ThrowIfCancellationRequested();
-            if(flight!=run || page!=Page.Agent || !expanded || reviewBrain!=prefs.Brain || original!=phraseBox.Text)
+            if(flight!=run || page!=Page.Agent || !expanded || reviewBrain!=BrainKey || original!=phraseBox.Text)
                 throw new OperationCanceledException();
             Busy(run,"Проверяю окно…");
             await Task.Delay(Motion?310:30,token);
@@ -103,12 +103,12 @@ namespace Orbit {
             }
         }
         async void StartFlight(string goal) {
-            if(checking || flight!=null || !Model.Neural(prefs.Brain) || !expanded || page!=Page.Agent) return;
+            if(checking || flight!=null || !Model.Neural(BrainKey) || !expanded || page!=Page.Agent) return;
             var run=flight=new Flight();
             ai=run.Stop;
             run.Escape=RegisterHotKey(hwnd,101,0x4000,0x1B);
             var token=run.Stop.Token;
-            string key=prefs.Brain;
+            string key=BrainKey;
             var start=commandTarget;
             run.Step=1;AssistantStatus(null);
             Busy(run,"Ищу приложения…");

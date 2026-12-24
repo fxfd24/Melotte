@@ -14,7 +14,8 @@ namespace Orbit {
         void MakeOptions() {
             options.Children.Clear();
             UI.Symbol(options,0,0,32,"back","Назад",delegate{Switch(lastPage);});
-            UI.Text(options,"Настройки",40,1,160,20,UI.White,true);
+            UI.Text(options,"Настройки",40,1,135,20,UI.White,true);
+            UI.Button(options,150,1,67,30,Lite?"Lite":"Режим","Режим работы",delegate{OpenCenter(Section.Performance);},UI.Soft).Foreground=Lite?Accent:UI.Grey;
             for (int i=0;i<4;i++) {
                 int index=i;
                 UI.Button(options,226+i*35,1,29,29,i==prefs.Accent?UI.Icon("check",16,UI.Dark):null,
@@ -39,7 +40,8 @@ namespace Orbit {
             },UI.Soft);
             ToggleRow(137,"При наведении",prefs.Hover,delegate{prefs.Hover=!prefs.Hover;},
                 "Открывать при наведении мыши");
-            ToggleRow(137,"Анимации",prefs.Animate,delegate{prefs.Animate=!prefs.Animate;},"Учитываются эффекты Windows",true);
+            ToggleRow(137,"Анимации",!Lite && prefs.Animate,delegate{if(Lite) OpenCenter(Section.Performance);else prefs.Animate=!prefs.Animate;},
+                Lite?"В Lite анимации отключены. Выбрать режим":"Учитываются эффекты Windows",true);
             ToggleRow(178,"Громкость",prefs.ShowVolume,delegate{prefs.ShowVolume=!prefs.ShowVolume;},"Показывать изменение громкости");
             ToggleRow(178,"Новый трек",prefs.ShowTrack,delegate{prefs.ShowTrack=!prefs.ShowTrack;},"Показывать смену трека",true);
             ToggleRow(219,"Автозапуск",autoStart,delegate {
@@ -61,9 +63,10 @@ namespace Orbit {
                 });
             privacy.Foreground=UI.Grey;
             hint=UI.Text(options,hotKey?"Ctrl + Alt + O    ·    Открыть Orbit":"Orbit   ·   Ctrl + Alt + O занято",6,401,334,13,UI.Grey);
-            UI.Button(options,0,360,104,34,"Модели","Модели и навыки",delegate{OpenCenter(Section.Models);},UI.Soft);
-            UI.Button(options,111,360,164,34,"Обновления  "+ReleaseInfo.Version,"Проверить обновления",delegate{OpenCenter(Section.Updates);},UI.Well).Foreground=Accent;
-            UI.Button(options,282,360,78,34,"Выйти","Завершить Orbit",Close,UI.Soft);
+            UI.Button(options,0,360,90,34,"Таблицы","Таблицы Excel",delegate{OpenCenter(Section.Tables);},UI.Soft).Foreground=Accent;
+            UI.Button(options,96,360,83,34,"Модели","Модели и навыки",delegate{OpenCenter(Section.Models);},UI.Well);
+            UI.Button(options,185,360,104,34,"Обновления","Проверить обновления",delegate{OpenCenter(Section.Updates);},UI.Well);
+            UI.Button(options,295,360,65,34,"Выйти","Завершить Orbit",Close,UI.Soft);
         }
         void ToggleRow(double y,string label,bool active,Action toggle,string tip,bool right=false) {
             var c=UI.Box(null,0,0,170,36);

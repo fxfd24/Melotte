@@ -68,6 +68,11 @@ namespace Orbit {
                 "поставь громкость на двадцать пять процентов","открой полку файлов","покажи мои навыки","хочу поменять нейросеть","что изменилось","поставь пожалуйста музыку на паузу"};
             var expected=new[]{"timer:12","stats","time","next","quieter","volume:25","shelf","skills","models","updates","pause"};
             for(int i=0;i<samples.Length;i++) Assert(Mini.Intent(samples[i])==expected[i],"Mini "+samples[i]);
+            Assert(Mini.Intent("открой таблицы")=="tables" && Mini.Intent("заполни ведомость")=="grades" &&
+                Mini.Intent("рассчитай счёт")=="invoice" && Mini.Intent("обработай замеры")=="readings","Mini tables");
+            Assert(Hardware.PreferLight(4,8) && Hardware.PreferLight(12,2) && !Hardware.PreferLight(8,4),"Light selection");
+            Assert(!Release.LightEdition || Lite && BrainKey=="mini" && !Motion && Release.Portable==Release.Light,"Lite limits");
+            Assert(!Release.LightEdition || night.PixelWidth==360,"Reduced background memory");
             foreach(string phrase in new[]{"не выключай звук","таймер на 10 секунд","таймер на 185","таймер на 2 часа","громкость 140",
                 "выключить компьютер","открой телеграм","привет","поставь таймер на 10 и 25 минут"}) Assert(Mini.Intent(phrase)==null,"Reject "+phrase);
             Assert(LocalCommands.Compose("таймер","30")=="таймер на 30 минут" && LocalCommands.Compose("запусти команду","test")==""
@@ -100,11 +105,12 @@ namespace Orbit {
             prefs.LearnSkills=true;
             prefs.Brain="mini";
             var view=new Center(this);
-            foreach(var section in new[]{Section.Models,Section.Skills,Section.Updates}) {
+            foreach(var section in new[]{Section.Models,Section.Skills,Section.Updates,Section.Performance,Section.Tables}) {
                 var bmp=RenderCenter(view,section,1);
                 var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
                 using(var output=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,section.ToString()+".png"))) png.Save(output);
             }
+            view.CheckTables();
             view.Close();
             Book.Forget(learned);Assert(Book.Lookup("Время писать")==null,"Forgotten");
             Book.Clear();prefs.LearnSkills=false;
@@ -112,6 +118,48 @@ namespace Orbit {
             phraseBox.Text="Засеки 12 минут";Plan(phraseBox.Text,false);
             Assert(description=="Таймер на 12 мин" && localAction!=null && flight==null,"Mini preview");
             Snapshot("mini");ClosePanel();
+        }
+        sealed partial class Center {
+            internal void CheckTables() {
+                host.Assert(host.checking && active==Section.Tables && results!=null && results.Valid==12 && results.Total=="8,58","Default example");
+                host.Assert(!host.Lite || results.Workers==1,"Single Lite worker");
+                var token=System.Threading.CancellationToken.None;
+                var group=SheetBatch.Calculate(sheetBook,token);
+                SelectReport(group,1);
+                host.Assert(!jobPicker.IsEnabled && sheetPicker.IsEnabled && results.Job==SheetJob.Invoice && results.CellCount==12 && export.IsEnabled,
+                    "Read-only batch review");
+                SelectReport(group,2);
+                ShowTable(true);
+                host.Assert(sheetView.Plotting && results.Chart==Plot.Lines,"Readings chart");
+                RenderCenter(this,Section.Tables,1);
+                SelectTemplate(SheetJob.Grades);
+                host.Assert(batch==null && job==SheetJob.Grades && jobPicker.IsEnabled,"Switch out of batch review");
+                addressBox.Text="B2:D8";
+                host.Assert(!export.IsEnabled && results==null,"An edited range invalidates the previous result");
+                addressBox.Text=sheetData.Range;
+                plot=Plot.Surface;InvalidateSheet();
+                ShowReport(SheetTeam.Calculate(sheetBook,sheetData,job,sheetData.Range,"","",plot,token),false);
+                ShowTable(true);
+                var bmp=RenderCenter(this,Section.Tables,1);
+                var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
+                using(var output=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surface.png"))) png.Save(output);
+                ShowTable(false);
+                sheetView.Scroll(8);
+                host.Assert(sheetView.Back && !sheetView.More && sheetView.End==13,"Table paging");
+                SelectJob(SheetJob.Fill);
+                host.Assert(!export.IsEnabled && fillBack.Visibility==System.Windows.Visibility.Visible && outputBack.Visibility!=System.Windows.Visibility.Visible,
+                    "Show literal input before saving");
+#if !GALLERY
+                Page(Section.Updates,false);
+                zoomStory=true;
+                for(int n=0;n<News.Installed.highlights.Length;n++) {
+                    RenderCenter(this,Section.Updates,1);
+                    host.Assert(artImage!=null && frames!=null && frames.Length>0 && (!host.Lite || frames.Length==1),"Release illustration "+n);
+                    ChangeStory(1);
+                }
+                host.Assert(story==0 && NewsKey(System.Windows.Input.Key.Escape) && !zoomStory,"Return from release gallery");
+#endif
+            }
         }
     }
 }

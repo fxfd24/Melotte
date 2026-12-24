@@ -14,6 +14,7 @@ namespace Orbit {
         public bool Bottom;
         public bool Hover;
         public bool Animate = true;
+        public int Performance;
         public bool FullScreen = true;
         public bool Notices;
         public bool ShowVolume = true;
@@ -36,6 +37,7 @@ namespace Orbit {
                     if (p.Anchor<0 || p.Anchor>1 || double.IsNaN(p.Anchor)) p.Anchor=.5;
                     if (p.Scale<0 || p.Scale>=3) p.Scale=1;
                     if (p.Accent<0 || p.Accent>=4) p.Accent=0;
+                    if (p.Performance<0 || p.Performance>2) p.Performance=0;
                     return p;
                 }
             } catch (Exception) { return new Preferences(); }

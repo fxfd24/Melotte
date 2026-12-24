@@ -13,7 +13,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace Orbit {
-    enum Section {Models,Skills,Updates}
+    enum Section {Models,Skills,Updates,Tables,Performance}
     partial class Island {
         Center center;
         void OpenCenter(Section choice) {
@@ -41,7 +41,7 @@ namespace Orbit {
             readonly Island host;
             internal readonly Canvas shell=UI.Box(null,0,0,890,656);
             readonly Canvas body;
-            readonly Button[] navigation=new Button[3];
+            readonly Button[] navigation=new Button[5];
             readonly Brush bg=Artwork.Ink("#0D1016"),card=Artwork.Ink("#181D26"),line=Artwork.Ink("#252D39");
             readonly Brush green=Artwork.Ink("#82EBBD"),amber=Artwork.Ink("#FFC28E"),cyan=UI.Colors[0],violet=UI.Colors[1];
             readonly Border bodyFrame;
@@ -75,18 +75,22 @@ namespace Orbit {
                 UI.Text(shell,"Ассистент",24,93,150,13,UI.Grey,true);
                 AddNav(Section.Models,"Модели","pulse",120);
                 AddNav(Section.Skills,"Навыки","spark",170);
-                AddNav(Section.Updates,"Обновления","drop",220);
+                AddNav(Section.Tables,"Таблицы","grid",220);
+                UI.Text(shell,"Приложение",24,293,151,13,UI.Grey,true);
+                AddNav(Section.Performance,"Режим работы","bolt",321);
+                AddNav(Section.Updates,"Обновления","drop",371);
                 UI.Panel(shell,21,535,156,1,0,line);
                 var open=UI.Button(shell,15,555,167,42,"Открыть островок","Вернуться к ассистенту",delegate{
                     if(!host.checking) {Hide();host.OpenAssistant(false);}
                 },line,13);
                 open.FontSize=14;
-                UI.Text(shell,"Orbit   "+ReleaseInfo.Version,27,607,146,13,UI.Dim,true);
+                modeLabel=UI.Text(shell,host.ModeLabel,23,607,155,13,UI.Dim,true);
                 body=UI.Box(shell,217,63,648,567);
                 PreviewKeyDown+=delegate(object s,KeyEventArgs e) {
-                    if(e.Key==Key.Escape) {Close();e.Handled=true;}
+                    if(TableKey(e.Key) || NewsKey(e.Key)) e.Handled=true;
+                    else if(e.Key==Key.Escape) {Close();e.Handled=true;}
                 };
-                Closed+=delegate {gone=true;StopNews();};
+                Closed+=delegate {gone=true;StopNews();CloseTables();};
             }
             void AddNav(Section target,string title,string icon,int y) {
                 var cell=UI.Box(null,0,0,169,44);cell.IsHitTestVisible=false;
@@ -126,12 +130,16 @@ namespace Orbit {
             internal void Page(Section choice,bool animate=true) {
                 if(gone) return;
                 StopNews();
+                if(choice!=Section.Updates) {zoomStory=false;newsPaused=false;}
+                if(active==Section.Tables && choice!=active) PauseTables();
                 active=choice;
                 body.Children.Clear();
                 for(int i=0;i<navigation.Length;i++) navigation[i].Background=(int)choice==i?Artwork.Ink("#25303D"):UI.Clear;
                 if(choice==Section.Models) ModelPage();
                 if(choice==Section.Skills) SkillsPage();
                 if(choice==Section.Updates) UpdatesPage();
+                if(choice==Section.Tables) TablePage();
+                if(choice==Section.Performance) PerformancePage();
                 if(animate && host.Motion && !host.checking) {
                     var shift=new TranslateTransform();
                     body.RenderTransform=shift;

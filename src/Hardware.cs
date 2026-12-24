@@ -62,6 +62,11 @@ namespace Orbit {
             var choice=fast??cpu??Model.All.FirstOrDefault(Fits);
             Recommended=choice==null?"":choice.key;
         }
+        public static bool PreferLight(double ram,int threads) {return threads<=2 || ram>0 && ram<6;}
+        public static bool SmallMachine() {
+            var mem=new MemoryStatus {Length=(uint)Marshal.SizeOf(typeof(MemoryStatus))};
+            return PreferLight(GlobalMemoryStatusEx(ref mem)?mem.Total/GiB:0,Environment.ProcessorCount);
+        }
         public static Hardware Detect() {
             var h=new Hardware {GPU="Встроенная графика",Threads=Environment.ProcessorCount};
             var mem=new MemoryStatus {Length=(uint)Marshal.SizeOf(typeof(MemoryStatus))};

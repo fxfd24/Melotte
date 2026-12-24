@@ -20,7 +20,9 @@ namespace Orbit {
                 if (check) {
                     var test=new Island(true,false);
                     test.Check();
-#if GALLERY
+#if TABLE_GALLERY
+                    test.TablesGallery();
+#elif GALLERY
                     test.Gallery();
 #endif
                     return 0;
@@ -119,7 +121,7 @@ namespace Orbit {
             DeviceChanged();Assert(bannerTitle.Text=="Время вышло","Alarm precedence");ClearAlarm();
             CheckRelease();CheckAgent();
             File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"check.log"),
-                "OK: timer, spring, shelf, privacy, alarm, commands, scoped window actions, Mini, models, skills, signed releases, WPF renders");
+                "OK "+ModeLabel+" | timer, spring, shelf, privacy, alarm, commands, scoped window actions, Mini, models, skills, signed releases, spreadsheets, WPF renders");
         }
     }
 }

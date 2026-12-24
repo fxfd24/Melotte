@@ -145,7 +145,9 @@ namespace Orbit {
             menu.Closed+=delegate{menuOpen=false;};
             menu.Items.Add("Открыть Orbit",null,delegate{BringBack();});
             menu.Items.Add("Ассистент",null,delegate{OpenAssistant(false);});
+            menu.Items.Add("Таблицы Excel",null,delegate{OpenCenter(Section.Tables);});
             menu.Items.Add("Модели и навыки",null,delegate{OpenCenter(Section.Models);});
+            menu.Items.Add("Режим работы",null,delegate{OpenCenter(Section.Performance);});
             menu.Items.Add("Обновления  ·  "+ReleaseInfo.Version,null,delegate{OpenCenter(Section.Updates);});
             menu.Items.Add("Настройки",null,delegate{BringBack();Switch(Page.Options);});
             menu.Items.Add("Вернуть в центр",null,delegate{

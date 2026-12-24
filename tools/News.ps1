@@ -1,11 +1,12 @@
-param([Parameter(Mandatory)][string]$Version, [switch]$Preview)
+param([Parameter(Mandatory)][string]$Version, [switch]$Preview, [switch]$Lite)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.IO.Compression
 $root = Split-Path -Parent $PSScriptRoot
 $notes = Get-Content -Raw -Encoding UTF8 (Join-Path $root "releases/$Version.json") | ConvertFrom-Json
 if ($notes.version -cne $Version -or !$notes.highlights.Count) { throw 'Release notes must match VERSION' }
-$output = [IO.File]::Create((Join-Path $root 'build/Orbit-News.zip'))
+$file = if ($Lite) {'build/Orbit-News-Lite.zip'} else {'build/Orbit-News.zip'}
+$output = [IO.File]::Create((Join-Path $root $file))
 $archive = [IO.Compression.ZipArchive]::new($output,[IO.Compression.ZipArchiveMode]::Create)
 try {
     for ($i=0; $i -lt $notes.highlights.Count; $i++) {
@@ -16,8 +17,8 @@ try {
         $image = [Drawing.Image]::FromFile($path)
         try {
             $count = if ($media.EndsWith('.gif')) { $image.GetFrameCount([Drawing.Imaging.FrameDimension]::Time) } else {1}
-            $frames = [Math]::Min(24,$count)
-            $width = if ($count -gt 1) { 500 } else { 720 }
+            $frames = if ($Lite) {1} else {[Math]::Min(24,$count)}
+            $width = if ($Lite) {340} elseif ($count -gt 1) { 500 } else { 720 }
             $height = [int]($image.Height*$width/$image.Width)
             for ($n=0; $n -lt $frames; $n++) {
                 if ($count -gt 1) { $null = $image.SelectActiveFrame([Drawing.Imaging.FrameDimension]::Time,[int]([Math]::Floor($n*$count/$frames))) }

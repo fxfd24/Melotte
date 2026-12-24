@@ -26,10 +26,10 @@ namespace Orbit {
         public FeatureNote[] highlights {get;set;}
         public string[] fixes {get;set;}
         public static readonly News Installed=Embedded.Json<News>("Notes");
-        public static BitmapSource[] Images(Stream stream,int index) {
+        public static BitmapSource[] Images(Stream stream,int index,bool still=false) {
             using(var zip=new ZipArchive(stream,ZipArchiveMode.Read)) {
                 if(zip.Entries.Count>128) throw new InvalidDataException();
-                return zip.Entries.Where(e=>e.Name.StartsWith(index+"-") && e.Name.EndsWith(".jpg")).OrderBy(e=>e.Name).Take(32)
+                return zip.Entries.Where(e=>e.Name.StartsWith(index+"-") && e.Name.EndsWith(".jpg")).OrderBy(e=>e.Name).Take(still?1:32)
                     .Select(entry=>{
                         if(entry.Length>524288) throw new InvalidDataException();
                         using(var source=entry.Open())
@@ -37,7 +37,7 @@ namespace Orbit {
                             source.CopyTo(copy);copy.Position=0;
                             var image=new BitmapImage();
                             image.BeginInit();image.StreamSource=copy;image.CacheOption=BitmapCacheOption.OnLoad;
-                            image.DecodePixelWidth=600;image.EndInit();
+                            image.DecodePixelWidth=still?340:600;image.EndInit();
                             image.Freeze();return (BitmapSource)image;
                         }
                     }).ToArray();
@@ -62,18 +62,28 @@ namespace Orbit {
         public const string Repo="fxfd24/Orbit", Home="https://fxfd24.github.io/Orbit/";
         public const string Root="https://github.com/"+Repo+"/releases/";
         public const string Latest=Root+"latest/download/Orbit.update.json";
-        public const string Setup="Orbit-Setup.exe",Portable="Orbit.exe",Art="Orbit-News.zip";
+        public const string Setup="Orbit-Setup.exe",Full="Orbit.exe",Light="Orbit-Lite.exe",Art="Orbit-News.zip";
+#if LITE
+        public const string Portable=Light;
+        public static readonly bool LightEdition=true;
+#else
+        public const string Portable=Full;
+        public static readonly bool LightEdition=false;
+#endif
         public int schema {get;set;}
         public string repository {get;set;}
         public News notes {get;set;}
         public Package installer {get;set;}
         public Package portable {get;set;}
+        public Package lite {get;set;}
+        [ScriptIgnore] public Package PortableFile {get{return LightEdition?lite:portable;}}
         public Package art {get;set;}
         [ScriptIgnore] public string Number {get{return notes.version;}}
         [ScriptIgnore] public bool Available {get{return IsNewer(Number,ReleaseInfo.Version);}}
         [ScriptIgnore] public string DirectoryName {get{return Path.Combine(Path.GetDirectoryName(Preferences.PathName),"updates",Number);}}
         public static bool Installed {
             get {
+                if(LightEdition) return false;
                 var app=System.Reflection.Assembly.GetExecutingAssembly().Location;
                 var target=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","OrbitIsland","Orbit.exe");
                 return String.Equals(app,target,StringComparison.OrdinalIgnoreCase);
@@ -110,12 +120,14 @@ namespace Orbit {
             var result=serializer.Deserialize<Release>(new UTF8Encoding(false,true).GetString(data));
             if(result==null || result.schema!=1 || result.repository!=Repo || result.notes==null || !VersionNumber(result.Number) ||
                 result.installer==null || result.portable==null || result.art==null || !result.installer.Valid(250*1024*1024)
-                || !result.portable.Valid(200*1024*1024) || !result.art.Valid(10*1024*1024)) throw new InvalidDataException();
+                || !result.portable.Valid(200*1024*1024) || !result.art.Valid(10*1024*1024)
+                || result.lite!=null && !result.lite.Valid(200*1024*1024)
+                || LightEdition && result.Available && result.lite==null) throw new InvalidDataException();
             result.notes.Validate(result.Number);
             return result;
         }
         public string Fetch(string name,Action<long> progress,CancellationToken cancel) {
-            var file=name==Setup?installer:name==Portable?portable:name==Art?art:null;
+            var file=name==Setup?installer:name==Full?portable:name==Light?lite:name==Art?art:null;
             if(file==null || !Available) throw new InvalidDataException();
             string path=Path.Combine(DirectoryName,name);
             Transfer.Download(Root+"download/v"+Number+"/"+name,path,file.size,file.sha256,progress,cancel);
@@ -123,7 +135,7 @@ namespace Orbit {
         }
         public FileStream VerifyBinary(bool setup) {
             string name=setup?Setup:Portable;
-            var expected=setup?installer:portable;
+            var expected=setup?installer:PortableFile;
             string file=Path.Combine(DirectoryName,name);
             var input=File.OpenRead(file);
             try {

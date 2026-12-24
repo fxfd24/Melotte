@@ -3,9 +3,9 @@
     <div class="intro">
       <a class="release" href="@ARTICLE@"><strong>Orbit @VERSION@</strong><span>Что нового</span></a>
       <h1>Островок<br>для <em>Windows</em></h1>
-      <p class="lead">Музыка, файлы, таймер и личный помощник у края экрана. Открывай одним нажатием, пока работаешь или учишься.</p>
-      <div class="actions">@DOWNLOAD@<a href="@EXE@">Без установки</a></div>
-      <p class="fine">Бесплатно &nbsp;·&nbsp; Windows 10 и 11 &nbsp;·&nbsp; x64</p>
+      <p class="lead">Музыка, таймер и файлы у края экрана. Попроси Орби открыть программу или доверь ему расчёты в Excel.</p>
+      <div class="actions">@DOWNLOAD@<a class="lite-link" href="@LITE@">Lite для слабых ПК</a></div>
+      <p class="fine">Бесплатно &nbsp;·&nbsp; Windows 10 и 11 x64 &nbsp;·&nbsp; <a href="@EXE@">Без установки</a></p>
     </div>
     <div class="preview">
       <div id="island" class="island" role="group" aria-label="Интерактивный пример Orbit">
@@ -39,6 +39,38 @@
       <p class="hint">Демо · Нажми на часы или запусти таймер</p>
     </div>
   </div>
+</section>
+<section class="wrap section workbook" id="excel" aria-labelledby="book-title">
+  <div class="work-copy">
+    <div class="eyebrow">Orbit для Excel</div>
+    <h2 id="book-title">Четыре помощника. <br>Одна книга.</h2>
+    <p>Открой <b>«Таблицы»</b> и нажми <b>«Обработать книгу»</b>. Помощники поделят строки между собой. Проверь расчёты и сохрани копию с формулами и графиками. Всё работает на твоём ПК, даже без Excel.</p>
+    <div class="work-files"><a class="underline" href="assets/Orbit-Examples.xlsx" download>Пример .xlsx</a>
+      <a class="underline" href="assets/Orbit-Results.xlsx" download>Готовая книга .xlsx</a></div>
+  </div>
+  <div class="work-preview">
+    <div class="work-tabs" role="group" aria-label="Примеры работы с таблицами">
+      <a aria-current="true" href="assets/tables.gif" data-description="Цвет курсора показывает, кто обработал строку.">Рой</a>
+      <a href="assets/grades.png" data-description="Из трёх оценок получаем сумму баллов и среднее по каждому студенту.">Ведомость</a>
+      <a href="assets/invoice.png" data-description="Количество умножается на цену. Итог по 12 позициям — 16 215,50 ₽.">Счёт</a>
+      <a href="assets/charts.png" data-description="Три линии показывают среднюю, самую низкую и самую высокую температуру.">Замеры</a>
+      <a href="assets/surface.png" data-description="Высота каждой точки на поверхности показывает балл за одно задание.">3D</a>
+      <a href="assets/batch.png" data-description="За один запуск получаем 84 заполненные ячейки и три диаграммы.">Вся книга</a>
+    </div>
+    <figure>
+      <a id="example-link" href="assets/tables.gif" aria-label="Увеличить пример">
+        <picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/tables.gif.png">
+        <img id="example-picture" loading="lazy" src="assets/tables.gif" alt="Четыре курсора заполняют ведомость. Средний балл группы 8,58"></picture>
+      </a>
+      <figcaption><span id="example-description" aria-live="polite">Цвет курсора показывает, кто обработал строку.</span>
+        <button id="sheet-motion" hidden>Пауза</button></figcaption>
+    </figure>
+  </div>
+</section>
+<section class="wrap lite-band" id="lite">
+  <div><h2>Старый компьютер в аудитории?</h2>
+    <p>Orbit Lite запускается без установки. Четыре помощника считают по очереди в одном потоке. Встроенный Орби понимает простые команды. Большие языковые модели и фоновые анимации отключены.</p></div>
+  <a class="download" href="@LITE@">Скачать Orbit Lite</a>
 </section>
 <section class="wrap section" id="features">
   <div class="eyebrow">Каждый день</div>
@@ -79,10 +111,12 @@
 <section class="wrap section faq" id="help"><h2>Перед установкой</h2>
   <details open><summary>Как запустить Orbit?</summary><p>Скачай Orbit-Setup.exe, открой его и нажми «Установить Orbit». Права администратора не нужны. Нажми на часы сверху или вызови панель через Ctrl + Alt + O. Для настроек нажми правой кнопкой мыши.</p></details>
   <details><summary>Какая нужна Windows?</summary><p>Windows 10 версии 1903 или новее либо Windows 11, x64, с .NET Framework 4.8. Портативный файл запускается без установки. Голосовой пакет загружается отдельно и занимает около 145 МБ на диске.</p></details>
+  <details><summary>Как выбрать между Lite и обычной версией?</summary><p><a href="@LITE@">Orbit Lite</a> работает с таблицами, музыкой, файлами, таймером, встроенной Mini и простыми командами Windows. Для «Вселенной» скачай обычную версию. При объёме оперативной памяти меньше 6 ГБ или на процессоре с одним или двумя логическими ядрами она сама включает Lite. Изменить это можно в разделе «Режим работы».</p></details>
+  <details><summary>Можно открыть свой файл Excel?</summary><p>Да, нужна сохранённая книга .xlsx без пароля и макросов. Перетащи её в «Таблицы» или выдели данные в открытой книге и нажми «Из Excel». Проверь выбранные строки и столбцы. Сохрани результат под новым именем. Исходная книга останется без изменений. Orbit обрабатывает ячейки на компьютере и не отправляет их языковой модели.</p><p>В Lite доступны книги до 12 МБ и диапазоны до 10 000 строк, в обычном режиме до 32 МБ и 50 000 строк. На один расчёт влияет также количество ячеек. <a href="@GIT@/blob/main/docs/TABLES.md">Как подготовить книгу</a></p></details>
   <details><summary>Что остаётся на компьютере?</summary><p>Команды и голос разбираются локально. Микрофон включается по нажатию. Настройки, выбранные модели и навыки хранятся в папке %LocalAppData%\OrbitIsland. Для загрузок и проверки обновлений нужен интернет. Поиск передаёт фразу Google. Во «Вселенной» локальная модель читает видимые элементы разрешённого окна. Приложения могут передать введённый текст в сеть.</p></details>
   <details><summary>Как приходят обновления?</summary><p>Начиная с 1.1.0 Orbit проверяет стабильные выпуски при запуске и затем каждые шесть часов. Открой «Обновления» в настройках, прочитай изменения и выбери, когда установить. Автопроверку можно отключить. Для версии 1.0.0 один раз скачай новый установщик вручную.</p></details>
   <details><summary>Что делать, если Windows показывает предупреждение?</summary><p>У файла пока нет сертификата издателя Windows. Скачивай Orbit из <a href="@GIT@/releases/latest">официального релиза</a> и сверяй SHA-256 с опубликованными суммами. Встроенная проверка обновлений использует отдельную подпись Orbit.</p></details>
   <details><summary>Как убрать островок?</summary><p>Для временного скрытия нажми правой кнопкой по значку в трее. Чтобы удалить приложение, открой список установленных программ Windows и выбери Orbit. Настройки и загруженные модели остаются в профиле. Удалить модели можно в каталоге.</p></details>
 </section>
 <section class="bottom"><div class="wrap"><img width="74" height="74" src="assets/logo.png" alt=""><h2>Попробуй Orbit</h2>
-  @DOWNLOAD@<div class="fine">Версия @VERSION@ &nbsp;·&nbsp; Для Windows x64</div></div></section>
+  @DOWNLOAD@<div class="fine">Версия @VERSION@ &nbsp;·&nbsp; <a href="@LITE@">Скачать Lite</a> &nbsp;·&nbsp; <a href="@EXE@">Без установки</a></div></div></section>

@@ -58,7 +58,7 @@ namespace Orbit {
                         } else {
                             Btn(row,468,9,154,"Переименовать",delegate{editing=s;RefreshSkills();},false,UI.Grey,30);
                         }
-                        if(s.PC && !Model.PC(host.prefs.Brain)) Btn(row,14,68,155,"Выбрать режим",delegate{Page(Section.Models);},false,amber);
+                        if(s.PC && !Model.PC(host.BrainKey)) Btn(row,14,68,155,"Выбрать режим",delegate{Page(Section.Models);},false,amber);
                         else Btn(row,14,68,139,"Показать план",delegate{
                             Hide();host.OpenAssistant(false);
                             host.phraseBox.Text="Навык "+s.Name;host.Plan(host.phraseBox.Text,false);

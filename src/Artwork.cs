@@ -55,10 +55,10 @@ namespace Orbit
         }
 
         // A hand-drawn alpine night scene. Draw once at 3x, then share the bitmap.
-        public static BitmapSource Night()
+        public static BitmapSource Night(int scale=3)
         {
-            return Draw(1080,390,delegate(DrawingContext c) {
-                c.PushTransform(new ScaleTransform(3,3));
+            return Draw(360*scale,130*scale,delegate(DrawingContext c) {
+                c.PushTransform(new ScaleTransform(scale,scale));
                 var sky = Fade("#081429","#3876AB",90);
                 sky.GradientStops.Add(new GradientStop(ColorOf("#16325F"),.29));
                 sky.GradientStops.Add(new GradientStop(ColorOf("#58B8D7"),.65));

@@ -48,13 +48,13 @@ namespace Orbit {
                 if(active!=Section.Models || gone) return;
                 double y=modelsList==null?0:modelsList.VerticalOffset;
                 Page(Section.Models,false);
-                modelsList.ScrollToVerticalOffset(y);
+                if(modelsList!=null) modelsList.ScrollToVerticalOffset(y);
             }
             void Pick(string key) {
-                if(Model.Neural(key) && !Model.Neural(host.prefs.Brain) && !Confirm(
+                if(Model.Neural(key) && !Model.Neural(host.BrainKey) && !Confirm(
                     "Орби сможет читать видимые элементы выбранного окна и управлять программами. Задачи выполняются локально. Проверяй нажатия и отправку данных. Кнопка «Стоп» прервёт работу.",
                     "Открыть Вселенную?")) return;
-                if(key=="rules" && !Model.PC(host.prefs.Brain) && !Confirm("Разрешить открывать программы и управлять окнами после подтверждения?","Команды Windows")) return;
+                if(key=="rules" && !Model.PC(host.BrainKey) && !Confirm("Разрешить открывать программы и управлять окнами после подтверждения?","Команды Windows")) return;
                 host.SelectBrain(key);
                 host.modelStatus="Выбрано   ·   "+Model.Display(key);
                 RefreshModels();
@@ -66,11 +66,11 @@ namespace Orbit {
                 try {ok=await LocalBrain.OllamaReady(CancellationToken.None);} catch(Exception) {}
                 probing=false;
                 if(gone || active!=Section.Models || !IsVisible) return;
-                if(ok) Pick("ollama:qwen3.5:4b");
+                if(ok && !host.Lite) Pick("ollama:qwen3.5:4b");
                 else ModelProgress("Не нашёл qwen3.5:4b в локальной Ollama на порту 11434.");
             }
             void CompactMode(string title,string subtitle,string key,int x) {
-                bool on=host.prefs.Brain==key;
+                bool on=host.BrainKey==key;
                 var cell=UI.Box(null,0,0,315,66);cell.IsHitTestVisible=false;
                 UI.Text(cell,title,15,9,260,16,on?cyan:UI.White,true);
                 UI.Text(cell,subtitle,15,34,286,13,UI.Grey);
@@ -79,20 +79,30 @@ namespace Orbit {
                 b.ToolTip=key=="mini"?"Управление только островком":"Базовые команды ПК без загрузки большой модели";
             }
             void ModelPage() {
-                var store=host.Models;
-                var hw=store.Machine;
+                modelsList=null;
                 Heading("Модели","Выбери, чем управляет помощник. Для простых команд интернет не нужен.");
                 CompactMode("Orbit Mini","Только островок   ·   встроена","mini",0);
                 CompactMode("Команды Windows","Одно действие   ·   без загрузки","rules",325);
+                if(host.Lite) {
+                    var note=Card(body,136,188);
+                    UI.Put(note,UI.Icon("bolt",26,green),20,22);
+                    UI.Text(note,"Включён режим Lite",58,20,525,19,UI.White,true);
+                    Paragraph(note,21,59,592,72,"Орби использует встроенную Mini и умеет выполнять отдельные команды Windows. Для задач в несколько шагов и каталога больших моделей нужен обычный режим.",15);
+                    Btn(note,20,134,205,"Режим работы",delegate{Page(Section.Performance);},true);
+                    Btn(note,236,134,216,"Перейти к таблицам",delegate{Page(Section.Tables);},false,green);
+                    return;
+                }
+                var store=host.Models;
+                var hw=store.Machine;
                 UI.Text(body,"Вселенная   ·   агенты для ПК",3,123,340,19,UI.White,true);
                 UI.Text(body,Hardware.Format(hw.FreeDisk)+" свободно",357,128,280,14,UI.Grey,false,TextAlignment.Right);
                 var gpu=hw.VRam>0?hw.GPU.Replace("NVIDIA GeForce ","").Replace(" Laptop GPU","")+"  ·  "+Hardware.Format(hw.VRam):"Без выделенной видеопамяти";
                 UI.Text(body,gpu+(hw.VRam>0?" VRAM":"")+"   /   "+Hardware.Format(hw.Ram)+" ОЗУ   /   "+hw.Threads+" потоков",4,156,635,14,UI.Grey);
                 UI.Text(body,"Для задач в несколько шагов начни с 4B. Маленькие модели чаще ошибаются.",4,179,635,13,UI.Dim);
                 var stack=new StackPanel();
-                foreach(var m in Model.All.OrderByDescending(m=>m.key==host.prefs.Brain).ThenByDescending(m=>m.key==hw.Recommended)) {
+                foreach(var m in Model.All.OrderByDescending(m=>m.key==host.BrainKey).ThenByDescending(m=>m.key==hw.Recommended)) {
                     var model=m;
-                    bool on=host.prefs.Brain==model.key, recommended=hw.Recommended==model.key,ready=store.Ready(model);
+                    bool on=host.BrainKey==model.key, recommended=hw.Recommended==model.key,ready=store.Ready(model);
                     bool partial=store.Downloaded(model)>0, fits=hw.Fits(model), space=store.Space(model);
                     bool busy=host.loadingModel==model;
                     var row=UI.Box(null,0,0,640,77);stack.Children.Add(row);
@@ -128,9 +138,9 @@ namespace Orbit {
                     status=UI.Text(body,host.modelStatus,5,525,470,14,cyan,true);
                     Btn(body,485,514,155,"Пауза",delegate{if(host.modelDownload!=null) host.modelDownload.Cancel();},false,amber);
                 } else {
-                    string detail=host.modelStatus??("Сейчас   ·   "+Model.Display(host.prefs.Brain));
+                    string detail=host.modelStatus??("Сейчас   ·   "+Model.Display(host.BrainKey));
                     status=Paragraph(body,5,516,465,52,detail,14,cyan);
-                    var b=Btn(body,475,515,165,Model.Ollama(host.prefs.Brain)?"Ollama выбрана":"Своя Ollama",Connect,false,UI.Grey);
+                    var b=Btn(body,475,515,165,Model.Ollama(host.BrainKey)?"Ollama выбрана":"Своя Ollama",Connect,false,UI.Grey);
                     b.ToolTip="Подключить локальную модель qwen3.5:4b в Ollama";
                 }
             }

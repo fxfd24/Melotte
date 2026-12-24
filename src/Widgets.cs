@@ -47,6 +47,7 @@ namespace Orbit {
         }
 
         static readonly Dictionary<string,string> Paths=new Dictionary<string,string> {
+            {"grid","M4,3 H20 Q22,3 22,5 V19 Q22,21 20,21 H4 Q2,21 2,19 V5 Q2,3 4,3Z M2,9 H22 M2,15 H22 M9,9 V21 M16,9 V21"},
             {"spark","M11,2 C12,9 13,10 20,11 C13,12 12,13 11,21 C10,13 9,12 2,11 C9,10 10,9 11,2Z M20,2 V7 M17.5,4.5 H22.5"},
             {"play","M6,4 Q6,2 8,3 L21,11 Q22.5,12 21,13 L8,21 Q6,22 6,20Z"},
             {"pause","M5,4 Q5,3 6,3 H9 Q10,3 10,4 V20 Q10,21 9,21 H6 Q5,21 5,20Z M14,4 Q14,3 15,3 H18 Q19,3 19,4 V20 Q19,21 18,21 H15 Q14,21 14,20Z"},

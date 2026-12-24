@@ -50,7 +50,7 @@ $zip=Join-Path $folder 'orbit-ci.zip'
 # PowerShell 7 strips Authorization on redirects to the GitHub artifact storage host.
 Invoke-WebRequest "$api/actions/artifacts/$($asset.id)/zip" -OutFile $zip -Headers $h -TimeoutSec 120
 if (('sha256:'+(Get-FileHash $zip -Algorithm SHA256).Hash) -ne $asset.digest) {throw 'CI artifact digest mismatch.'}
-$names=@('Orbit-Setup.exe','Orbit.exe','Orbit-News.zip','SHA256SUMS.txt')
+$names=@('Orbit-Setup.exe','Orbit.exe','Orbit-News.zip','Orbit-Lite.exe','SHA256SUMS.txt')
 $archive=[IO.Compression.ZipFile]::OpenRead($zip)
 try {
     if ($archive.Entries.Count -ne $names.Count) {throw 'Unexpected artifact entries.'}
@@ -72,7 +72,7 @@ function Get-OrbitPackage([string]$Name) {
     return [ordered]@{size=$file.Length;sha256=$hash}
 }
 $notes=Get-Content "releases/$version.json" -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable -DateKind String
-$release=[ordered]@{schema=1;repository=$repo;notes=$notes;installer=(Get-OrbitPackage $names[0]);portable=(Get-OrbitPackage $names[1]);art=(Get-OrbitPackage $names[2])}
+$release=[ordered]@{schema=1;repository=$repo;notes=$notes;installer=(Get-OrbitPackage $names[0]);portable=(Get-OrbitPackage $names[1]);art=(Get-OrbitPackage $names[2]);lite=(Get-OrbitPackage $names[3])}
 if ($release.notes.version -cne $version) {throw 'Wrong release notes.'}
 $data=[Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $release -Depth 16 -Compress))
 $signature=New-OrbitSignature -Data $data
@@ -80,6 +80,7 @@ $envelope=[ordered]@{payload=[Convert]::ToBase64String($data);signature=$signatu
 $signed=Join-Path $folder 'Orbit.update.json'
 Set-Content -LiteralPath $signed -Encoding ascii -Value (ConvertTo-Json -InputObject $envelope -Compress)
 if ((Get-Item $signed).Length -gt 65536) {throw 'Update manifest exceeds 64 KiB.'}
+& .\tools\VerifyRelease.ps1 -Manifest $signed -AsVersion $latest.tag_name.TrimStart('v')
 $names+='Orbit.update.json'
 python -X utf8 site/build.py
 if ($LASTEXITCODE) {throw 'Website validation failed.'}
@@ -87,6 +88,8 @@ $body=Get-Content build/notes.md -Raw -Encoding UTF8
 Write-Host "Verified and signed $tag from $head ($($run.html_url))"
 if (!$Publish) {Write-Host "Dry run. No files published. $folder";return}
 # A partially uploaded build remains a draft. Re-running can resume with identical files only.
+$preexisting=git ls-remote --tags origin "refs/tags/$tag"
+if($LASTEXITCODE -or ($preexisting -and ($preexisting -split '\s+')[0] -cne $head)) {throw 'Cannot release a tag pointing to another commit.'}
 $all=Invoke-RestMethod "$api/releases?per_page=100" -Headers $h
 $draft=$all | Where-Object tag_name -CEQ $tag | Select-Object -First 1
 if ($draft -and (!$draft.draft -or $draft.target_commitish -ne $head)) {throw 'Version already exists, or the pending draft points to a different commit.'}
@@ -105,6 +108,7 @@ foreach ($name in $names) {
     Write-Host "Verified $name"
 }
 if ((Invoke-RestMethod "$api/commits/main" -Headers $h).sha -ne $head) {throw 'main advanced while packaging. Release left in drafts.'}
+if ((Invoke-RestMethod "$api/releases/latest" -Headers $h).id -ne $latest.id) {throw 'A newer release appeared while packaging. Release left in drafts.'}
 $published=Submit-OrbitApi "releases/$($draft.id)" @{draft=$false;make_latest='true';prerelease=$false;body=$body} 'Patch'
 if ($published.draft -or $published.prerelease -or $published.tag_name -cne $tag) {throw 'Check the release state on GitHub.'}
 Write-Host $published.html_url

@@ -16,7 +16,8 @@ namespace Orbit {
         static readonly string[] TabNames={"Плеер","Время","Файлы","Система"};
         static readonly string[] TabIcons={"music","timer","folder","pulse"};
         static readonly int[] Presets={5,15,25,45};
-        readonly BitmapSource logo=Artwork.Logo(96,false), night=Artwork.Night();
+        readonly BitmapSource logo=Artwork.Logo(96,false);
+        BitmapSource night;
         Brush Accent {get {return UI.Colors[prefs.Accent];}}
         Page page=Page.Time, lastPage=Page.Time;
         Canvas dashboard, work, options, timerPage, musicPage, filePage;

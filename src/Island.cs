@@ -24,10 +24,13 @@ namespace Orbit {
         static double Now {get{return Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;}}
         bool pinned,dialog,expanded,autoStart,hoverOpened,animating,hidden,fullScreen,started;
         double lastFrame,nextWindowCheck,hoverDeadline,leaveDeadline,peekDeadline;
-        bool Motion {get{return prefs.Animate && SystemParameters.ClientAreaAnimation;}}
+        bool Motion {get{return !Lite && prefs.Animate && SystemParameters.ClientAreaAnimation;}}
         public Island(bool check,bool trayStart) {
             checking=check;quiet=trayStart;
             prefs=check?new Preferences():Preferences.Load();
+            forcedLite=Release.LightEdition || !check && Array.IndexOf(Environment.GetCommandLineArgs(),"--lite")>=0;
+            smallDevice=!check && Hardware.SmallMachine();
+            night=Artwork.Night(Lite?1:3);
             if (!check && !System.IO.File.Exists(Preferences.PathName)) {
                 prefs.Monitor=Array.FindIndex(System.Windows.Forms.Screen.AllScreens,s=>s.Primary);
                 // Leave the central slot free when an existing island is already running.
@@ -40,7 +43,7 @@ namespace Orbit {
             }
             countdown=new Counter(prefs.Minutes*60);
             autoStart=!check && Preferences.AutoStart;
-            Title="Orbit";
+            Title=Lite?"Orbit Lite":"Orbit";
             WindowStyle=WindowStyle.None;
             ResizeMode=ResizeMode.NoResize;
             WindowStartupLocation=WindowStartupLocation.Manual;
@@ -261,9 +264,10 @@ namespace Orbit {
             RefreshClock();
             if (expanded && page==Page.Time) RefreshTime();
             if (expanded && page==Page.Music) UpdateSeek();
-            if (expanded && page==Page.Stats && now-lastCpuTime>=1) RefreshStats();
+            if (expanded && page==Page.Stats && now-lastCpuTime>=(Lite?2:1)) RefreshStats();
             bool rapid=expanded && watch && stopwatch.Running && page==Page.Time;
-            if ((pulse.Interval.TotalMilliseconds<100)!=rapid) pulse.Interval=TimeSpan.FromMilliseconds(rapid?40:200);
+            int interval=rapid?(Lite?100:40):Lite && !expanded && !countdown.Running && !hasBanner && !prefs.Hover?850:Lite?250:200;
+            if(pulse.Interval.TotalMilliseconds!=interval) pulse.Interval=TimeSpan.FromMilliseconds(interval);
             bool meters=Motion && media.Playing && IsVisible && (expanded?page==Page.Music:!hasBanner&&!alarm);
             if (meterTick.IsEnabled!=meters) {
                 meterTick.IsEnabled=meters;
