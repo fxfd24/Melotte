@@ -65,7 +65,7 @@ namespace Orbit {
             img.Render(element);img.Freeze();return img;
         }
         BitmapSource View(int dpi=2) {
-            var img=Raster(root,Wide,AssistantTall,dpi);
+            var img=Raster(root,stage.Width,stage.Height,dpi);
             int x=Math.Max(0,(int)Math.Round(Canvas.GetLeft(surface)*dpi));
             int y=Math.Max(0,(int)Math.Round(Canvas.GetTop(surface)*dpi));
             int w=Math.Min(img.PixelWidth-x,(int)Math.Round(width.Value*dpi));
@@ -112,13 +112,16 @@ namespace Orbit {
         void WriteTour(string rootPath) {
             NewChat();OpenPanel(Page.Agent);EditCommand();StartTour(false);
             var backdrop=Paint(784,540,1,dc=>Backdrop(dc,784,540,1));
-            string[] headings={"Просто спроси","Скажи вслух","Выбери модель","Дай поручение","Повторяй проще","Проверь эфир"};
-            string[] first={"Начни с одной фразы.","Диктуй без интернета","Узнай, что подходит","Проверь следующий шаг","Запомни короткие","Закрой личные данные"};
-            string[] second={"Орби подскажет дальше.","после загрузки голоса.","твоему компьютеру.","и подтверди действие.","связки действий.","перед показом в OBS."};
+            string[] headings={"Просто спроси","Скажи вслух","Выбери модель","Дай поручение","Загляни в меню","Подстрой окно"};
+            string[] first={"Начни с одной фразы.","Диктуй без интернета","Узнай, что подходит","Проверь следующий шаг","Виджеты и настройки","Перемести островок"};
+            string[] second={"Орби подскажет дальше.","после загрузки голоса.","твоему компьютеру.","и подтверди действие.","живут под кнопкой «…».","или растяни чат за угол."};
             for(int i=0;i<180;i++) {
                 double position=i/30.0;
                 int n=(int)position;
-                TourFrame(position*StepSeconds);planet.Frame(i/12.0);
+                planet.Frame(i/12.0);headerPlanet.Frame(i/12.0);TourFrame(position*StepSeconds);
+                var tip=tourPointer.Tip;
+                planet.AdvancePose(1d/12,Orbi.Target(tip.X-180,tip.Y-130,120));
+                headerPlanet.AdvancePose(1d/12,Orbi.Target(tip.X-19,tip.Y-32,70));
                 var shot=View();
                 var frame=Paint(784,540,1,delegate(DrawingContext dc) {
                     dc.DrawImage(backdrop,new Rect(0,0,784,540));
@@ -154,7 +157,7 @@ namespace Orbit {
                     var name=new FormattedText(CoverNames[i],Russian,FlowDirection.LeftToRight,font,21,Artwork.Ink("#F8F9FF"),1);
                     dc.DrawText(name,new Point(cx-name.Width*.5,181));
                 }
-            }),Path.Combine(docs,"looks-2.png"));
+            }),Path.Combine(docs,"looks-21.png"));
             SyncQuick(false,false,null,"","");
         }
         void WriteMusic(string rootPath) {
@@ -175,6 +178,10 @@ namespace Orbit {
                 if(i>=26 && i<34) {double f=Ease((i-25)/8d);width.Value=306-254*f;height.Value=66-14*f;LayoutSurface();}
                 if(i>=53 && i<60) {double f=Ease((i-52)/7d);width.Value=52+314*f;height.Value=52+8*f;LayoutSurface();}
                 if(i>=100 && i<108) {double f=Ease((i-99)/8d);width.Value=366+28*f;height.Value=60+274*f;openness.Value=f;LayoutSurface();}
+                double approach=Ease((i-32)/19.0),keys=Ease((i-54)/12.0),trackArea=Ease((i-78)/8.0),below=Ease((i-101)/12.0);
+                double x=655-127*approach-102*keys+132*trackArea-27*below,y=363-131*approach+30*below-22*Math.Sin(Math.PI*keys);
+                miniPlanet.Frame(t);miniPlanet.AdvancePose(1d/15,Orbi.Target(x-677,y-227,64));
+                panelPlanet.Frame(t);panelPlanet.AdvancePose(1d/15,Orbi.Target(x-682,y-88,64));
                 var shot=View(2);
                 int step=i<26?0:i<53?1:i<82?2:i<100?3:4;
                 string[] titles={"Новый трек","Только обложка","Пауза и стрелки","Подержи курсор","Полный плеер"};
@@ -188,8 +195,6 @@ namespace Orbit {
                     double w=shot.PixelWidth*.5,h=shot.PixelHeight*.5;
                     DrawPanelShot(dc,shot,527-w/2,227-h/2,w,h);
                     if(i>=30 && i<117) {
-                        double move=Ease((i-32)/19.0),right=Ease((i-54)/12.0),left=Ease((i-78)/8.0),below=Ease((i-101)/12.0);
-                        double x=655-127*move+106*right-205*left+81*below,y=363-131*move+30*below-22*Math.Sin(Math.PI*right);
                         double pulse=i>=68 && i<73?(i-67)/5d:i>=77 && i<=81?(i-76)/5d:0;
                         Pointer(dc,x,y,pulse);
                     }
@@ -206,42 +211,44 @@ namespace Orbit {
             prefs.Brain="mini";prefs.LearnSkills=true;
             Rebuild();
             var badge=new Orbi(true);badge.Set(false,Orbi.Mood.Ready,false);
-            SavePng(Raster(badge,60,44,6),Path.Combine(docs,"orbi-badge.png"));
+            SavePng(Raster(badge,60,44,6),Path.Combine(docs,"orbi-badge-21.png"));
             NewChat();GalleryState(Page.Agent);
             planet.Frame(1.25);
+            planet.AdvancePose(.5,Orbi.Target(-100,20,124));
+            headerPlanet.AdvancePose(.32,Orbi.Target(-190,180,64));
             var chat=View(2);
             SavePng(Paint(462,672,2,delegate(DrawingContext dc) {
                 Backdrop(dc,462,672,1);DrawPanelShot(dc,chat,34,34,Wide,AssistantTall);
-            }),Path.Combine(docs,"chat-2.png"));
+            }),Path.Combine(docs,"chat-21.png"));
             SavePng(Paint(1040,576,2,delegate(DrawingContext dc) {
                 Backdrop(dc,1040,576,0);
                 dc.DrawImage(logo,new Rect(58,61,73,73));
                 Label(dc,"Orbit",149,43,65,"#FFFFFF",true);
                 dc.DrawRoundedRectangle(Artwork.Ink("#3547CFF8"),null,new Rect(327,76,80,40),20,20);
                 Label(dc,ReleaseInfo.Version,344,81,18,"#90F4F4",true);
-                Label(dc,"Орби на твоём",56,193,54,"#F7FBFF",true);
-                Label(dc,"рабочем столе",56,259,54,"#8DF3F5",true);
-                Label(dc,"Один клик по планете открывает чат.",60,368,22,"#E3EDFF",false);
-                Label(dc,"Пиши или говори на русском.",60,402,22,"#E3EDFF",false);
+                Label(dc,"Привет,",56,183,59,"#F7FBFF",true);
+                Label(dc,"я Орби",56,255,63,"#8DF3F5",true);
+                Label(dc,"Пиши или говори на русском.",60,368,22,"#E3EDFF",false);
+                Label(dc,"Помогу настроить Orbit на твоём ПК.",60,402,22,"#E3EDFF",false);
                 Label(dc,"Windows 10 и 11    ·    x64    ·    Бесплатно",60,492,17,"#9AE9F5",true);
                 DrawPanelShot(dc,chat,629,31,Wide*.85,AssistantTall*.85);
-            }),Path.Combine(docs,"hero-2.png"));
+            }),Path.Combine(docs,"hero-21.png"));
             NewChat();Request("Хочу сделать 3D-модель");var creative=View();
             NewChat();Request("Почему компьютер тормозит?");var lag=View();
             SavePng(Paint(906,682,2,delegate(DrawingContext dc) {
                 Backdrop(dc,906,682,2);
                 DrawPanelShot(dc,creative,42,38,Wide,AssistantTall);
                 DrawPanelShot(dc,lag,470,38,Wide,AssistantTall);
-            }),Path.Combine(docs,"tips-2.png"));
+            }),Path.Combine(docs,"tips-21.png"));
             NewChat();Request("Настрой всё под меня");var setup=View();
             NewChat();Request("Подбери модель");var suggested=View();
             SavePng(Paint(906,682,2,delegate(DrawingContext dc) {
                 Backdrop(dc,906,682,1);
                 DrawPanelShot(dc,setup,42,38,Wide,AssistantTall);
                 DrawPanelShot(dc,suggested,470,38,Wide,AssistantTall);
-            }),Path.Combine(docs,"guide-2.png"));
+            }),Path.Combine(docs,"guide-21.png"));
             NewChat();ClosePanel();
-            var names=new[]{"player-2","focus-2","files-2","system-2"};
+            var names=new[]{"player-21","focus-21","files-21","system-21"};
             for(int i=0;i<4;i++) {
                 GalleryState((Page)i);
                 var shot=View();
@@ -264,10 +271,14 @@ namespace Orbit {
                 SavePng(Paint(970,736,2,delegate(DrawingContext dc) {
                     Backdrop(dc,970,736,(int)section%4+1);
                     DrawPanelShot(dc,shot,40,40,890,656);
-                }),Path.Combine(docs,name+"-2.png"));
+                }),Path.Combine(docs,name+"-21.png"));
             }
             shield=null;current.Close();
+            WriteGaze(docs);
+            WriteLive(rootPath);
+            WriteLayout(rootPath,docs);
             WriteTour(rootPath);
+            WriteSignals(rootPath);
             WriteMusic(rootPath);
             WriteLooks(docs);
         }

@@ -48,12 +48,12 @@ namespace Orbit {
             commandPage.Width=w;commandPage.Height=h;
             assistant.Width=Math.Max(360,w);assistant.Height=Math.Max(h,AssistantTall);
             chatHead.Width=w;
-            double spacing=w<352?36:41;
-            topNote.Width=w-98-spacing*4;UpdateChatNote();
-            Canvas.SetLeft(chatFace,w-52);
-            foreach(var key in new[]{chatOptions,chatPin,createChat,historyButton}) {
-                int n=key==chatOptions?1:key==chatPin?2:key==createChat?3:4;
-                key.Height=key.Width=spacing-2;Canvas.SetLeft(key,w-58-spacing*n);
+            double spacing=Math.Min(41,(w-118)/5);
+            topNote.Width=w-50-spacing*5;UpdateChatNote();
+            Canvas.SetLeft(chatFace,-8);
+            foreach(var key in new[]{chatFold,chatOptions,chatPin,createChat,historyButton}) {
+                int n=key==chatFold?1:key==chatOptions?2:key==chatPin?3:key==createChat?4:5;
+                key.Height=key.Width=spacing-2;Canvas.SetLeft(key,w+5-spacing*n);
                 Canvas.SetTop(key,(46-key.Height)*.5);
             }
             composer.Width=inputWell.Width=w;

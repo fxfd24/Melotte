@@ -29,7 +29,7 @@ namespace Orbit {
             center.Activate();
         }
         void SelectBrain(string key,bool stay=false) {
-            StopReply();
+            StopReply();EndTour();DismissHandoff();
             if(ai!=null) ai.Cancel();
             if(writing!=null) writing.Cancel();
             if(brain!=null) brain.Stop();

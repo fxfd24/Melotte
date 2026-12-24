@@ -82,7 +82,7 @@ namespace Orbit {
                 prefs.Floating=true;prefs.FloatX=corner;prefs.FloatY=corner;prefs.ValidateLayout();
                 foreach(int format in new[]{0,2,1}) {
                     SetChatDimensions(chatWidths[format],chatHeights[format]);PumpLayout();
-                    Hit(chatHead,"drag title",64,19);Hit(chatFace,"Orbi");Hit(chatOptions,"more");
+                    Hit(chatHead,"drag title",64,19);Hit(chatFace,"Orbi");Hit(chatOptions,"more");Hit(chatFold,"fold");
                     Hit(historyButton,"history");Hit(createChat,"new");Hit(chatPin,"pin");
                     Hit(phraseBox,"composer");Hit(sendChat,"send");Hit(modeButton,"model");
                     Hit(microphone,"voice");Hit(actionToggle,"PC");
@@ -104,6 +104,16 @@ namespace Orbit {
             Hit(textReset,"reset zoom");
             Assert(prefs.ChatZoom==110 && phraseBox.Text=="Черновик","Zoom preserves input");
             CloseChatMenu(false);
+            StartTour(false);TourFrame(.44);PumpLayout();
+            Hit(tourNext,"next during morph");Hit(phraseBox,"composer during morph");
+            TourFrame(3*StepSeconds+1.6);PumpLayout();
+            Hit(actionToggle,"target under passive arrow");EndTour();
+            var active=flight=new Flight{Step=1};
+            Busy(active,"Пример",Orbi.Mood.Looking);ProgressFrame(.55);PumpLayout();
+            Hit(workStop,"always accessible stop");
+            workStop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));PumpLayout();
+            Assert(flight==null && IsChat && !progressTimer.IsEnabled && !workPlanet.Running,"Stop detaches work indicator");
+            active.Stop.Dispose();
             ClosePanel();PumpLayout();
             Assert(stage.Width==Wide && stage.Height==AssistantTall,"Release the expanded window");
         }

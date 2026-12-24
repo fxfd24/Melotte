@@ -6,6 +6,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Automation;
+using System.Windows.Threading;
+using System.Windows.Media;
 
 namespace Orbit {
     partial class Island {
@@ -15,34 +18,78 @@ namespace Orbit {
             public readonly List<string> Trail=new List<string>();
             public bool Ask,Compact,Escape;
             public int Step;
+            public Orbi.Mood State=Orbi.Mood.Looking;
             public string LastInput="",LastTarget="";
         }
         Flight flight;
         Canvas working;
-        TextBlock progressTitle,progressCaption;
+        TextBlock progressTitle,progressCaption,progressState;
+        Orbi workPlanet;
+        RingPointer workPointer;
+        Button workStop;
+        readonly DispatcherTimer progressTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(33)};
+        double progressEpoch;
         bool Observing {get{return flight!=null && flight.Compact;}}
         void MakeProgress() {
-            working=UI.Box(dashboard,17,54,360,67);
-            UI.Panel(working,0,0,360,66,19,Artwork.Ink("#161A26"));
-            UI.Put(working,UI.Icon("spark",25,UI.Colors[1]),14,20);
-            progressTitle=UI.Text(working,"",49,10,205,15,UI.White,true);
-            progressCaption=UI.Text(working,"",49,34,205,12.5,UI.Grey);
-            UI.Button(working,263,14,86,38,"Стоп","Остановить задачу",EditCommand,Artwork.Ink("#482637")).Foreground=Artwork.Ink("#FFB1BE");
+            progressTimer.Stop();progressTimer.Tick-=AdvanceProgress;progressTimer.Tick+=AdvanceProgress;
+            working=UI.Box(dashboard,17,0,360,136);
+            var head=UI.Box(working,0,9,360,46);
+            head.Background=UI.Clear;DragHandle(head,false);
+            workPlanet=UI.Put(head,new Orbi(true),-9,2);
+            workPlanet.RenderTransform=new ScaleTransform(.94,.94);
+            UI.Text(head,"Орби",49,-1,154,19.5,UI.White,true);
+            progressState=UI.Text(head,"Смотрю",50,24,189,12.5,Accent,true);
+            AutomationProperties.SetLiveSetting(progressState,AutomationLiveSetting.Polite);
+            workStop=UI.Button(head,271,4,89,38,"■   Стоп","Остановить задачу",EditCommand,Artwork.Ink("#482637"));
+            workStop.Foreground=Artwork.Ink("#FFB1BE");
+            UI.Panel(working,0,60,360,60,18,Artwork.Ink("#161A26"));
+            UI.Panel(working,11,72,36,36,18,Artwork.Ink("#30294A"));
+            progressTitle=UI.Text(working,"",57,66,286,15,UI.White,true);
+            progressCaption=UI.Text(working,"",57,92,286,12.5,UI.Grey);
+            workPointer=UI.Put(working,new RingPointer(Accent){Width=360,Height=136,Opacity=0},0,0);
             UI.Show(working,false);
+        }
+        void ProgressFrame(double phase) {
+            workPointer.Frame(workPlanet,new Point(19.2,31.68+workPlanet.Lift*.412),new Point(21.3,80),phase,.77,26.35/.77);
+            if(!CursorMotion) workPlanet.Departure=0;
+        }
+        void AdvanceProgress(object sender,EventArgs e) {
+            if(!Observing || !IsVisible || !working.IsVisible) {EndProgress();return;}
+            double t=CursorMotion?(Now-progressEpoch)/.78:1;
+            ProgressFrame(Math.Min(1,t));
+            if(t>=1) progressTimer.Stop();
+        }
+        void EndProgress() {
+            progressTimer.Stop();
+            workPointer.Reset(workPlanet);
+        }
+        void SetProgressFace() {
+            if(workPlanet==null) return;
+            workPlanet.Set(Model.Neural(BrainKey),Observing?flight.State:Orbi.Mood.Ready,
+                FaceMotion && expanded && page==Page.Agent && Observing && IsVisible);
         }
         void CompactFlight(bool compact) {
             if(flight!=null) flight.Compact=compact;
-            UI.Show(panelHead,compact || page!=Page.Agent);
+            UI.Show(panelHead,page!=Page.Agent);
+            if(compact) {
+                EndTour();
+                progressEpoch=Now;
+                if(CursorMotion && !checking && IsVisible) {ProgressFrame(0);progressTimer.Start();}
+                else ProgressFrame(1);
+            } else EndProgress();
             UI.Show(working,compact);
             UI.Show(assistant,!compact && page==Page.Agent);
             if(expanded && page==Page.Agent) Retarget();
             AnimateAgent();
         }
-        void Busy(Flight run,string text) {
+        void Busy(Flight run,string text,Orbi.Mood state=Orbi.Mood.Looking) {
             if(flight!=run) return;
-            progressTitle.Text=text;
-            progressCaption.Text="Шаг "+run.Step+" из "+AgentPlan.Limit+(run.Escape?"   ·   Esc для остановки":"   ·   Орби");
+            run.State=state;progressTitle.Text=text;
+            progressState.Text=state==Orbi.Mood.Planning?"Думаю":state==Orbi.Mood.Acting?"Делаю":
+                state==Orbi.Mood.Waiting?"Жду изменений":"Смотрю";
+            progressCaption.Text="Шаг "+run.Step+" из "+AgentPlan.Limit+(run.Escape?"   ·   Esc для остановки":"   ·   Действия");
             if(!run.Compact) CompactFlight(true);
+            else SetProgressFace();
         }
         void StopFlight() {
             var run=flight;
@@ -134,6 +181,7 @@ namespace Orbit {
                     }
                     token.ThrowIfCancellationRequested();
                     var plan=new AgentPlan(goal,run.Trail,apps,scene);
+                    Busy(run,"Выбираю следующий шаг…",Orbi.Mood.Planning);
                     var action=await plan.Next(Brain,key,log,token);
                     token.ThrowIfCancellationRequested();
                     if(action==null) {result="Модель не выбрала допустимый шаг. Уточни задачу.";break;}
@@ -142,6 +190,7 @@ namespace Orbit {
                     }
                     if(action.Op==Operation.Wait) {
                         if(++waiting>2) {result="Изменений не видно. Проверь приложение.";break;}
+                        Busy(run,"Жду ответа приложения…",Orbi.Mood.Waiting);
                         run.Trail.Add(action.Text);await Task.Delay(900,token);continue;
                     }
                     waiting=0;
@@ -161,7 +210,7 @@ namespace Orbit {
                     if(action.Op!=Operation.Up && action.Op!=Operation.Down && !performed.Add(mark)) {
                         result="Модель повторила прежний шаг. Остановился, чтобы не выполнить его дважды.";break;
                     }
-                    Busy(run,action.Text);
+                    Busy(run,action.Text,Orbi.Mood.Acting);
                     await Task.Run(delegate {DesktopActions.Act(action,review,goal,token);},token);
                     token.ThrowIfCancellationRequested();
                     if(action.Op==Operation.Open) {

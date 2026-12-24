@@ -21,7 +21,7 @@ namespace Orbit {
         bool pendingCity;
         int turn;
         void ClearChoices() {
-            turn++;choices.Clear();pendingCity=false;
+            turn++;choices.Clear();pendingCity=false;handoff=null;
             CancelChatCity();
         }
         Choice Pick(string label,Action action,bool keep=false,bool canAnswer=false,bool acceptYes=false) {
@@ -45,6 +45,7 @@ namespace Orbit {
                 });
                 conversation.Children.Add(cell);
             }
+            PaintHandoff();
         }
         void Choose(Choice option) {
             if(option==null || !choices.Contains(option) || chatGeneration!=null || ai!=null || speech.Busy || historyOpen) return;
@@ -75,19 +76,21 @@ namespace Orbit {
         }
         void ToggleActions() {
             if(chatGeneration!=null || speech.Busy || ai!=null) return;
-            EndTour();actionMode=!actionMode;
+            EndTour();DismissHandoff();actionMode=!actionMode;
             if(actionMode && !Model.PC(BrainKey)) {
                 actionMode=false;OfferActions(phraseBox.Text.Trim());return;
             }
             AssistantStatus(actionMode?(Model.Neural(BrainKey)?
                 "Для задачи Орби увидит список программ и выбранное окно. Действия требуют подтверждения.":
                 "Команды Windows. Например, «Открой Калькулятор»."):"Снова в чате. Орби не видит окна.");
+            if(actionMode) CueActions();
             phraseBox.Focus();
         }
         void OfferActions(string prompt) {
             actionMode=false;
+            EndTour();
             if(Model.Neural(BrainKey)) {
-                Say("Это похоже на задачу для ПК. В режиме «Действия» я смогу изучить список программ и выбранное окно. Ты проверишь каждый шаг.",
+                Say("Это похоже на задачу для ПК. В режиме «Действия» я смогу изучить список программ и выбранное окно. Перед важными шагами попрошу подтверждение.",
                     Pick("Подготовить задачу",delegate {PrepareTask(prompt);}),
                     Pick("Только обсудить",delegate {if(prompt.Length>0) Reply(prompt);}));
             } else {
@@ -95,14 +98,14 @@ namespace Orbit {
                     "Что нужно делать? Открывать программы и переключать окна я умею без загрузок. Для работы внутри приложений понадобится модель.",
                     Pick("Команды Windows",delegate {
                         if(BrainKey!="rules") SelectBrain("rules",true);
-                        actionMode=true;phraseBox.Text=prompt;
+                        actionMode=true;phraseBox.Text=prompt;CueActions();
                         AssistantStatus("Включил команды Windows. Проверь фразу и нажми Enter.");phraseBox.Focus();
                     }),Pick("Подобрать модель для ПК",delegate {SuggestModel("");}),
                     Pick("Как это работает?",delegate{StartTour(false);},true));
             }
         }
         void PrepareTask(string prompt) {
-            actionMode=true;phraseBox.Text=prompt;
+            actionMode=true;phraseBox.Text=prompt;CueActions();
             AssistantStatus("Проверь задачу. По Enter Орби начнёт выбирать программу.");phraseBox.Focus();
         }
         static readonly Regex TaskStart=new Regex(@"^(?:орби )?(?:пожалуйста )?(?:открой|запусти|включи программу|переключись|сверни|разверни|отправь|напиши (?:в|через|[^ ]+ (?:в|через))|заполни|перейди в|найди (?:в|на пк)|нажми|вставь)\b");
@@ -123,18 +126,17 @@ namespace Orbit {
             }
             if(Book.Lookup(input)!=null) {Plan(input,false);return;}
             if(Guide(input,clean)) return;
-            string intent=Mini.Intent(input);
-            if(intent!=null && ClassicIntent(intent) &&
-                (!Model.Neural(BrainKey) || (clean.Split(' ').Length<7 && ShortCommand(clean)))) {
+            bool neural=Model.Neural(BrainKey);
+            if((!neural || ClearLocalCommand(clean)) && ClassicIntent(Mini.Intent(input))) {
                 Plan(input,false);return;
             }
             if(input.Length<=900 && TaskStart.IsMatch(clean) && !clean.StartsWith("напиши код")) {
                 if(BrainKey=="rules" && DesktopActions.Describe(input,commandTarget)!=null) Plan(input,false);
-                else OfferActions(input);
+                else {Ask(input);OfferActions(input);}
                 return;
             }
             Ask(input);
-            if(!Model.Neural(BrainKey)) {SuggestModel(input);return;}
+            if(!neural) {SuggestModel(input);return;}
             Reply(input);
         }
         void SuggestModel(string prompt) {
@@ -190,6 +192,10 @@ namespace Orbit {
             if(!Model.Neural(BrainKey) || chatGeneration!=null || speech.Busy || ai!=null || checking) return;
             ClearChoices();
             var d=ChatBook.Current;
+            // If the user chose discussion after a local suggestion, keep the question once.
+            int last=d.Messages.Count-1;
+            if(last>0 && d.Messages[last].Card=="guide" && d.Messages[last-1].User && d.Messages[last-1].Text==prompt)
+                d.Messages.RemoveAt(last);
             if(d.Messages.Count==0 || !d.Messages.Last().User || d.Messages.Last().Text!=prompt) Ask(prompt);
             var payload=d.Context(prompt);
             string key=BrainKey;
@@ -210,6 +216,7 @@ namespace Orbit {
             try {
                 answer.Text=await Brain.Chat(key,payload,status,stream,cts.Token);
                 cts.Token.ThrowIfCancellationRequested();
+                if(d==ChatBook.Current && key==BrainKey && answer.Text.Length>0) SuggestHandoff(prompt);
             } catch(Exception e) {
                 answer.Card="interrupted";
                 if(cts.IsCancellationRequested) answer.Text=(answer.Text=="…"?"":answer.Text+"\n\n")+"Ответ остановлен.";

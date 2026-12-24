@@ -1,6 +1,45 @@
 'use strict';
 (() => {
   const $ = id => document.getElementById(id);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  // The release keeps a static image beside every animation. Motion can be
+  // stopped without leaving the article, even when the OS permits animation.
+  function motionControl(image, control, label, still, animation, title, active) {
+    const source = image.closest('picture')?.querySelector('source');
+    const show = on => {
+      active = on;
+      if (source) source.srcset = on ? animation : still;
+      image.src = on ? animation : still;
+      label.textContent = on ? 'Остановить анимацию' : title;
+      control.toggleAttribute('data-playing',on);
+      control.setAttribute('aria-label', label.textContent + '. ' + image.alt);
+    };
+    control.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      show(!active);
+    });
+    if (control.tagName === 'A') {
+      control.setAttribute('role','button');
+      control.addEventListener('keydown', event => {
+        if (event.key === ' ') {event.preventDefault();control.click();}
+      });
+    }
+    reduce.addEventListener('change', () => {if (reduce.matches) show(false);});
+    show(active);
+  }
+  for (const replay of document.querySelectorAll('[data-replay]')) {
+    const image = replay.querySelector('img');
+    motionControl(image, replay, replay.querySelector('span'), image.src, replay.href, replay.dataset.replay, false);
+  }
+  for (const image of document.querySelectorAll('.feature .post-image picture img')) {
+    const control = document.createElement('button');
+    control.type = 'button';
+    control.className = 'motion-switch';
+    image.closest('.post-image').appendChild(control);
+    motionControl(image, control, control, image.src + '.png', image.src, 'Смотреть анимацию', !reduce.matches);
+  }
+
   const island = $('island');
   if (!island) return;
   const tabs = [...document.querySelectorAll('[data-tab]')];
@@ -54,6 +93,48 @@
   showTab(tabs[0]);
   const fold = $('fold');
   const hover = window.matchMedia('(any-hover: hover)');
+  // Frames come from the same vector face used in the Windows app.
+  // Retain a direction only while the pointer is over one of the demos.
+  for (const region of document.querySelectorAll('.hero, .mini-stage')) {
+    const faces = [...region.querySelectorAll('.orbi-face')];
+    let frame, blink, restore;
+    const reset = () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(blink);
+      clearTimeout(restore);
+      for (const face of faces) face.style.backgroundPosition = '';
+    };
+    const closeEyes = () => {
+      if (reduce.matches || document.hidden) return;
+      for (const face of faces) face.style.backgroundPositionY = '100%';
+      restore = setTimeout(() => {
+        for (const face of faces) face.style.backgroundPositionY = face.dataset.row || '40%';
+        blink = setTimeout(closeEyes, 4650);
+      },110);
+    };
+    region.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'touch' && !reduce.matches) blink = setTimeout(closeEyes, 2450);
+    });
+    region.addEventListener('pointermove', ({clientX, clientY, pointerType}) => {
+      if (pointerType === 'touch' || reduce.matches || document.hidden) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        for (const face of faces) {
+          const r = face.getBoundingClientRect();
+          if (!r.width || !r.height) continue;
+          const dx = clientX - r.left - r.width/2, dy = clientY - r.top - r.height/2;
+          const len = Math.hypot(dx,dy,r.width);
+          face.style.backgroundPositionX = (2 + Math.round(2*dx/len))*25 + '%';
+          face.dataset.row = (2 + Math.round(2*dy/len))*20 + '%';
+          if (face.style.backgroundPositionY !== '100%') face.style.backgroundPositionY = face.dataset.row;
+        }
+      });
+    }, {passive:true});
+    region.addEventListener('pointerleave', reset);
+    region.addEventListener('pointercancel', reset);
+    document.addEventListener('visibilitychange', reset);
+    reduce.addEventListener('change', reset);
+  }
   let peek = false, closeTimer, openedAt = 0;
   function expand(open) {
     clearTimeout(closeTimer);
@@ -109,6 +190,15 @@
   // This is a silent interactive preview. It never requests media access.
   const mini = $('mini-player'), cover = $('mini-cover'), keys = $('mini-keys'), full = $('mini-full');
   const state = $('mini-state'), collapse = $('mini-collapse');
+  const miniOrbi = $('mini-orbi');
+  miniOrbi.addEventListener('click', () => {
+    showKeys(false);
+    peek = false;
+    showTab(tabs[0]);
+    expand(true);
+    fold.focus({preventScroll:true});
+    island.scrollIntoView({block:'center',behavior:reduce.matches ? 'instant' : 'smooth'});
+  });
   const examples = [
     {title:'Дорога к перевалу', by:'Полевая запись', length:232},
     {title:'Линия горизонта', by:'Север', length:189},
@@ -164,6 +254,7 @@
     cancelHold();
     mini.classList.toggle('open', on);
     keys.inert = !on;
+    miniOrbi.hidden = !on;
     cover.setAttribute('aria-expanded', String(on));
     cover.setAttribute('aria-label', on ? 'Раскрыть полный плеер' : 'Открыть кнопки плеера');
     state.textContent = on ? 'Переключи трек или задержись на обложке' : 'Наведи мышь или нажми на обложку';
@@ -182,8 +273,20 @@
       if (focus) cover.focus({preventScroll:true});
     }
   }
+  // A stationary pointer can end up over the cover during keyboard scrolling.
+  // Only a deliberate pointer movement may resume automatic expansion.
+  let byKeyboard = false;
+  mini.addEventListener('keydown', () => {byKeyboard = true;cancelHold();});
+  collapse.addEventListener('keydown', () => {byKeyboard = true;});
+  mini.addEventListener('pointermove', event => {
+    if (!byKeyboard || event.pointerType === 'touch' || !hover.matches ||
+        (!event.movementX && !event.movementY)) return;
+    byKeyboard = false;
+    showKeys(true);
+    if (cover.matches(':hover')) armCover(event);
+  });
   mini.addEventListener('pointerenter', event => {
-    if (event.pointerType !== 'touch' && hover.matches) showKeys(true);
+    if (!byKeyboard && event.pointerType !== 'touch' && hover.matches) showKeys(true);
   });
   mini.addEventListener('pointerleave', () => {
     cancelHold();
@@ -191,18 +294,21 @@
       if (!mini.matches(':hover') && !mini.querySelector(':focus-visible')) showKeys(false);
     }, 170);
   });
-  cover.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'touch' || !hover.matches || !mini.classList.contains('open')) return;
+  function armCover(event) {
+    if (byKeyboard || event.pointerType === 'touch' || !hover.matches || !mini.classList.contains('open')) return;
     cancelHold();
     cover.classList.add('armed');
-    holdTimer = setTimeout(() => { if (cover.matches(':hover')) showFull(true); }, 900);
-  });
+    holdTimer = setTimeout(() => { if (!byKeyboard && cover.matches(':hover')) showFull(true); }, 900);
+  }
+  cover.addEventListener('pointerenter', armCover);
   cover.addEventListener('pointerleave', cancelHold);
   cover.addEventListener('pointercancel', cancelHold);
   cover.addEventListener('click', event => {
     cancelHold();
-    if (!mini.classList.contains('open')) showKeys(true);
-    else showFull(true, event.detail === 0);
+    if (!mini.classList.contains('open')) {
+      showKeys(true);
+      if (event.detail === 0) keys.querySelector('button').focus({preventScroll:true});
+    } else showFull(true, event.detail === 0);
   });
   collapse.addEventListener('click', event => showFull(false, event.detail === 0));
   function playback(delta) {

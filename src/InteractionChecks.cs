@@ -1,0 +1,116 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace Orbit {
+    partial class Island {
+        void CheckConversation() {
+            string key=prefs.Brain;
+            const string request="Можешь помочь в Excel и заполнить данные по описанию?";
+            string[] questions={request,"Можешь объяснить, как заполнить данные в приложении?",
+                "Нужна помощь с расчётами","Дай подсказки для презентации","Как написать вступление для обзора?",
+                "Покажи обзор ноутбуков","Составь экскурсию по Москве","Не показывай обзор","Спасибо",
+                "Подскажи, как начать разговор?","Какие возможности у редактора?","Что такое навыки в резюме?",
+                "Напиши инструкцию для пользователя","Помоги разобраться с задачей, я тебе её сейчас дам"};
+            foreach(string text in questions) {
+                Assert(Mini.Intent(text)!="tour" && !Mini.WantsTour(Mini.Clean(text)) && GuideTopic(text,Mini.Clean(text))!="tour",
+                    "An ordinary question cannot open the tour: "+text);
+            }
+            Assert(CanOfferTask(request) && !CanOfferTask("Можешь помочь с рецептом салата?") &&
+                !CanOfferTask("Можешь заполнить форму? Только объясни") && !CanOfferTask("Открой окно") &&
+                !CanOfferTask("Можешь открыть бутылку?"),"Offer actions only on a relevant user question");
+            NewChat();Request("Покажи обзор Orbit");
+            Assert(touring && flight==null && choices.Count==0 && !actionMode,"Explicit tour is local");
+            phraseBox.Text="Другой вопрос";Assert(!touring && !tourTimer.IsEnabled,"Typing ends a requested tour");
+            NewChat();
+            if(!Lite) {
+                prefs.Brain="Qwen3.5-4B";
+                foreach(string text in questions) {
+                    NewChat();Request(text);
+                    var current=ChatBook.Current;
+                    Assert(current.Messages.Count==1 && current.Messages[0].User && current.Messages[0].Text==text &&
+                        !touring && choices.Count==0 && !actionMode && flight==null && IsChat && !pendingCity &&
+                        current.Context(text).Count==2,"Selected model receives ordinary chat: "+text);
+                }
+                NewChat();
+                Ask("Предложи рецепт салата.");
+                ChatBook.Current.Add(new Message(false,"Нарежь овощи.","Локальная модель","model"));
+                Request(request);
+                var d=ChatBook.Current;
+                Assert(d.Messages.Count==3 && d.Messages.Last().User && d.Context(request).Count==4 &&
+                    d.Context(request).Last()["content"]==request && choices.Count==0 && !touring && flight==null,
+                    "Changing topic in a thread reaches the model without starting a tour");
+                d.Add(new Message(false,"Напиши, какие столбцы нужны. Открой программу.","Локальная модель","model"));
+                SuggestHandoff(request);ChatPaint();Snapshot("handoff");
+                var row=(Canvas)conversation.Children[conversation.Children.Count-1];
+                var link=(Button)row.Children[0];
+                Assert(handoff==request && choices.Count==0 && !AnswerChoice("да") && !actionMode && flight==null,
+                    "The shortcut cannot interpret a conversational reply as consent");
+                phraseBox.Text="Важный текст";
+                link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert(phraseBox.Text=="Важный текст" && !actionMode,"Existing draft protected");
+                phraseBox.Clear();link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert(phraseBox.Text==request && actionMode && flight==null && ai==null && IsChat &&
+                    handoff==null && !touring,"Only the user's question transfers as a draft");
+                NewChat();link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert(phraseBox.Text=="" && !actionMode && !touring,"No stale action across threads");
+                Request("Заполни форму в программе");
+                Assert(choices.Count==2 && !actionMode && phraseBox.Text=="" && ChatBook.Current.Messages.First().User &&
+                    flight==null,"Direct request is recorded and waits for mode selection");
+                Request("Как приготовить рис?");
+                Assert(choices.Count==0 && !touring && !actionMode && ChatBook.Current.Messages.Last().User,
+                    "A follow-up question exits the suggestion");
+                NewChat();Request("Настрой всё под меня");
+                Assert(choices.Count>1 && !touring,"Explicit setup still works with a chat model");
+            }
+            prefs.Brain=key;NewChat();
+        }
+        void CheckRing() {
+            StartTour(false);
+            Assert(!tourPointer.IsHitTestVisible && !pointerLabel.IsHitTestVisible && touring && headerPlanet.Expression==Orbi.Mood.Looking,
+                "Passive pointer and facial cue");
+            if(CursorMotion) {
+                TourFrame(.08);
+                Assert((tourPointer.Tip-PlanetCenter).Length<1 && tourPointer.Shape==0,"Ring starts at Orbi's face");
+                TourFrame(.48);Snapshot("ring-half");
+                Assert(headerPlanet.Departure==1 && tourPointer.Shape>0 && tourPointer.Shape<1,"Contour is transforming");
+                TourFrame(1.38);
+                Assert(tourPointer.Tip==tourSteps[0].Tip && tourPointer.Shape==1 && headerPlanet.FocusPoint.HasValue,
+                    "Arrow and gaze arrive at input");
+                TourFrame(tourSteps.Length*StepSeconds-.015);
+                Assert(headerPlanet.Departure<.1,"Ring returns at end of tour");
+            } else Assert(!tourTimer.IsEnabled && headerPlanet.Departure==0 && tourPointer.Shape==1,"Static tour");
+            EndTour();
+            Assert(!touring && !tourTimer.IsEnabled && headerPlanet.Departure==0 && !headerPlanet.FocusPoint.HasValue &&
+                !planet.FocusPoint.HasValue && tourPointer.Opacity==0,"Tour cleanup");
+            bool before=prefs.AnimateOrbi;prefs.AnimateOrbi=false;
+            StartTour(false);TourFrame(1.65);
+            Assert(!cueTimer.IsEnabled && !tourTimer.IsEnabled && headerPlanet.Departure==0 &&
+                !headerPlanet.FocusPoint.HasValue && tourPointer.Shape==1,"Manual tour without motion");
+            EndTour();prefs.AnimateOrbi=before;
+            PrepareTask("Пример");CueFrame(.66);Snapshot("cue");
+            Assert(tourPointer.Opacity==1 && actionMode && flight==null && !touring && tourPointer.Shape>0,
+                "Showing an in-app cue cannot start a task");
+            ToggleActions();Assert(tourPointer.Opacity==0 && !cueTimer.IsEnabled && headerPlanet.Departure==0,"Cancel cue");
+            var run=flight=new Flight{Step=2};
+            foreach(var state in new[]{Orbi.Mood.Looking,Orbi.Mood.Planning,Orbi.Mood.Acting,Orbi.Mood.Waiting}) {
+                Busy(run,"Проверяю пример…",state);
+                Assert(workPlanet.Expression==state && Observing && progressState.Text.Length>0 && workStop.IsEnabled &&
+                    working.Visibility==Visibility.Visible && panelHead.Visibility!=Visibility.Visible &&
+                    workPointer.Opacity==1 && !workPointer.IsHitTestVisible,"Task expression and stop control");
+                Snapshot("task-"+state);
+            }
+            CompactFlight(false);
+            Review("Шаг 2","Проверка","Проверь действие","Разрешить",Orbi.Mood.Review);
+            Assert(!Observing && reviewBadge.Expression==Orbi.Mood.Review && reviewStatus.Text=="Жду подтверждения" &&
+                !workPlanet.Running && !progressTimer.IsEnabled && workPlanet.Departure==0,"Review restores the ring");
+            Snapshot("task-review");
+            Busy(run,"Проверяю результат…");
+            workStop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(run.Stop.IsCancellationRequested && flight==null && !progressTimer.IsEnabled && IsChat &&
+                !touring && !workPlanet.Running,"Stop cancels task and motion");
+            run.Stop.Dispose();NewChat();
+        }
+    }
+}

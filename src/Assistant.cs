@@ -10,7 +10,7 @@ namespace Orbit {
     partial class Island {
         const double AssistantTall=604;
         Canvas assistant,commandPage,reviewPage;
-        TextBlock agentHint,reviewTitle,preview,placeholder;
+        TextBlock reviewStatus,agentHint,reviewTitle,preview,placeholder;
         Button microphone,applyPlan,modeButton,returnButton;
         TextBox phraseBox,draftBox,clarification;
         Border draftPanel,clarifyPanel;
@@ -61,12 +61,13 @@ namespace Orbit {
             reviewPage=UI.Box(assistant,0,0,360,AssistantTall);
             var reviewHead=UI.Box(reviewPage,0,9,360,46);
             reviewHead.Background=UI.Clear;DragHandle(reviewHead,false);
-            reviewBadge=UI.Put(reviewHead,new Orbi(true),307,4);
-            reviewBadge.RenderTransform=new ScaleTransform(.9,.9);
+            reviewBadge=UI.Put(reviewHead,new Orbi(true),-9,2);
+            reviewBadge.RenderTransform=new ScaleTransform(.94,.94);
             reviewBadge.Set(Model.Neural(BrainKey),Orbi.Mood.Review,false);
-            UI.Symbol(reviewPage,0,13,38,"back","Вернуться к задаче",EditCommand,UI.Grey);
-            UI.Text(reviewPage,"Орби",48,17,146,21,UI.White,true);
-            UI.Symbol(reviewPage,263,13,37,"close","Остановить и свернуть",ClosePanel,UI.Grey);
+            UI.Text(reviewHead,"Орби",49,-1,154,19.5,UI.White,true);
+            reviewStatus=UI.Text(reviewHead,"",50,24,209,12.5,Accent,true);
+            UI.Symbol(reviewHead,276,4,38,"back","Вернуться к задаче",EditCommand,UI.Grey);
+            UI.Symbol(reviewHead,322,4,38,"close","Остановить и свернуть",ClosePanel,UI.Grey);
             approvalPlanet=UI.Put(reviewPage,new Orbi(),0,55);
             reviewTitle=UI.Text(reviewPage,"",4,185,352,18,UI.White,true);
             reviewTitle.TextWrapping=TextWrapping.Wrap;reviewTitle.Height=55;
@@ -90,10 +91,14 @@ namespace Orbit {
         void AnimateAgent() {
             if(planet==null || approvalPlanet==null) return;
             bool on=FaceMotion && expanded && page==Page.Agent && !Observing && IsVisible;
-            var state=speech.Recording?Orbi.Mood.Listening:chatGeneration!=null?Orbi.Mood.Planning:expression;
-            planet.Set(Model.Neural(BrainKey),state,on && !historyOpen);
-            if(headerPlanet!=null) headerPlanet.Set(Model.Neural(BrainKey),state,on);
-            approvalPlanet.Set(Model.Neural(BrainKey),expression,on);
+            var state=speech.Recording?Orbi.Mood.Listening:chatGeneration!=null?Orbi.Mood.Planning:
+                touring || actionMode?Orbi.Mood.Looking:expression;
+            bool full=Model.Neural(BrainKey);
+            planet.Set(full,state,on && !historyOpen);
+            if(headerPlanet!=null) headerPlanet.Set(full,state,on);
+            if(reviewBadge!=null) reviewBadge.Set(full,expression,on);
+            approvalPlanet.Set(full,expression,on);
+            SetProgressFace();
         }
         void AssistantStatus(string text) {
             if(phraseBox==null) return;
@@ -174,6 +179,7 @@ namespace Orbit {
             applyPlan.Content=button;
             applyPlan.IsEnabled=button.Length>0;
             UI.Name(applyPlan,button.Length>0?button:"Обработка");
+            reviewStatus.Text=state==Orbi.Mood.Done?"Готово":state==Orbi.Mood.Review?(ask?"Жду ответа":"Жду подтверждения"):"Остановлено";
             expression=state;AnimateAgent();
             if(expanded && page==Page.Agent) Retarget();
             if(ask) {clarification.Clear();clarification.Focus();}
@@ -192,7 +198,7 @@ namespace Orbit {
                 if(!PrepareSkill(skill)) {AssistantStatus("Проверь шаги в разделе «Навыки».");return;}
             } else {
                 string intent=Mini.Intent(planned);
-                if(intent!=null) PrepareIsland(intent);
+                if(intent!=null && (!model || !Model.Neural(BrainKey) || ClearLocalCommand(Mini.Clean(planned)))) PrepareIsland(intent);
                 if(description==null && model && Model.Neural(BrainKey)) {
                     if(!checking) StartFlight(planned);
                     return;

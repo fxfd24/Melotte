@@ -110,7 +110,7 @@ def write(url, title, description, main, page_class=""):
 <meta property="og:type" content="{"article" if page_class=="story" else "website"}">
 <meta property="og:url" content="{BASE}{url}">
 <meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(description)}">
-<meta property="og:image" content="{BASE}assets/hero-2.png">
+<meta property="og:image" content="{BASE}assets/hero-21.png">
 <link rel="icon" href="{base}assets/logo.png">
 <link rel="alternate" type="application/atom+xml" title="Блог Orbit" href="{base}feed.xml">
 <link rel="stylesheet" href="{base}assets/site.css">
@@ -150,7 +150,7 @@ def blog(posts):
         <div class="meta"><a href="../">Блог</a><i></i>Orbit {post["version"]}<i></i>{stamp(post)}</div>
         <h1>{escape(post["title"])}</h1><p class="lead">{escape(post["summary"])}</p>'''
         for feature in post["highlights"]:
-            story += f'''<section class="feature"><div class="post-image"><a href="../../assets/{feature["media"]}" aria-label="Увеличить изображение">{picture(feature, "../../")}</a></div>
+            story += f'''<section class="feature" id="{Path(feature["media"]).stem}"><div class="post-image"><a href="../../assets/{feature["media"]}" aria-label="Увеличить изображение">{picture(feature, "../../")}</a></div>
             <div><h2>{escape(feature["title"])}</h2><p>{escape(feature["body"])}</p>
             <blockquote>{escape(feature["example"])}</blockquote></div></section>'''
         if post["fixes"]:
@@ -234,7 +234,7 @@ def build():
         raise ValueError("VERSION must match the newest release article")
     OUT.mkdir(exist_ok=True)
     ASSETS.mkdir(exist_ok=True)
-    published_assets = {"hero-2.png"}
+    published_assets = {"hero-21.png", "orbi-gaze-21.png"}
     for post in posts:
         for part in post["highlights"]:
             published_assets.update([part["media"], part["media"] + ".png"])

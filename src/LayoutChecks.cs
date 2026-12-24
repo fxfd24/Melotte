@@ -14,6 +14,8 @@ namespace Orbit {
             CheckChatSize();
             CheckReplyFormatting();
             CheckSizeGuide();
+            CheckConversation();
+            CheckRing();
             NewChat();ClosePanel();
             DockAt(.5,false);prefs.FloatX=.5;prefs.FloatY=0;
             prefs.ChatWidth=394;prefs.ChatHeight=604;prefs.ChatZoom=100;
@@ -133,8 +135,9 @@ namespace Orbit {
         void CheckChatSize() {
             OpenPanel(Page.Agent);EditCommand();NewChat();
             Assert(IsChat && !menuShown && chatShade.Visibility!=Visibility.Visible &&
-                chatWidgets.Parent==chatMenu && Canvas.GetLeft(chatOptions)+chatOptions.Width<Canvas.GetLeft(chatFace),
-                "Right-aligned Orbi and secondary tools behind one menu");
+                chatWidgets.Parent==chatMenu && Canvas.GetLeft(chatFace)+chatFace.Width<Canvas.GetLeft(topNote) &&
+                Canvas.GetLeft(chatOptions)+chatOptions.Width<Canvas.GetLeft(chatFold),
+                "Chat mascot at the left, single menu and fold at the right");
             SetChatDimensions(342,450);Snapshot("narrow-welcome");
             StartTour(false);
             for(int i=0;i<tourSteps.Length;i++) {

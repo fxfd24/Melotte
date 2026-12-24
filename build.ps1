@@ -43,19 +43,28 @@ if ($WindowLab) {
     return
 }
 if ($Gallery) {
-    $files = @('/define:GALLERY','tools\Gallery.cs')
+    $files = @('/define:GALLERY','tools\Gallery.cs','tools\LiveGallery.cs')
     & $compiler @refs /target:winexe /win32icon:build\Orbit.ico /out:build\Gallery.exe build\Version.g.cs src\*.cs @files
     if ($LASTEXITCODE) {throw 'Gallery compilation failed'}
-    $null = New-Item -ItemType Directory -Force -Path 'docs','build/tour-frames','build/music-frames'
+    $null = New-Item -ItemType Directory -Force -Path 'docs','build/tour-frames','build/music-frames','build/live-frames','build/layout-frames','build/states-frames'
     $proc = Start-Process -FilePath '.\build\Gallery.exe' -ArgumentList '--check' -WindowStyle Hidden -PassThru -Wait
     if ($proc.ExitCode -ne 0) { throw 'Gallery rendering failed. See build\check.log' }
     $palette='format=rgb24,split[frames][copy];[copy]palettegen=stats_mode=diff[pal];[frames][pal]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle'
-    & ffmpeg -y -loglevel error -framerate 12 -i 'build/tour-frames/%03d.png' -filter_complex $palette -frames:v 180 -loop 0 docs/tour-2.gif
+    & ffmpeg -y -loglevel error -framerate 12 -i 'build/tour-frames/%03d.png' -filter_complex $palette -frames:v 180 -loop 0 docs/tour-21.gif
     if ($LASTEXITCODE) {throw 'Tour animation failed'}
-    Copy-Item build/tour-frames/076.png docs/tour-2.gif.png -Force
-    & ffmpeg -y -loglevel error -framerate 15 -i 'build/music-frames/%03d.png' -filter_complex $palette -frames:v 132 -loop 0 docs/music-2.gif
+    Copy-Item build/tour-frames/076.png docs/tour-21.gif.png -Force
+    & ffmpeg -y -loglevel error -framerate 15 -i 'build/music-frames/%03d.png' -filter_complex $palette -frames:v 132 -loop 0 docs/music-21.gif
     if ($LASTEXITCODE) {throw 'Player animation failed'}
-    Copy-Item build/music-frames/094.png docs/music-2.gif.png -Force
+    Copy-Item build/music-frames/094.png docs/music-21.gif.png -Force
+    & ffmpeg -y -loglevel error -framerate 20 -i 'build/live-frames/%03d.png' -filter_complex $palette -frames:v 144 -loop 0 docs/live-21.gif
+    if ($LASTEXITCODE) {throw 'Orbi animation failed'}
+    Copy-Item build/live-frames/061.png docs/live-21.gif.png -Force
+    & ffmpeg -y -loglevel error -framerate 16 -i 'build/layout-frames/%03d.png' -filter_complex $palette -frames:v 136 -loop 0 docs/layout-21.gif
+    if ($LASTEXITCODE) {throw 'Window animation failed'}
+    Copy-Item build/layout-frames/088.png docs/layout-21.gif.png -Force
+    & ffmpeg -y -loglevel error -framerate 20 -i 'build/states-frames/%03d.png' -filter_complex $palette -frames:v 184 -loop 0 docs/states-21.gif
+    if ($LASTEXITCODE) {throw 'Pointer animation failed'}
+    Copy-Item build/states-frames/056.png docs/states-21.gif.png -Force
     return
 }
 if ($TestWindow) {

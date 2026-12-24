@@ -27,7 +27,7 @@ namespace Orbit {
         }
         void ConnectFaces() {
             discPlanet=discFace.Children.Count==0?null:discFace.Children[0] as Orbi;
-            foreach(var face in new[]{planet,headerPlanet,approvalPlanet,reviewBadge,panelPlanet,miniPlanet,smallPlanet,discPlanet})
+            foreach(var face in new[]{planet,headerPlanet,approvalPlanet,reviewBadge,workPlanet,panelPlanet,miniPlanet,smallPlanet,discPlanet})
                 if(face!=null) face.Look=CursorDirection;
             RefreshFaces();
         }
@@ -38,7 +38,7 @@ namespace Orbit {
             if(miniPlanet!=null) miniPlanet.Set(full,Orbi.Mood.Ready,animatingFaces);
             if(discPlanet!=null) discPlanet.Set(full,Orbi.Mood.Ready,animatingFaces);
             if(smallPlanet!=null) smallPlanet.Set(full,Orbi.Mood.Ready,animatingFaces);
-            if(reviewBadge!=null) reviewBadge.Set(full,Orbi.Mood.Review,animatingFaces);
+            if(!animatingFaces && Observing) {progressTimer.Stop();ProgressFrame(1);}
             AnimateAgent();
         }
     }

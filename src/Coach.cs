@@ -23,6 +23,7 @@ namespace Orbit {
         // approve a change, download a tool or give another program access.
         static string GuideTopic(string input,string text) {
             if(text.Length==0 || text.Length>170) return "";
+            if(Mini.WantsTour(text)) return "tour";
             if(Regex.IsMatch(text,@"^(привет|приветик|привет орби|орби привет|здравствуй|здравствуйте|даров|добрый день|помоги|помощь|что умеешь|как начать)$")) return "hi";
             if(Regex.IsMatch(text,@"^(спасибо|благодарю|спасибо орби)$")) return "thanks";
             if(Regex.IsMatch(text,@"\b(пиш[иу]|напиши|составь|переведи|сочини|прочитай|отправь|перешли|найди (?:чат|контакт))\b")) return "";
@@ -50,7 +51,6 @@ namespace Orbit {
             if(Regex.IsMatch(text,@"\b(сирен\w*|мятн\w*|персик\w*|бирюз\w*|цвет\w*|перекрась)\b")) return "colour";
             if(Regex.IsMatch(text,@"\b(скры\w* час\w*|убер\w* врем\w*|без (?:час\w*|времени)|планет\w*|часы|внешн\w* вид\w*|свернут\w* вид)\b")) return "design";
             if(Regex.IsMatch(text,@"\b(голос\w*|диктовк\w*|микрофон\w*|распознаван\w* речи)\b")) return "voice";
-            if(Regex.IsMatch(text,@"\b(подсказк\w*|экскурси\w*|покажи что умеешь|обзор|демо|покажи возможности)\b")) return "tour";
             if(Regex.IsMatch(text,@"\b(автозапуск\w*|при входе|при старте|вместе с windows)\b")) return "start";
             if(Regex.IsMatch(text,@"\b(наведени\w*|навод\w* м\w*)\b")) return "hover";
             if(Regex.IsMatch(text,@"\b(полноэкран\w*|игр\w*|в игре)\b")) return "games";
@@ -65,9 +65,14 @@ namespace Orbit {
             if(Regex.IsMatch(text,@"\b(lite|лайт|слаб\w* (?:пк|комп\w*|желез\w*)|режим производительности|режим работы|экономн\w*)\b")) return "lite";
             if(Regex.IsMatch(text,@"\b(выб\w* (?:нейросет\w*|модел\w*)|модели|модель выбрать|каталог|мозг\w*|какая (?:модель|нейросеть) (?:мне )?подойдет|подбери модель|скачай модель|подключи модель|большую модель|хочу общаться|хочу поговорить)\b")) return "models";
             if(Regex.IsMatch(text,@"\b(настрой\w*|помоги начать|в первый раз|под меня)\b")) return "setup";
-            var intent=Mini.Intent(input);
+            return "";
+        }
+
+        static string MiniGuide(string input,string clean) {
+            if(input.Length>100 || clean.Split(' ').Length>6 || input.Contains("?")) return "";
+            string intent=Mini.Intent(input);
             switch(intent) {
-                case "setup":case "design":case "tour":case "privacy":case "weather":
+                case "setup":case "design":case "privacy":case "weather":
                 case "creative":case "voice":case "lag":case "skills":case "updates":case "models":
                     return intent;
             }
@@ -75,7 +80,13 @@ namespace Orbit {
         }
 
         static bool RelevantToOrbit(string topic,string clean) {
+            if(topic=="tour") return Mini.WantsTour(clean);
+            if(topic=="setup") return Regex.IsMatch(clean,@"^(?:орби )?(?:настрой (?:все |меня )?(?:под меня|орби|orbit|островок)|настройки(?: орби| orbit| островка)?|помоги начать|в первый раз|под меня|хочу настроить\w*(?: все)?)$");
+            if(topic=="hi") return Regex.IsMatch(clean,@"^(?:помощь|что умеешь|как начать)$");
+            if(topic=="thanks" || topic=="") return false;
             if(clean.Length>145 || Regex.IsMatch(clean,@"^(объясни|опиши|сравни|придумай|для чего|что такое|расскажи|перечисли|можно ли|зачем|когда|сколько|в каком|кто|какой (?:цвет|город)|почему (?!компьютер|тормозит|лагает|ноутбук|комп ))\b")) return false;
+            if((topic=="chatSize" || topic=="chatZoom") &&
+                Regex.IsMatch(clean,@"\b(?:в|для) (?!чат\w*|переписк\w*|диалог\w*|сообщени\w*|орби\b|orbit\b)\w+")) return false;
             if(Regex.IsMatch(clean,@"\b(остров\w*|орби|orbit|мини орби)\b")) return true;
             if(Regex.IsMatch(clean,@"^(?:пожалуйста )?(?:настрой\w*|включи|выключи|отключи|активируй|скрой|свернись|скрывай\w*|показывай|закрепи|открепи|убери|оставь|поставь|размести|измен[ия]\w*|перекрась|перемести|увеличь|уменьши|поменяй|открой настройки|выбери|подбери|помоги настроить)\b")) return true;
             switch(topic) {
@@ -84,21 +95,21 @@ namespace Orbit {
             case "models":return Regex.IsMatch(clean,@"\b(нейросет\w*|модел\w* (?:мне )?подойдет|модель выбрать|для пк|хочу (?:общаться|поговорить)|каталог моделей|мозг для)\b");
             case "privacy":return Regex.IsMatch(clean,@"\b(защит\w*|пряч\w*|скр\w*|режим стример\w*|для стрим\w*|данные|приватн\w*)\b");
             case "music":return Regex.IsMatch(clean,@"коротк|режим|навед|удерж|кнопк|круж|круг|обложк|стрелк|плеер|винил|пластинк");
-                case "chatSize":case "chatZoom":return !Regex.IsMatch(clean,@"\b(в (?:ворд\w*|word|телеграм\w*|telegram|браузер\w*|windows|винд\w*)|сайт\w*)\b");
+                case "chatSize":case "chatZoom":return true;
                 case "position":return Regex.IsMatch(clean,@"перетащ|передвиг|двигать|перемест|внизу справа|снизу справа|по центру экрана|в центр экрана");
                 case "face":case "motion":return Regex.IsMatch(clean,@"глазк|не (?:двигай|моргай|следи|смотри)|анимаци");
-                case "tour":case "hi":case "thanks":case "about":return true;
-            case "setup":return Regex.IsMatch(clean,@"^(?:помоги начать|в первый раз|под меня|хочу настроить\w*(?: все)?)$");
+                case "about":return true;
             default:return Regex.IsMatch(clean,@"^(?:хочу )?(?:погод[ау]|без часов|только планету|навыки|автозапуск|голос|диктовку|истори[яю] чат\w*|обновления|масштаб|lite|лайт|внизу справа|снизу справа|поменьше|покрупнее|мои навыки)$");
             }
         }
 
         bool Guide(string input,string clean) {
+            // The chosen language model owns ordinary chat. Mini may suggest
+            // a guide only in command-only mode, and can never infer a tour.
+            bool neural=Model.Neural(BrainKey);
             var topic=GuideTopic(input,clean);
-            if(topic=="") return false;
-            // Keep general questions in a generative chat when they do not
-            // specifically concern Orbit. The first-run shortcuts always work.
-            if(Model.Neural(BrainKey) && !RelevantToOrbit(topic,clean)) return false;
+            if(topic=="" && !neural) topic=MiniGuide(input,clean);
+            if(topic=="" || neural && !RelevantToOrbit(topic,clean)) return false;
             Ask(input);
             switch(topic) {
                 case "hi":
@@ -110,8 +121,8 @@ namespace Orbit {
                     SectionButton("Об Orbit",Section.About));break;
                 case "thanks":Say("Рад помочь!");break;
                 case "tour":
-                    Say("Проведу короткую экскурсию по чату. Можно сразу начать печатать или нажать Esc.",
-                        Pick("Показать ещё раз",delegate{StartTour(false);},true));StartTour(false);break;
+                    Say("Покажу элементы чата. Нажми Esc или просто начни печатать, чтобы закончить.");
+                    StartTour(false);break;
                 case "setup":SetupHome();break;
                 case "models":SuggestModel("");break;
                 case "creative":CreativeTip();break;

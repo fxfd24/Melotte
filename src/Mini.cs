@@ -118,6 +118,16 @@ namespace Orbit {
             }
             return value;
         }
+        // Presenting a tour interrupts the whole conversation. It requires a
+        // standalone request from the user, never a statistical label alone.
+        static readonly Regex TourRequest=new Regex(
+            @"^(?:орби )?(?:пожалуйста )?(?:"+
+            @"(?:покажи|расскажи) (?:мне )?(?:что (?:ты )?умеешь|возможности(?: орби| orbit| приложения)?)|"+
+            @"(?:(?:включи|покажи|запусти|открой|начни|повтори|проведи|хочу посмотреть) (?:мне )?)?"+
+            @"(?:обзор|демо|экскурсию|знакомство)(?: приложения| орби| orbit| по (?:чату|приложению|орби|orbit)| с орби)?|"+
+            @"(?:покажи|открой|запусти|повтори) (?:обучение|подсказки (?:орби|orbit))"+
+            @")(?: пожалуйста)?$");
+        public static bool WantsTour(string clean) {return clean.Length<=100 && TourRequest.IsMatch(clean);}
         public static string Intent(string phrase) {
             if (Ambiguous(phrase)) return null;
             string clean=Clean(phrase);
@@ -127,6 +137,7 @@ namespace Orbit {
             if (minutes>0) return "timer:"+minutes;
             double probability;
             string label=Instance.Predict(phrase,out probability);
+            if(label=="tour" && !WantsTour(clean)) return null;
             if (label=="volume" || label=="timer") {
                 int value=Number(phrase);
                 if (label=="timer" && value>=1 && value<=180 && Regex.IsMatch(clean,@"\b(мин\w*|таймер\w*|отсчет\w*|фокус\w*)\b")) return "timer:"+value;

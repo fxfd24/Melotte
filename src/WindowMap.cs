@@ -177,7 +177,8 @@ namespace Orbit {
             var g=gesture;
             if(g==null) return;
             double dx=(pos.x-g.Start.x)/dpi,dy=(pos.y-g.Start.y)/dpi;
-            if(!g.Changed && dx*dx+dy*dy<16) return;
+            if(!g.Changed && Math.Abs(dx)<Math.Max(1,SystemParameters.MinimumHorizontalDragDistance) &&
+                Math.Abs(dy)<Math.Max(1,SystemParameters.MinimumVerticalDragDistance)) return;
             if(!g.Changed) {
                 g.Changed=movingWindow=true;
                 hoverOpened=false;hoverDeadline=leaveDeadline=peekDeadline=0;

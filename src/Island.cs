@@ -130,7 +130,7 @@ namespace Orbit {
                 if(menuShown) CloseChatMenu(false);
                 if (expanded && !pinned && !dialog && !draggingOut && !menuOpen && flight==null) ClosePanel();
             };
-            IsVisibleChanged+=delegate{if(!IsVisible) FinishGesture(false);if(!IsVisible && flight!=null) EditCommand();AnimateAgent();};
+            IsVisibleChanged+=delegate{if(!IsVisible) {FinishGesture(false);EndTour();}if(!IsVisible && flight!=null) EditCommand();AnimateAgent();};
             pulse.Interval=TimeSpan.FromMilliseconds(200);
             pulse.Tick+=delegate {Tick();};
             meterTick.Interval=TimeSpan.FromMilliseconds(48);
@@ -176,7 +176,7 @@ namespace Orbit {
             if (prefs.Notices) notices.Enable(false);
             if(!quiet) {
                 OpenAssistant(false);
-                if(!prefs.MetOrbi && Motion) StartTour(true);
+                if(!prefs.MetOrbi && CursorMotion) StartTour(true);
             }
             RefreshWeather();
             pulse.Start();

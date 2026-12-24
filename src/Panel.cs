@@ -93,7 +93,7 @@ namespace Orbit {
             if (expanded) Retarget();
         }
         void SelectPage() {
-            UI.Show(panelHead,page!=Page.Agent || Observing);
+            UI.Show(panelHead,page!=Page.Agent);
             UI.Show(options,page==Page.Options);
             UI.Show(work,page!=Page.Options && page!=Page.Agent);
             UI.Show(assistant,page==Page.Agent && !Observing);

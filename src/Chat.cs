@@ -49,14 +49,14 @@ namespace Orbit {
             historyOpen=false;menuShown=false;historyLayout.Clear();tips.Clear();
             var head=chatHead=UI.Box(commandPage,0,10,360,46);
             head.Background=UI.Clear;DragHandle(head,false);
-            chatFold=UI.Symbol(head,-4,3,39,prefs.Bottom?"down":"up","Свернуть  ·  Esc",ClosePanel,UI.Grey);
-            UI.Text(head,"Орби",40,-1,96,19.5,UI.White,true);
-            topNote=UI.Text(head,"На этом ПК",41,24,107,12.5,Accent,true);
+            chatFold=UI.Symbol(head,324,3,39,prefs.Bottom?"down":"up","Свернуть  ·  Esc",ClosePanel,UI.Grey);
+            UI.Text(head,"Орби",49,-1,96,19.5,UI.White,true);
+            topNote=UI.Text(head,"На этом ПК",50,24,107,12.5,Accent,true);
             historyButton=UI.Symbol(head,135,3,39,"history","История чатов",delegate{ShowHistory(!historyOpen);},UI.Grey);
             createChat=UI.Symbol(head,177,3,39,"plus","Новый чат",NewChat,UI.Grey);
             chatPin=UI.Symbol(head,219,3,39,"pin","Закрепить чат",delegate {pinned=!pinned;UpdatePin();ChatStatus(null);},UI.Grey);
             chatOptions=UI.Symbol(head,261,3,39,"more","Ещё  ·  инструменты и размер чата",ToggleChatMenu,UI.Grey,null,21);
-            chatFace=UI.Box(head,308,0,54,46);chatFace.Background=UI.Clear;
+            chatFace=UI.Box(head,-8,0,54,46);chatFace.Background=UI.Clear;
             headerPlanet=UI.Put(chatFace,new Orbi(true),-1,2);
             headerPlanet.RenderTransform=new ScaleTransform(.94,.94);
             headerPlanet.Set(Model.Neural(BrainKey),Orbi.Mood.Ready,false);
@@ -136,8 +136,8 @@ namespace Orbit {
         double hintUntil;
         void UpdateChatNote() {
             bool tiny=topNote.Width<89;
-            topNote.Text=speech.Recording?(tiny?"Запись":"Идёт запись"):chatGeneration!=null?(tiny?"Отвечаю":"Отвечаю…"):
-                shield!=null?(tiny?"Эфир":"Защита эфира"):Lite?"Orbit Lite":actionMode?"Действия":tiny?"Локально":"На этом ПК";
+            topNote.Text=speech.Recording?(tiny?"Запись":"Идёт запись"):chatGeneration!=null?"Думаю…":
+                touring?"Обзор":actionMode?"Действия":shield!=null?(tiny?"Эфир":"Защита эфира"):Lite?"Orbit Lite":tiny?"Локально":"На этом ПК";
         }
         void ChatStatus(string text) {
             bool streaming=chatGeneration!=null,recording=speech.Recording,voiceBusy=speech.Busy;

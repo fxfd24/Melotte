@@ -9,14 +9,14 @@
     </div>
     <div class="preview">
       <div id="island" class="island folded chatting" role="group" aria-label="Интерактивный пример Orbit">
-        <button id="fold" aria-expanded="false" aria-controls="panes"><img src="assets/orbi-badge.png" height="34" width="40" alt=""><b id="clock">Орби</b><span id="today">Orbit Mini</span>
+        <button id="fold" aria-expanded="false" aria-controls="panes"><span class="orbi-face" aria-hidden="true"></span><b id="clock">Орби</b><span id="today">Orbit Mini</span>
           <svg class="soundwave" aria-hidden="true" viewBox="0 0 32 24"><path d="M3 9v6m6-11v16m6-11v6m6-13v20m6-15v10"/></svg>
           <svg class="chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>
           <span class="sr">Свернуть или раскрыть островок</span></button>
         <div id="panes" inert>
           <div class="screen" id="chat">
             <div id="chat-intro">
-              <img src="assets/orbi-badge.png" width="108" height="82" alt="Орби, улыбающаяся планета с кольцом">
+              <span class="orbi-face" role="img" aria-label="Орби, улыбающаяся планета с кольцом"></span>
               <strong>Чем помочь?</strong>
               <button data-tip="Попробуй Baku. Он запускает Blender без обычного окна и помогает агентам создавать сцены. Есть сборка для Windows x64." data-url="https://anoma.ly/baku/" data-action="Открыть Baku">Хочу сделать 3D-модель</button>
               <button data-tip="Открой раздел «Система» и проверь загрузку процессора и памяти. Для наблюдения за памятью есть Mem Reduct. Очистка кэша помогает не всегда." data-url="https://github.com/henrypp/memreduct/releases/latest" data-action="Открыть Mem Reduct">Почему компьютер тормозит?</button>
@@ -55,12 +55,19 @@
     </div>
   </div>
 </section>
+<section class="wrap section duo reverse" id="workspace">
+  <div><div class="eyebrow">Рабочий стол</div><h2>Чат там, где удобно</h2>
+  <p>Потяни за шапку чата или плеера в любую сторону. Orbit запомнит место. В островке Орби справа, а в открытом чате слева.</p>
+  <p>Растяни окно за угол с тремя точками. Чтобы увеличить только текст, зажми <kbd>Ctrl</kbd> и покрути колесо. В меню «…» есть готовые размеры, виджеты и настройки.</p>
+  <a class="underline" href="assets/resize-21.png">Посмотреть меню чата</a></div>
+  <a class="tour-art" href="assets/layout-21.gif" data-replay="Посмотреть перемещение" aria-label="Посмотреть перемещение и изменение размера"><img loading="lazy" width="800" height="510" src="assets/layout-21.gif.png" alt="Изменение размера чата за угол"><span>Посмотреть перемещение</span></a>
+</section>
 <section class="wrap section duo" id="models">
   <div><div class="eyebrow">Локальный чат</div><h2>@COUNT@ моделей на выбор</h2>
   <p>Открой чат и нажми на название модели. Orbit оценит ОЗУ, видеопамять и свободное место. Введи название или выбери подборку. До скачивания ты увидишь размер и источник.</p>
   <p>Начни с компактной модели для разговора. Для действий в приложениях попробуй 4B или крупнее. Встроенная Mini уже умеет показывать возможности Orbit и выполнять короткие команды.</p>
-  <a class="underline" href="@ARTICLE@">Как устроен Orbit @VERSION@</a></div>
-  <a href="assets/catalog-2.png" aria-label="Увеличить каталог моделей"><img loading="lazy" src="assets/catalog-2.png" alt="Каталог с поиском, фильтрами и оценкой памяти компьютера"></a>
+  <a class="underline" href="@ARTICLE@">Что нового в Orbit @VERSION@</a></div>
+  <a href="assets/catalog-21.png" aria-label="Увеличить каталог моделей"><img loading="lazy" src="assets/catalog-21.png" alt="Каталог с поиском, фильтрами и оценкой памяти компьютера"></a>
 </section>
 <section class="wrap lite-band" id="lite">
   <div><h2>Старый компьютер в аудитории?</h2>
@@ -71,22 +78,22 @@
   <div><div class="eyebrow">Музыка</div><h2>Смени трек одним кликом</h2>
   <p>В коротком режиме название появляется в начале трека. Через 2, 4 или 6 секунд останется круг с обложкой, винилом или Орби. Наведи мышь, чтобы переключить трек или поставить его на паузу.</p>
   <p>Задержи курсор над обложкой, чтобы раскрыть плеер. Для настройки скажи Орби «Включи короткий режим музыки».</p>
-  <a class="underline" href="assets/controls-2.png">Сравнить четыре вида</a></div>
+  <a class="underline" href="assets/controls-21.png">Сравнить четыре вида</a></div>
   <div class="player-demo" role="group" aria-label="Пример управления плеером без звука">
     <div class="mini-stage">
       <div id="mini-player" class="mini-player">
-        <button id="mini-cover" aria-label="Открыть кнопки плеера" aria-expanded="false" aria-controls="mini-keys">
-          <img src="assets/alpine.png" alt=""><span class="hold-copy">Плеер<small>Удерживай</small></span><span class="intro-title"><b>Дорога к перевалу</b><small>Полевая запись</small></span><i></i>
-        </button>
         <div id="mini-keys" inert>
-          <img src="assets/orbi-badge.png" alt="">
           <button id="mini-prev" data-transport="-1" aria-label="Предыдущий трек"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h3v14H4zm16 0L8 12l12 7z"/></svg></button>
           <button id="mini-toggle" data-transport="0" aria-label="Пауза"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
           <button id="mini-next" data-transport="1" aria-label="Следующий трек"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 5h3v14h-3zM4 5l12 7-12 7z"/></svg></button>
         </div>
+        <button id="mini-cover" aria-label="Открыть кнопки плеера" aria-expanded="false" aria-controls="mini-keys mini-orbi">
+          <img src="assets/alpine.png" alt=""><span class="hold-copy">Плеер<small>Удерживай</small></span><span class="intro-title"><b>Дорога к перевалу</b><small>Полевая запись</small></span><i></i>
+        </button>
+        <button type="button" id="mini-orbi" aria-label="Открыть демо чата с Орби" hidden><span class="orbi-face" aria-hidden="true"></span></button>
       </div>
       <div id="mini-full" hidden class="deck">
-        <button id="mini-collapse" aria-label="Свернуть плеер"><img src="assets/orbi-badge.png" alt="">Плеер<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg></button>
+        <button id="mini-collapse" aria-label="Свернуть плеер">Плеер<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg><span class="orbi-face" aria-hidden="true"></span></button>
         <div class="playing"><img src="assets/alpine.png" alt=""><div><b>Дорога к перевалу</b><span>Полевая запись</span></div></div>
         <div class="duration"><span>01:37</span><input type="range" min="0" max="232" value="97" aria-label="Позиция в примере"><span>03:52</span></div>
         <div class="transport"></div>
@@ -99,40 +106,41 @@
   <div class="eyebrow">Каждый день</div>
   <h2>Под рукой, пока нужно</h2>
   <div class="grid">
-    <article><img loading="lazy" src="assets/player-2.png" alt="Плеер Orbit с обложкой и перемоткой">
+    <article><img loading="lazy" src="assets/player-21.png" alt="Плеер Orbit с обложкой и перемоткой">
         <h3>Настрой звук</h3><p>Прокрути колёсико над островком, чтобы изменить громкость. Нажатие на колёсико ставит трек на паузу.</p></article>
-    <article><img loading="lazy" src="assets/files-2.png" alt="Файлы на временной полке">
+    <article><img loading="lazy" src="assets/files-21.png" alt="Файлы на временной полке">
         <h3>Перенеси файлы</h3><p>Перетащи документы на островок, открой нужное окно и забери их с полки. Оригиналы останутся на месте.</p></article>
-    <article><img loading="lazy" src="assets/system-2.png" alt="Загрузка процессора и оперативной памяти">
+    <article><img loading="lazy" src="assets/system-21.png" alt="Загрузка процессора и оперативной памяти">
         <h3>Проверь нагрузку</h3><p>Взгляни на загрузку процессора и памяти. Заряд ноутбука виден в верхней строке панели.</p></article>
   </div>
 </section>
 <section class="wrap section duo">
   <div><div class="eyebrow">Знакомство</div>
   <h2>Попроси показать</h2>
-  <p>Курсор Орби проведёт по чату. Он покажет, где задать вопрос, выбрать модель и включить действия. Твоей мышью демонстрация не управляет.</p>
+  <p>Открой «…» → «Обзор». Орби превратит кольцо в стрелку и покажет, где задать вопрос, выбрать модель и включить действия. Чтобы закончить обзор, просто начни печатать.</p>
   <p>Нажми <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Пробел</kbd>, чтобы вызвать Орби. Для голоса один раз загрузи русский пакет Vosk. После настройки это сочетание включает запись.</p>
-  <p>В режиме «Действия» модель читает элементы выбранного окна. Проверяй нажатия и текст перед отправкой. Режим экспериментальный. «Стоп» прервёт следующие шаги.</p></div>
-  <a class="tour-art" href="assets/tour-2.gif" aria-label="Открыть анимацию знакомства с Орби"><img loading="lazy" src="assets/tour-2.gif.png" alt="Курсор Орби показывает выбор модели"><span>Смотреть знакомство</span></a>
+  <p>В «Действиях» выбранная модель работает с элементами окна. Сверяй нажатия и текст перед отправкой. Это экспериментальный режим. Кнопка «Стоп» прервёт работу.</p>
+  <a class="underline" href="blog/2.1.0/#states-21">Как меняется Орби во время задачи</a></div>
+  <a class="tour-art" data-replay="Смотреть знакомство" href="assets/tour-21.gif" aria-label="Открыть анимацию знакомства с Орби"><img loading="lazy" width="784" height="540" src="assets/tour-21.gif.png" alt="Курсор Орби показывает выбор модели"><span>Смотреть знакомство</span></a>
 </section>
 <section class="wrap section duo reverse">
   <div><div class="eyebrow">Внешний вид</div><h2>Одна планета вместо часов</h2>
   <p>Оставь только Орби или добавь температуру в выбранном городе. Можно вернуть классические часы и панель плеера. Начальный масштаб 85%.</p>
-  <p>Перетащи островок в удобный угол. Чтобы поменять его вид, нажми правой кнопкой и выбери «Вид».</p></div>
-  <a href="assets/appearance-2.png" aria-label="Увеличить настройки внешнего вида"><img loading="lazy" src="assets/appearance-2.png" alt="Настройки компактной планеты, погоды и часов"></a>
+  <p>Орби переводит взгляд вслед за мышью и иногда моргает. Если хочешь оставить планету неподвижной, нажми правой кнопкой, открой «Вид» и отключи «Движение Орби».</p></div>
+  <a href="assets/appearance-21.png" aria-label="Увеличить настройки внешнего вида"><img loading="lazy" src="assets/appearance-21.png" alt="Настройки компактной планеты, погоды и часов"></a>
 </section>
 <section class="wrap section duo">
   <div><div class="eyebrow">Навыки</div><h2>Одна фраза вместо двух</h2>
   <p>Трижды установи громкость на 20% и запусти таймер на 25 минут. Орби предложит навык. Назови его «Время писать» и вызывай одной фразой.</p>
   <p>На новом компьютере обучение включено. Орби запоминает только поддерживаемые действия. Можно посмотреть шаги, отключить обучение и очистить память.</p></div>
-  <a href="assets/skills-2.png" aria-label="Увеличить настройки навыков"><img loading="lazy" src="assets/skills-2.png" alt="Шаги навыка «Время писать»"></a>
+  <a href="assets/skills-21.png" aria-label="Увеличить настройки навыков"><img loading="lazy" src="assets/skills-21.png" alt="Шаги навыка «Время писать»"></a>
 </section>
 <section class="wrap section duo reverse" id="stream">
   <div><div class="eyebrow">Для стримеров · эксперимент</div><h2>Проверь, что увидят зрители</h2>
   <p>Скажи «Настрой защиту эфира». Выбери одно окно. Орби закроет найденные строки локально средствами Windows. Проверь результат и обведи пропуски мышью.</p>
   <p>В OBS добавь «Захват окна» с точным заголовком «Orbit — Эфир». Монитор и оригинал остаются без защиты. Распознавание может пропустить текст, изображения и QR-коды.</p>
   <a class="underline" href="https://obsproject.com/kb/window-capture-sources">Как добавить источник в OBS</a></div>
-  <a href="assets/shield-2.png" aria-label="Увеличить пример масок"><img loading="lazy" src="assets/shield-2.png" alt="Учебный пример с закрытыми строками в Orbit"></a>
+  <a href="assets/shield-21.png" aria-label="Увеличить пример масок"><img loading="lazy" src="assets/shield-21.png" alt="Учебный пример с закрытыми строками в Orbit"></a>
 </section>
 <section class="section wrap" id="blog">
   <div class="section-head"><h2>Что нового</h2><a class="underline" href="blog/">Все выпуски</a></div>
