@@ -18,7 +18,7 @@ namespace Orbit {
             public Window Output;
             public Image Viewer;
             public ShieldImage Frame;
-            public bool All=true,Paused,Emergency;
+            public bool All=true,Paused,Emergency,SourceLost;
             public double Acquired,Next;
             public string Status="Проверяю первый кадр…";
             public int Revision;
@@ -32,7 +32,7 @@ namespace Orbit {
         void ShieldGuide() {
             if(shield!=null) {
                 var current=shield;
-                Say((current.Paused?"Картинка закрыта. ":current.Output==null?"Предпросмотр включён. ":"Окно для OBS открыто. ")+
+                Say((current.SourceLost?"Источник изменился. Выбери окно заново. ":current.Paused?"Картинка закрыта. ":current.Output==null?"Предпросмотр включён. ":"Окно для OBS открыто. ")+
                     "В трансляции выбери «Захват окна» и строгое совпадение заголовка «"+OutputTitle+"». Исходное окно и монитор остаются без защиты.",
                     SectionButton("Перейти к изображению",Section.Shield),
                     Pick("Остановить показ",delegate {if(shield==current) StopShield();Say("Захват остановлен.");}));
@@ -62,10 +62,20 @@ namespace Orbit {
             if(session.Viewer!=null) session.Viewer.Source=null;
             if(center!=null) center.ShowFrame();
         }
-        void CoverShield() {
-            if(shield==null) return;
-            shield.Paused=true;
-            AdvanceShield(shield,"Кадр скрыт. Захват на паузе.");
+        void CoverShield(bool lost=false) {
+            var s=shield;
+            if(s==null || s.SourceLost || s.Paused && !lost) return;
+            shieldTimer.Stop();
+            s.SourceLost=lost;s.Paused=true;
+            AdvanceShield(s,lost?CaptureSource.Stale:"Кадр скрыт. Захват на паузе.");
+            if(center!=null) center.RefreshShield();
+        }
+        void ResumeShield(Shield s) {
+            if(s!=shield || !s.Paused || s.SourceLost) return;
+            if(!s.Source.Valid()) {CoverShield(true);return;}
+            if(s.Output!=null && s.Output.WindowState==WindowState.Minimized) s.Output.WindowState=WindowState.Normal;
+            s.Paused=false;AdvanceShield(s,"Снова проверяю…");
+            shieldTimer.Start();
             if(center!=null) center.RefreshShield();
         }
         void StopShield() {
@@ -109,6 +119,7 @@ namespace Orbit {
             var s=shield;
             if(s==null || s.Paused || checking) return;
             if(s.Output==null && (center==null || !center.IsVisible || center.WindowState==WindowState.Minimized)) {StopShield();return;}
+            if(!s.Source.Valid()) {CoverShield(true);return;}
             if(s.Frame!=null && Now-s.Acquired>=2) {
                 AdvanceShield(s,"Кадр задержался. Изображение скрыто до следующей проверки.");
             }
@@ -124,13 +135,15 @@ namespace Orbit {
             try {
                 var verified=await Task.Run(()=>Masker.Snapshot(source,maskAll,masks,token.Token),token.Token);
                 if(shield!=s || id!=s.Revision || token.IsCancellationRequested || s.Paused) return;
-                if(Now-startedAt>1.95 || !source.Valid()) throw new InvalidDataException(CaptureSource.Stale);
+                if(!source.Valid()) {CoverShield(true);return;}
+                if(Now-startedAt>1.95) throw new InvalidDataException("Проверка заняла больше двух секунд. Кадр скрыт.");
                 s.Frame=verified;s.Acquired=startedAt;
                 s.Status="Масок "+verified.Count+"   ·   обработка "+verified.TimeMs.ToString("0")+" мс";
                 if(s.Viewer!=null) s.Viewer.Source=verified.Masked;
                 if(center!=null) center.ShowFrame();
             } catch(Exception error) {
                 if(shield!=s || id!=s.Revision || token.IsCancellationRequested) return;
+                if(error is InvalidDataException && error.Message==CaptureSource.Stale) {CoverShield(true);return;}
                 AdvanceShield(s,error is InvalidDataException?error.Message:"Не удалось проверить изображение. Кадр скрыт.");
             } finally {
                 s.Work=null;token.Dispose();readingFrame=false;

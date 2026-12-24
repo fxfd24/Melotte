@@ -137,7 +137,7 @@ namespace Orbit {
         }
         void MediaChanged() {
             RefreshMusic();
-            SyncQuick(media.Available,media.Playing,media.Cover,media.Title,media.Artist.Length>0?media.Artist:media.SourceName);
+            SyncQuick(media.Available,media.Playing,media.Cover,media.Title,media.Artist.Length>0?media.Artist:media.SourceName,media.Paused);
             if (trackBanner && media.Cover!=null)
                 bannerIcon.Child=new Image {Source=media.Cover,Stretch=Stretch.UniformToFill,Clip=new RectangleGeometry(new Rect(0,0,40,40),10,10)};
             if (peekDeadline>0 && media.Available) Switch(Page.Music);

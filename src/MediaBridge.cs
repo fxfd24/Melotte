@@ -49,6 +49,7 @@ namespace Orbit
         public bool Connected { get { return manager != null; } }
         public bool Available { get { return session != null; } }
         public bool Playing { get; private set; }
+        public bool Paused { get; private set; }
         public bool CanSeek { get; private set; }
         public string Title { get; private set; }
         public string Artist { get; private set; }
@@ -192,6 +193,7 @@ namespace Orbit
                     position = Position;
                     stamp = Stopwatch.GetTimestamp();
                     Playing = info != null && info.PlaybackStatus == Status.Playing;
+                    Paused = info != null && info.PlaybackStatus == Status.Paused;
                     speed = Playing ? (info.PlaybackRate ?? 1.0) : 0;
                     if (Double.IsNaN(speed) || Double.IsInfinity(speed)) speed = 1;
                     CanSeek = false;
@@ -340,7 +342,7 @@ namespace Orbit
             Cover = null;
             reportedPosition = null;
             position = Duration = speed = 0;
-            CanSeek = Playing = false;
+            CanSeek = Playing = Paused = false;
         }
 
         private void Disconnect()

@@ -8,6 +8,8 @@ using System.Windows.Media;
 namespace Orbit {
     partial class Island {
         void MusicGuide(string input) {
+            if(Regex.IsMatch(input,"винил|пластинк|внутри круж|внутри круг|вид круга|вместо обложк|дизайн круг|стиль круг")) {DiscChoice();return;}
+            if(Regex.IsMatch(input,"после пауз|при пауз|на паузе|паузе остав|остав.+пауз")) {PauseChoice();return;}
             bool onHover=Regex.IsMatch(input,"удерж|задерж|навед|разворач");
             if(Regex.IsMatch(input,"кнопк|управлен|стрелк")) {
                 Tweak("Управление при наведении","Покажу стрелки и паузу в узкой панели. Плеер по клику на обложку.",
@@ -24,6 +26,7 @@ namespace Orbit {
             Say("Как показывать музыку? В круге останется обложка с ходом трека. В волне добавлю индикатор громкости. Строка всегда показывает название.",
                 NextChoice("Короткий режим",ShortMusic),
                 NextChoice("Выбрать вид",MusicStyles),
+                NextChoice("Вид круга и поведение на паузе",DiscMenu),
                 NextChoice("Кнопки и удержание",MusicButtons),
                 SectionButton("Сравнить варианты",Section.Player));
         }
@@ -35,8 +38,26 @@ namespace Orbit {
                 Menu("Название в начале трека","tracks"),
                 SectionButton("Все настройки музыки",Section.Player));
         }
+        void DiscMenu() {
+            Say("Что показывать в круге и после паузы?",
+                NextChoice("Вид круга",DiscChoice),NextChoice("Поведение на паузе",PauseChoice),
+                SectionButton("Все настройки музыки",Section.Player));
+        }
+        void DiscChoice() {
+            Say("Что оставить в круге во время музыки? Снаружи останется кольцо прогресса.",
+                CoverNames.Select((label,i)=>ChangeButton(label,delegate{prefs.MusicLook=0;prefs.CoverStyle=i;},
+                    "Поставил «"+label+"». Выбор можно поменять в разделе «Музыка».",true)).ToArray());
+        }
+        void PauseChoice() {
+            Say("Что оставить на экране, когда ты ставишь музыку на паузу?",
+                ChangeButton("Вернуть обычный вид",delegate{prefs.KeepPaused=false;},
+                    "После паузы верну обычный вид островка.",true),
+                ChangeButton("Оставить мини-плеер",delegate{
+                    if(prefs.MusicLook==3) prefs.MusicLook=0;prefs.KeepPaused=true;
+                },"Оставлю музыкальный вид на время паузы. Когда плеер закроется, верну обычный вид.",true));
+        }
         void ShortMusic() {
-            Say("Покажу название в начале трека и свернусь до обложки в круге. При наведении сразу появятся кнопки. Как долго оставлять название?",
+            Say("Покажу название в начале трека и свернусь до круга. При наведении сразу появятся кнопки. Как долго оставлять название?",
                 IntroChoice(0),IntroChoice(1),IntroChoice(2),IntroChoice(-1));
         }
         Choice IntroChoice(int id) {
@@ -44,10 +65,10 @@ namespace Orbit {
                 prefs.MusicLook=0;prefs.HoverTitle=false;prefs.QuickMusic=true;
                 prefs.ShowTrack=id>=0;if(id>=0) prefs.TrackIntro=id;
                 if(trackBanner) ClearBanner();
-            },"Включил круг с обложкой. При наведении появятся кнопки. Нажми на обложку, чтобы открыть плеер.",true);
+            },"Включил короткий режим. При наведении появятся кнопки. Нажми на обложку, чтобы открыть плеер.",true);
         }
         void MusicStyles() {
-            Say("Выбери один из четырёх вариантов. После паузы вернётся обычный вид островка.",
+            Say("Выбери один из четырёх вариантов. Поведение на паузе можно выбрать отдельно.",
                 MusicLooks.Select((label,i)=>ChangeButton(label,delegate {prefs.MusicLook=i;},"Выбрано «"+label+"».",true)).ToArray());
         }
         void MusicDelay() {
@@ -71,10 +92,9 @@ namespace Orbit {
                 backdrop.BorderBrush=on?cyan:line;backdrop.BorderThickness=new Thickness(on?1.5:1);
                 var art=host.CoverDemo;
                 if(id==0) {
-                    UI.Panel(c,50,24,54,54,27,UI.Dark);
-                    UI.Picture(c,art,53,27,48,24);
-                    var dot=UI.Panel(c,79,51,23,23,11,UI.Dark);
-                    dot.Child=UI.Icon("pause",13,cyan);dot.Padding=new Thickness(5);
+                    var circle=UI.Panel(c,50,24,54,54,27,UI.Dark);
+                    circle.BorderBrush=cyan;circle.BorderThickness=new Thickness(1.7);
+                    MusicFace(UI.Box(c,55,29,44,44),host.prefs.CoverStyle,art,cyan,Model.Neural(host.BrainKey));
                 } else if(id==1) {
                     UI.Panel(c,29,25,96,50,25,UI.Dark);
                     UI.Picture(c,art,35,31,38,14);
@@ -105,23 +125,25 @@ namespace Orbit {
             }
             void PlayerPage() {
                 var p=host.prefs;
-                Heading("Музыка","Как выглядит островок во время воспроизведения? Пауза вернёт обычный вид.");
+                Heading("Музыка","Выбери вид островка во время музыки. Пример вверху меняется вместе с настройками.");
                 for(int i=0;i<4;i++) MusicStyle(i);
-                var settings=Card(body,172,212);
-                MusicOption(settings,15,"Название в начале",new[]{"2 с","4 с","6 с","Выкл."},p.ShowTrack?p.TrackIntro:3,
+                var settings=Card(body,172,285);
+                MusicOption(settings,12,"Внутри круга",CoverNames,p.CoverStyle,
+                    v=>{p.MusicLook=0;p.CoverStyle=v;},p.MusicLook==0);
+                MusicOption(settings,57,"Название в начале",new[]{"2 с","4 с","6 с","Выкл."},p.ShowTrack?p.TrackIntro:3,
                     delegate(int v){p.ShowTrack=v!=3;if(p.ShowTrack) p.TrackIntro=v;},p.MusicLook!=2);
-                MusicOption(settings,63,"Кнопки при наведении",new[]{"Показывать","Скрыть"},p.QuickMusic?0:1,v=>p.QuickMusic=v==0);
-                MusicOption(settings,111,"Раскрыть плеер",DwellNames,p.PlayerDwell,v=>p.PlayerDwell=v,p.QuickMusic);
-                MusicOption(settings,159,"Название при наведении",new[]{"Показывать","Скрыть"},p.MusicLook==2 || p.HoverTitle?0:1,
+                MusicOption(settings,102,"Кнопки при наведении",new[]{"Показывать","Скрыть"},p.QuickMusic?0:1,v=>p.QuickMusic=v==0);
+                MusicOption(settings,147,"Раскрыть плеер",DwellNames,p.PlayerDwell,v=>p.PlayerDwell=v,p.QuickMusic);
+                MusicOption(settings,192,"Название при наведении",new[]{"Показывать","Скрыть"},p.MusicLook==2 || p.HoverTitle?0:1,
                     v=>p.HoverTitle=v==0,p.QuickMusic && p.MusicLook!=2);
-                var help=Card(body,397,156);
+                MusicOption(settings,237,"На паузе",new[]{"Обычный вид","Оставить плеер"},p.KeepPaused?1:0,v=>p.KeepPaused=v==1,p.MusicLook!=3);
+                var help=Card(body,469,87);
                 UI.Put(help,UI.Icon("pointer",22,cyan),18,17);
-                UI.Text(help,"Попробуй навести мышь",51,15,559,17.4,UI.White,true);
-                Paragraph(help,20,48,600,94,!p.QuickMusic?
-                    "Компактное управление выключено. Клик по Орби откроет чат. Плеер по-прежнему доступен через «Виджеты».":
-                    "Нажимай кнопки, чтобы переключать треки и ставить на паузу. "+(p.PlayerDwell==3?
-                    "Нажми на обложку, чтобы раскрыть плеер.":"Задержи указатель над обложкой на "+DwellNames[p.PlayerDwell]+". Подсветка подскажет, когда раскроется плеер.")+
-                    "\nКлик по планете по-прежнему открывает чат.",14.6);
+                Paragraph(help,53,13,570,68,!p.QuickMusic?
+                    "Компактное управление выключено. Щелчок по Орби откроет чат. Плеер доступен через «Виджеты».":
+                    "Наведи мышь для паузы и смены трека. "+(p.PlayerDwell==3?
+                    "Нажми на обложку для полного плеера.":"Задержись над обложкой на "+DwellNames[p.PlayerDwell]+" для полного плеера.")+
+                    " Щелчок по планете откроет чат.",14.6);
             }
         }
     }

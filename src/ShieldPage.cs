@@ -85,14 +85,11 @@ namespace Orbit {
                     if(s.All && !Confirm("Выборочный режим ищет почту, телефоны, адреса и поля паролей. Он может пропустить личные данные. Проверь маски перед показом. Переключиться?","Скрывать только возможные секреты?")) return;
                     s.All=!s.All;host.AdvanceShield(s,"Повторно проверяю текст…");RefreshShield();
                 },false,s.All?cyan:amber,38).IsEnabled=!s.Paused && s.Output==null;
-                Btn(body,277,379,171,s.Paused?"Возобновить":"Скрыть кадр",delegate {
-                    if(s!=host.shield) return;
-                    if(!s.Paused) host.CoverShield();
-                    else {
-                        if(s.Output!=null && s.Output.WindowState==WindowState.Minimized) s.Output.WindowState=WindowState.Normal;
-                        s.Paused=false;host.AdvanceShield(s,"Снова проверяю…");RefreshShield();
-                    }
-                },false,amber,38);
+            Btn(body,277,379,171,s.SourceLost?"Выбрать заново":s.Paused?"Возобновить":"Скрыть кадр",delegate {
+                if(s!=host.shield) return;
+                if(s.SourceLost) {host.StopShield();ShieldWindows();return;}
+                if(s.Paused) host.ResumeShield(s);else host.CoverShield();
+            },false,amber,38);
                 Btn(body,460,379,180,"Остановить",host.StopShield,false,UI.White,38);
                 Paragraph(body,3,428,630,56,"Обведи мышью всё, что я пропустил. Маски закреплены на месте и не следуют за текстом при прокрутке. Проверь кадр в OBS перед эфиром.",13.8);
                 if(s.Output==null) openBroadcast=Btn(body,0,490,261,"Открыть окно для OBS",delegate{

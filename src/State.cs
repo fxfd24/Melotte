@@ -22,6 +22,8 @@ namespace Orbit {
         public bool QuickMusic = true;
         public bool HoverTitle;
         public int MusicLook;
+        public int CoverStyle;
+        public bool KeepPaused;
         public int PlayerDwell = 1;
         public int TrackIntro = 1;
         public bool Private = true;
@@ -48,6 +50,7 @@ namespace Orbit {
                 if (p.Scale<0 || p.Scale>=3) p.Scale=0;
                     if (p.Appearance<0 || p.Appearance>2) p.Appearance=0;
                     if (p.MusicLook<0 || p.MusicLook>3) p.MusicLook=0;
+                    if (p.CoverStyle<0 || p.CoverStyle>=3) p.CoverStyle=0;
                     if (p.PlayerDwell<0 || p.PlayerDwell>3) p.PlayerDwell=1;
                     if (p.TrackIntro<0 || p.TrackIntro>2) p.TrackIntro=1;
                     if(p.WeatherCity==null || p.WeatherCity.Length>116 || String.IsNullOrWhiteSpace(p.WeatherCity) ||

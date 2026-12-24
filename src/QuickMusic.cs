@@ -10,11 +10,12 @@ namespace Orbit {
         // Only a pointer over the album/title arms the dwell. Transport buttons
         // never start a timer, even when the user leaves the pointer on pause.
         static readonly string[] MusicLooks={"Круг","Волна","Строка","Обычный вид"};
+        static readonly string[] CoverNames={"Обложка","Винил","Орби"};
         static readonly string[] DwellNames={"0,5 с","0,9 с","1,5 с","По клику"};
         static readonly double[] DwellSeconds={.5,.9,1.5,0};
         static readonly double[] IntroSeconds={2,4,6};
         const double QuickWidth=366,QuickHeight=60;
-        Canvas recordBadge,quickStrip,quickFace,quickInfo,quickKeys;
+        Canvas recordBadge,discFace,quickStrip,quickFace,quickInfo,quickKeys;
         Meter coverWave;
         System.Windows.Shapes.Path recordArc;
         int arcMark=-1;
@@ -23,16 +24,20 @@ namespace Orbit {
         TextBlock briefTitle,briefArtist,quickTitle,quickArtist;
         Button quickPlay,quickInfoButton;
         readonly DispatcherTimer dwellTimer=new DispatcherTimer(DispatcherPriority.Input);
-        bool quick,recordVisible;
+        bool quick,recordVisible,recordPaused;
+        bool? showingPlay;
+        Point enteredAt;
         int previousMusicLook=-1;
         double quickLeave,dwellStart,quickIntroUntil;
         // Keep a consistent media snapshot while Windows updates metadata and artwork independently.
         bool HasSession,recordPlaying;
         string recordName="",recordBy="";
         ImageSource recordArt;
-        void SyncQuick(bool ready,bool playing,ImageSource art,string title,string who) {
+        void SyncQuick(bool ready,bool playing,ImageSource art,string title,string who,bool paused=true) {
             recordName=title??"";recordBy=who??"";recordArt=art;
-            HasSession=ready && (playing || recordName.Length!=0);recordPlaying=ready && playing;
+            recordPlaying=ready && playing;
+            recordPaused=ready && !playing && paused && recordName.Length!=0;
+            HasSession=recordPlaying || recordPaused;
             if(!recordPlaying) {
                 quickIntroUntil=0;
                 if(trackBanner) ClearBanner();
@@ -58,13 +63,39 @@ namespace Orbit {
                     (int)(image.PixelWidth*.475),0,image.PixelHeight,image.PixelHeight));
             }
         }
+        // The circular face is shared between the real player and the settings preview.
+        // Paused is a state, so its icon is never painted over a playing track.
+        static Image MusicFace(Canvas host,int style,ImageSource art,Brush colour,bool universe) {
+            if(style==0) return UI.Picture(host,art,0,0,44,22);
+            if(style==2) {
+                var planet=UI.Put(host,new Orbi(true),-.5,5.5);
+                planet.RenderTransform=new ScaleTransform(.75,.75);
+                planet.Set(universe,Orbi.Mood.Ready,false);
+                return null;
+            }
+            var disk=new LinearGradientBrush {StartPoint=new Point(.1,.14),EndPoint=new Point(.9,.86)};
+            string[] tones={"#151927","#525C78","#1E2439","#101522","#394057","#111520"};
+            for(int i=0;i<tones.Length;i++) disk.GradientStops.Add(new GradientStop(
+                (Color)ColorConverter.ConvertFromString(tones[i]),i*.2));
+            disk.Freeze();
+            UI.Panel(host,0,0,44,44,22,disk);
+            for(int ring=1;ring<13;ring+=3) {
+                double d=44-ring*2;
+                var groove=UI.Panel(host,ring,ring,d,d,d*.5,UI.Clear);
+                groove.BorderBrush=Artwork.Ink("#76B8C6DA");groove.BorderThickness=new Thickness(.52);
+            }
+            UI.Panel(host,13,13,18,18,9,colour);
+            UI.Panel(host,19,19,6,6,3,UI.Dark);
+            return null;
+        }
         void MakeQuick() {
-            quick=false;quickLeave=0;recordVisible=false;previousMusicLook=-1;
+            quick=false;quickLeave=dwellStart=quickIntroUntil=0;recordVisible=false;previousMusicLook=-1;showingPlay=null;
             dwellTimer.Stop();dwellTimer.Tick-=MusicDwell;dwellTimer.Tick+=MusicDwell;
             recordBadge=UI.Box(compact,0,0,245,52);
             recordBadge.IsHitTestVisible=false;
             var fallback=CoverDemo;
-            roundCover=UI.Picture(recordBadge,fallback,4,4,44,22);
+            discFace=UI.Box(recordBadge,4,4,44,44);
+            roundCover=MusicFace(discFace,prefs.CoverStyle,fallback,Accent,Model.Neural(BrainKey));
             recordArc=UI.Put(recordBadge,new System.Windows.Shapes.Path {Stroke=Accent,StrokeThickness=2.2,
                 StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round},0,0);
             arcMark=-1;
@@ -93,7 +124,8 @@ namespace Orbit {
             quickArtist=UI.Text(quickInfo,"",53,25,91,12.3,sideInk);
             quickProgress=UI.Panel(quickInfo,53,45,0,2.4,1.2,Accent);
             quickInfoButton=UI.Button(quickInfo,0,0,150,50,"","Открыть плеер",delegate{OpenMusic(false);},null,17);
-            quickInfoButton.MouseEnter+=delegate {BeginMusicDwell();};
+            quickInfoButton.MouseEnter+=delegate {MaybeDwell();};
+            quickInfoButton.MouseMove+=delegate {MaybeDwell();};
             quickInfoButton.MouseLeave+=delegate {ResetMusicDwell();};
             quickInfoButton.PreviewMouseDown+=delegate {ResetMusicDwell();};
 
@@ -105,10 +137,13 @@ namespace Orbit {
         }
         void ArrangeKeys() {
             // Keep the planet under the pointer for left, centre and right docking.
-            bool right=prefs.Anchor>=.72,mid=prefs.Anchor>.28 && !right;
+            bool right=prefs.Anchor>=.845,mid=prefs.Anchor>.155 && !right;
             Canvas.SetLeft(quickFace,right?305:mid?155:3);
-            Canvas.SetLeft(quickInfo,right?152:mid?6:62);
-            Canvas.SetLeft(quickKeys,right?8:220);
+            // In the transition to the right edge, the former disc can be
+            // under the next-track button. Keep the keys on the far side.
+            bool keysLeft=right || mid && prefs.Anchor>.78;
+            Canvas.SetLeft(quickInfo,right?152:mid?(keysLeft?213:6):62);
+            Canvas.SetLeft(quickKeys,keysLeft?8:220);
         }
         void SkipMusic(int direction) {
             if(!quick || checking || !HasSession) return;
@@ -122,8 +157,11 @@ namespace Orbit {
             quickTitle.Text=title.Length>0?title:"Плеер";
             quickArtist.Text=who.Length>0?who:playing?"Играет":"На паузе";
             quickCover.Source=art??night;
-            quickPlay.Content=UI.Icon(playing?"pause":"play",22,UI.Dark);
-            UI.Name(quickPlay,playing?"Пауза":"Продолжить");
+            if(showingPlay!=playing) {
+                showingPlay=playing;
+                quickPlay.Content=UI.Icon(playing?"pause":"play",22,UI.Dark);
+                UI.Name(quickPlay,playing?"Пауза":"Продолжить");
+            }
             UI.Name(quickInfoButton,(prefs.PlayerDwell==3?"Открыть плеер":"Задержи курсор или нажми, чтобы открыть плеер")+
                 (title.Length==0?"":"\n"+title));
             ToolTipService.SetInitialShowDelay(quickInfoButton,1750);
@@ -138,6 +176,7 @@ namespace Orbit {
             if(quick || !CanPeek) return;
             if(trackBanner) ClearBanner();
             hoverDeadline=0;quick=true;
+            if(!checking) enteredAt=Mouse.GetPosition(stage);
             ArrangeKeys();
             FillQuick(recordPlaying,recordArt,recordName,recordBy);
             Retarget();
@@ -153,7 +192,7 @@ namespace Orbit {
             else if(surface.IsMouseOver && CanPeek) QuickEnter();
         }
         bool ShowRecord() {
-            bool show=recordPlaying && prefs.MusicLook<3 && !(prefs.Appearance==2 && (countdown.Running || stopwatch.Running));
+            bool show=(recordPlaying || recordPaused && prefs.KeepPaused) && prefs.MusicLook<3 && !(prefs.Appearance==2 && (countdown.Running || stopwatch.Running));
             if(show) {
                 FillRecord(prefs.MusicLook,recordArt,recordName,recordBy);
                 if(prefs.MusicLook==0 && !expanded && !quick && !hasBanner) DrawProgress(media.Duration>0?media.Position/media.Duration:0);
@@ -168,15 +207,23 @@ namespace Orbit {
         }
         void FillRecord(int style,ImageSource cover,string title,string artist) {
             var art=cover??night;
-            if(roundCover.Source!=art) roundCover.Source=wideCover.Source=art;
+            if(roundCover!=null && roundCover.Source!=art) roundCover.Source=art;
+            if(wideCover.Source!=art) wideCover.Source=art;
+            UI.Show(recordDot,recordPaused && style<2);
+            if(recordPaused) {
+                Canvas.SetLeft(recordDot,style==1?60:26);
+                Canvas.SetTop(recordDot,style==1?16:26);
+            }
+            UI.Show(coverWave,style!=0 && !recordPaused);
             if(briefTitle.Text!=title) briefTitle.Text=title;
+            if(recordPaused) artist="На паузе";
             if(briefArtist.Text!=artist) briefArtist.Text=artist;
             if(recordVisible && previousMusicLook==style) return;
             previousMusicLook=style;recordVisible=true;
             UI.Show(smallMeter,false);UI.Show(smallPlanet,false);UI.Show(weatherLabel,false);
             UI.Show(smallArt,false);UI.Show(compactText,false);UI.Show(recordBadge,true);
-            UI.Show(wideCover,style!=0);UI.Show(roundCover,style==0);
-            UI.Show(recordArc,style==0);UI.Show(recordDot,style==0);UI.Show(coverWave,style!=0);
+            UI.Show(wideCover,style!=0);UI.Show(discFace,style==0);
+            UI.Show(recordArc,style==0);
             UI.Show(briefTitle,style==2);UI.Show(briefArtist,style==2);
             Canvas.SetLeft(coverWave,style==1?57:214);
             compact.Width=style==0?52:style==1?97:252;compact.Height=52;
@@ -202,6 +249,12 @@ namespace Orbit {
             QuickExit(false);
             OpenPanel(Page.Music);
             hoverOpened=hover;
+        }
+        // Revealing the strip can move the cover under a stationary mouse.
+        // Only deliberate movement onto it should open the full window.
+        void MaybeDwell() {
+            if(!quick || checking || dwellTimer.IsEnabled || prefs.PlayerDwell==3) return;
+            if((Mouse.GetPosition(stage)-enteredAt).LengthSquared>=9) BeginMusicDwell();
         }
         void BeginMusicDwell() {
             ResetMusicDwell();

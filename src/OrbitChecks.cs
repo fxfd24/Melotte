@@ -16,6 +16,7 @@ namespace Orbit {
             CheckChats();
             CheckMasking();
             CheckMusicModes();
+            CheckDiscStyles();
             CheckOnboarding();
             CheckAnswers();
         }
@@ -93,6 +94,18 @@ namespace Orbit {
             try {Masker.Snapshot(source,true,new Box[0],token);}
             catch(OperationCanceledException) {cancelled=true;}
             Assert(cancelled && shield==null && !shieldTimer.IsEnabled,"No background capture");
+            var preview=shield=new Shield {Source=source,Frame=new ShieldImage(null,1,1),Work=new CancellationTokenSource()};
+            CoverShield();
+            Assert(preview.Paused && !preview.SourceLost && preview.Frame==null && preview.Work.IsCancellationRequested &&
+                !shieldTimer.IsEnabled,"Cover clears visible data and cancels in-flight OCR");
+            preview.Work.Dispose();preview.Work=null;
+            ResumeShield(preview);
+            Assert(!preview.Paused && shieldTimer.IsEnabled && preview.Frame==null,"Resume waits for another verified frame");
+            CoverShield(true);
+            ResumeShield(preview);CoverShield();
+            Assert(preview.SourceLost && preview.Paused && !shieldTimer.IsEnabled && preview.Status==CaptureSource.Stale,
+                "A lost source cannot resume automatically or through the pause action");
+            StopShield();
             // Hosted images don't necessarily have any Windows OCR language.
             if(Masker.Engine()!=null) {
                 var frame=Masker.Snapshot(source,true,new[]{fixedMask},CancellationToken.None);
@@ -141,6 +154,48 @@ namespace Orbit {
             Assert(!quick && !recordVisible,"Media session ended");
             prefs.MusicLook=0;
         }
+        void CheckDiscStyles() {
+            ClosePanel();
+            var art=CoverDemo;
+            prefs.MusicLook=0;prefs.KeepPaused=true;
+            SyncQuick(true,true,art,"Полюс","Автор");
+            ClearBanner();
+            foreach(int style in new[]{0,1,2}) {
+                prefs.CoverStyle=style;Rebuild();DrawProgress(.67);
+                Assert(recordVisible && width.Target==52 && (roundCover!=null)==(style==0),"Selected face");
+                Assert(recordDot.Visibility!=Visibility.Visible,"No pause glyph over playing track");
+                Snapshot(new[]{"disc-clean","vinyl","planet-player"}[style]);
+                SyncQuick(true,false,art,"Полюс","Автор",true);
+                Assert(recordVisible && recordDot.Visibility==Visibility.Visible,"Paused indicator");
+                if(style==0) Snapshot("disc-paused");
+                SyncQuick(true,true,art,"Полюс","Автор");
+                Assert(!trackBanner && recordDot.Visibility!=Visibility.Visible,"Resuming the same track");
+            }
+            prefs.CoverStyle=0;Rebuild();
+            foreach(double x in new[]{0,.5,1}) {
+                prefs.Anchor=x;prefs.Bottom=x>0;
+                RefreshClock();Settle();
+                double center=Canvas.GetLeft(surface)+width.Value*.5;
+                QuickEnter();Settle();
+                double planet=Canvas.GetLeft(surface)+Canvas.GetLeft(quickFace)+quickFace.Width*.5;
+                Assert(Math.Abs(center-planet)<6 && Canvas.GetLeft(quickKeys)>=0 &&
+                    Canvas.GetLeft(quickKeys)+quickKeys.Width<=QuickWidth,"Anchor keeps the mascot at hand");
+                Snapshot(x==0?"transport-left":x==1?"transport-right":"transport-center");
+                QuickExit(true);Settle();
+            }
+            foreach(double x in new[]{.16,.19,.22,.78,.79,.80,.83,.844,.845,.87,.913}) {
+                prefs.Anchor=x;Settle();
+                double previous=Canvas.GetLeft(surface)+width.Value*.5;
+                QuickEnter();Settle();
+                double keys=Canvas.GetLeft(surface)+Canvas.GetLeft(quickKeys);
+                Assert(keys>previous+26 || keys+quickKeys.Width<previous-26,"No transport button under the old circle");
+                QuickExit(true);Settle();
+            }
+            prefs.Bottom=false;prefs.Anchor=.5;
+            SyncQuick(true,false,art,"Полюс","Автор",false);
+            Assert(!HasSession && !recordVisible,"A stopped player cannot leave a permanent badge");
+            SyncQuick(false,false,null,"","");prefs.KeepPaused=false;Rebuild();
+        }
         void CheckAnswers() {
             prefs.Brain="mini";prefs.Bottom=false;prefs.Anchor=.5;prefs.Hover=false;
             NewChat();OpenPanel(Page.Agent);EditCommand();
@@ -166,6 +221,11 @@ namespace Orbit {
             Assert(prefs.QuickMusic,"Restore quick controls");
             Request("Включи название при наведении");Request("Включи");
             Assert(prefs.HoverTitle,"Hover caption");
+            NewChat();Request("Хочу винил вместо обложки");Request("Пластинка");
+            Assert(prefs.MusicLook==0 && prefs.CoverStyle==1,"Disc style in chat");
+            Request("Оставь плеер на паузе");Request("Оставь плеер");
+            Assert(prefs.KeepPaused,"Keep on pause by voice");
+            prefs.KeepPaused=false;prefs.CoverStyle=0;
             NewChat();Request("Настрой защиту эфира");Request("Да");
             Assert(shield==null && choices.Count==3,"Yes never grants a screen capture");
             NewChat();Request("Погода");Request("Указать город");Request("Казань");

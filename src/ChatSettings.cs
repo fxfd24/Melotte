@@ -42,7 +42,7 @@ namespace Orbit {
                 Pick("Применить",delegate{
                     prefs.Scale=0;prefs.Appearance=0;prefs.Bottom=true;prefs.Anchor=1;
                     prefs.Hover=work;prefs.Private=true;ClearNotice();
-                    if(!work) {prefs.ShowVolume=prefs.ShowTrack=prefs.HoverTitle=false;prefs.MusicLook=3;ClearBanner();}
+                    if(!work) {prefs.ShowVolume=prefs.ShowTrack=prefs.HoverTitle=prefs.KeepPaused=false;prefs.MusicLook=3;ClearBanner();}
                     WeatherChanged();Rebuild();
                     if(work) Say("Готово. Чтобы открыть чат, наведи мышь на планету. Ещё что-то поменять?",
                         Menu("Погода вместо часов","weather"),Menu("Цвет","colour"),Menu("Режим работы","lite"));

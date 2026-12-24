@@ -134,6 +134,29 @@ namespace Orbit {
             }
             EndTour();ClosePanel();
         }
+        void WriteLooks(string docs) {
+            var badges=new BitmapSource[CoverNames.Length];
+            prefs.ShowTrack=false;prefs.MusicLook=0;prefs.KeepPaused=false;
+            SyncQuick(true,true,CoverDemo,"Полюс","Автор");
+            for(int i=0;i<badges.Length;i++) {
+                prefs.CoverStyle=i;Rebuild();Settle();DrawProgress(.68);
+                badges[i]=View(5);
+            }
+            SavePng(Paint(760,248,2,delegate(DrawingContext dc) {
+                dc.PushClip(new RectangleGeometry(new Rect(0,0,760,248),21,21));
+                Backdrop(dc,760,314,1);
+                dc.Pop();
+                for(int i=0;i<badges.Length;i++) {
+                    int cx=150+230*i;
+                    for(int j=1;j<=16;j++) dc.DrawEllipse(Artwork.Ink("#0901020A"),null,new Point(cx,105),56+j,56+j);
+                    dc.DrawImage(badges[i],new Rect(cx-59,39,118,118));
+                    var font=new Typeface(new FontFamily("Segoe UI"),FontStyles.Normal,FontWeights.SemiBold,FontStretches.Normal);
+                    var name=new FormattedText(CoverNames[i],Russian,FlowDirection.LeftToRight,font,21,Artwork.Ink("#F8F9FF"),1);
+                    dc.DrawText(name,new Point(cx-name.Width*.5,181));
+                }
+            }),Path.Combine(docs,"looks-2.png"));
+            SyncQuick(false,false,null,"","");
+        }
         void WriteMusic(string rootPath) {
             var backdrop=Paint(760,460,1,dc=>Backdrop(dc,760,460,0));
             prefs.MusicLook=0;prefs.HoverTitle=false;prefs.TrackIntro=0;prefs.ShowTrack=prefs.QuickMusic=true;
@@ -246,6 +269,7 @@ namespace Orbit {
             shield=null;current.Close();
             WriteTour(rootPath);
             WriteMusic(rootPath);
+            WriteLooks(docs);
         }
     }
 }
