@@ -87,8 +87,8 @@ namespace Orbit {
             // A model's description of an action never controls the approval policy.
             if(Op==Operation.Wait || Op==Operation.Up || Op==Operation.Down) return false;
             if(Op==Operation.Type && Item.Search && !Item.Visual && String.IsNullOrEmpty(Item.Value) &&
-                Regex.IsMatch(Argument,@"^[\p{L}\d][\p{L}\d -]{1,39}$") &&
-                goal.IndexOf(Argument,StringComparison.OrdinalIgnoreCase)>=0) return false;
+                Regex.IsMatch(Argument,@"^[\p{L}\d][\p{L}\d-]{1,39}$") &&
+                Regex.IsMatch(goal,@"(?<![\p{L}\d])"+Regex.Escape(Argument)+@"(?:у|ом|е|а|ой|ю|ем)?(?![\p{L}\d])",RegexOptions.IgnoreCase)) return false;
             if(Op==Operation.Click && Item.Selectable && !Item.Selected && !Item.Visual &&
                 Regex.IsMatch(Item.Name,@"^[\p{L}\d][\p{L}\d -]{2,45}$") &&
                 Regex.IsMatch(goal,@"(?<![\p{L}\d])"+Regex.Escape(Item.Name)+@"(?:у|ом|е|а|ой|ю|ем)?(?![\p{L}\d])",RegexOptions.IgnoreCase) &&
@@ -116,9 +116,10 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
             return a.Length<2?0:a.Split(' ').Where(w=>w.Length>=3 && b.Contains(w)).Sum(w=>w.Length);
         }
         readonly string request;
+        readonly HashSet<string> candidates=new HashSet<string>();
         // A data item is not a command. Rank it against user-supplied words, independently of
         // the model or application. Inflection only helps find candidates; it never grants consent.
-        static int MatchRow(string name,string normalized) {
+        int MatchRow(string name,string normalized) {
             string label=Mini.Clean(name??"");
             if(label.Length==0) return 0;
             if(normalized.Contains(" "+label+" ")) return label.Length;
@@ -126,8 +127,9 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
             foreach(var word in label.Split(' ').Where(s=>s.Length>=2).Distinct().Take(8)) {
                 if(normalized.Contains(" "+word+" ")) {points+=word.Length;continue;}
                 string stem=Regex.Replace(word,@"[аяьй]$","");
-                if(stem.Length>=2 && Regex.IsMatch(normalized,@" "+Regex.Escape(stem)+@"(?:а|у|е|ом|ю|ем|ой|и|ы|я|ией|ию) "))
+                if(stem.Length>=2 && Regex.IsMatch(normalized,@" "+Regex.Escape(stem)+@"(?:а|у|е|ом|ю|ем|ой|ей|и|ы|я|ией|ию) "))
                     points+=stem.Length;
+                else if(candidates.Contains(word)) points+=Math.Max(1,word.Length-1);
                 // A shared suffix or a status line is not enough to identify an unrelated record.
                 if(points==0) return 0;
             }
@@ -152,6 +154,7 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
                 text.AppendLine("Active window: "+view.App.Name+" / "+Short(view.Title,135));
                 if(view.VisibleSelection.Length>0) text.AppendLine("Already selected: "+Short(view.VisibleSelection,145));
                 bool canSearch=view.Controls.Any(c=>c.Enabled && c.Search);
+                string forms=RussianForms.Hints(goal,candidates);
                 var records=view.Controls.Where(c=>c.Record && c.Enabled && (c.Clickable || c.Selected))
                     .Distinct().ToDictionary(c=>c,c=>MatchRow(c.Name,request));
                 int best=records.Count==0?0:records.Values.Max();
@@ -162,11 +165,14 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
                 bool standalone=!view.Controls.Any(c=>c.Enabled && (c.Clickable || c.Search)) && view.Controls.Count(c=>c.Edit)==1;
                 bool explicitEnter=Regex.IsMatch(request,@" (?:enter|return|энтер|ввод) ");
                 if(ambiguous) text.AppendLine("Several equally plausible items. Use ASK for a distinguishing detail. Do not select or submit.");
+                if(canSearch && best==0) text.AppendLine("«Поиск» предназначен только для имени нужного объекта. В диктовке может не быть знаков препинания. Отделяй адресата или название от содержания просьбы. Введи имя в именительном падеже с заглавной буквы, без самой команды или текста для ввода.");
+                if(canSearch && best==0 && forms.Length>0) text.AppendLine("Возможные формы имени из запроса, если подходят по смыслу: "+forms);
                 if(canSearch && records.Count>0 && best==0) text.AppendLine("None of the visible list items match a name in the task. Find the requested item using search if needed.");
                 text.AppendLine("Visible UI and available actions:");
                 int i=0;
                 foreach(var c in view.Controls.OrderByDescending(c=>c.Edit || c.Selected || c.Focused)
                     .ThenByDescending(c=>Score(c.Name,goal)).ThenByDescending(c=>c.Clickable)) {
+                    if(canSearch && c.Record && !c.Selected && !c.Focused && !c.Edit && !c.Scroll && records.ContainsKey(c) && records[c]==0) continue;
                     if(text.Length>3600 || i>=46) {text.AppendLine("Показана часть элементов.");break;}
                     string n=(++i).ToString();
                     string codes="";

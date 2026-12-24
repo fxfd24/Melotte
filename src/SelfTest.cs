@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -78,6 +79,15 @@ namespace Orbit {
             Assert(!plan("Выбери карточку Романа").Options.Any(a=>a.Op==Operation.Click),"Shared category does not identify a record");
             var enter=first.Options.Single(a=>a.Op==Operation.Type);
             Assert(first.Decode(enter.Id+"\nЕлена")==null && first.Decode(enter.Id+"\nРоман")!=null,"Search the requested name only");
+            Assert(!enter.Review(goal) && enter.Review("Найди карточку Романовского"),"No automatic search by a fragment of another name");
+            Assert(first.Decode(enter.Id+"\nкарточку Романа").Review(goal),"Review longer search phrases before exposing text");
+            var spoken=plan("открой карточку льва");
+            var field=spoken.Options.Single(a=>a.Op==Operation.Type);
+            Assert(spoken.Prompt.Contains("Лев") && !spoken.Prompt.Contains("Старая карточка") &&
+                spoken.Decode(field.Id+"\nЛев")!=null && field.Review("открой карточку льва"),"Inflections are suggestions, not approval");
+            var hints=new HashSet<string>();
+            RussianForms.Hints("к заявке Марины для Никиты и Петра, с Катей и Полиной",hints);
+            Assert(hints.SetEquals(new[]{"марина","никита","петр","катя"}),"Limited inflection candidates for spoken requests");
             row.Name="Роман";search.Value="Роман";
             var match=plan(goal);
             Assert(match.Options.Single(a=>a.Op==Operation.Click).Item==row && !match.Options.Any(a=>a.Op==Operation.Enter),"Matching row, no blind Enter");
