@@ -1,5 +1,103 @@
 [
   {
+    "key": "SmolLM2-135M-Instruct",
+    "name": "SmolLM 2 · 135M",
+    "id": "unsloth/SmolLM2-135M-Instruct-GGUF",
+    "sha": "9e6855bc4be717fca1ef21360a1db4b29d5c559a",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "SmolLM2-135M-Instruct-Q4_K_M.gguf",
+        "size": 105454144,
+        "digest": "ed5fa30c487b282ec156c29062f1222e5c20875a944ac98289dbd242e947f747"
+      }
+    ]
+  },
+  {
+    "key": "granite-4.0-h-350m",
+    "name": "Granite 4.0 h · 350m",
+    "id": "unsloth/granite-4.0-h-350m-GGUF",
+    "sha": "d55b26f2ef9b65cf9b95ebdde5a2e79d72a15990",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "granite-4.0-h-350m-Q4_K_M.gguf",
+        "size": 222662944,
+        "digest": "d2f45a4d4abf5e62696e6a41ecf211a1663c9ebfc77311398b28f0528fc36d29"
+      }
+    ]
+  },
+  {
+    "key": "LFM2-350M",
+    "name": "LFM2 · 350M",
+    "id": "unsloth/LFM2-350M-GGUF",
+    "sha": "7ed6733192873777637b34cf3c8ba0d8380d931e",
+    "license": "lfm1.0",
+    "files": [
+      {
+        "rfilename": "LFM2-350M-Q4_K_M.gguf",
+        "size": 229309152,
+        "digest": "15ded463c01b6b6f6fe6a5f8ea6b87902aef9f7191bcc9c110c5591fe2f69282"
+      }
+    ]
+  },
+  {
+    "key": "granite-4.0-350m",
+    "name": "Granite 4.0 · 350m",
+    "id": "unsloth/granite-4.0-350m-GGUF",
+    "sha": "d6a88cd56438020200760fd8bc03670db0e13fa0",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "granite-4.0-350m-Q4_K_M.gguf",
+        "size": 236986144,
+        "digest": "84f8ee2d191f49a26dee7928039ecbca7079403ccd6817652bd5e834ca40b6d5"
+      }
+    ]
+  },
+  {
+    "key": "gemma-3-270m-it",
+    "name": "Gemma 3 · 270m",
+    "id": "unsloth/gemma-3-270m-it-GGUF",
+    "sha": "c90975dbd40c0c7b275fefaae758c3415c906238",
+    "license": "gemma",
+    "files": [
+      {
+        "rfilename": "gemma-3-270m-it-Q4_K_M.gguf",
+        "size": 253115424,
+        "digest": "b1baabd6b729e4041822220d3e648e00d99cac5df86b10dffb77bcccf0688e39"
+      }
+    ]
+  },
+  {
+    "key": "SmolLM2-360M-Instruct",
+    "name": "SmolLM 2 · 360M",
+    "id": "bartowski/SmolLM2-360M-Instruct-GGUF",
+    "sha": "7be6f65f1db715fe5dc5a4634c0d459b4eed42ec",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "SmolLM2-360M-Instruct-Q4_K_M.gguf",
+        "size": 270590880,
+        "digest": "2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2"
+      }
+    ]
+  },
+  {
+    "key": "Falcon-H1-0.5B-Instruct",
+    "name": "Falcon H1 · 0.5B",
+    "id": "unsloth/Falcon-H1-0.5B-Instruct-GGUF",
+    "sha": "2faa66e237411031b4d440f7aaf3595e167e5c4a",
+    "license": "falcon-llm-license",
+    "files": [
+      {
+        "rfilename": "Falcon-H1-0.5B-Instruct-Q4_K_M.gguf",
+        "size": 314807072,
+        "digest": "82bdf1bc50c6ec77c2161d904509b249e7b61a616bbab548ee1b8babaccbf28f"
+      }
+    ]
+  },
+  {
     "key": "Qwen3-0.6B",
     "name": "Qwen 3 · 0.6B",
     "id": "unsloth/Qwen3-0.6B-GGUF",
@@ -10,6 +108,48 @@
         "rfilename": "Qwen3-0.6B-Q4_K_M.gguf",
         "size": 396705472,
         "digest": "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"
+      }
+    ]
+  },
+  {
+    "key": "Qwen2.5-Coder-0.5B-Instruct",
+    "name": "Qwen 2.5 Coder · 0.5B",
+    "id": "unsloth/Qwen2.5-Coder-0.5B-Instruct-GGUF",
+    "sha": "daf1702b41e8e676d2cce36798a61b8f81983eb4",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen2.5-Coder-0.5B-Instruct-Q4_K_M.gguf",
+        "size": 397807456,
+        "digest": "8c3d7a77d612727c35cc6f94ee9316e00ad53ba1cb41414e6b26b96be6a5338a"
+      }
+    ]
+  },
+  {
+    "key": "LFM2-700M",
+    "name": "LFM2 · 700M",
+    "id": "unsloth/LFM2-700M-GGUF",
+    "sha": "8a92b6d90fc835f810721d775a43bc220a56e1a4",
+    "license": "lfm1.0",
+    "files": [
+      {
+        "rfilename": "LFM2-700M-Q4_K_M.gguf",
+        "size": 468624096,
+        "digest": "1f1672fa163d9d6784c87172e8f53ea0ca41bbaeb01391636bc4e40d18b8f1d9"
+      }
+    ]
+  },
+  {
+    "key": "Qwen2.5-0.5B-Instruct",
+    "name": "Qwen 2.5 · 0.5B",
+    "id": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+    "sha": "9217f5db79a29953eb74d5343926648285ec7e67",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
+        "size": 491400032,
+        "digest": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
       }
     ]
   },
@@ -28,6 +168,188 @@
     ]
   },
   {
+    "key": "LFM2-1.2B",
+    "name": "LFM2 · 1.2B",
+    "id": "unsloth/LFM2-1.2B-GGUF",
+    "sha": "154016c6696a2d84ea8c5c2a9e6b2c97f2547f59",
+    "license": "lfm1.0",
+    "files": [
+      {
+        "rfilename": "LFM2-1.2B-Q4_K_M.gguf",
+        "size": 730893024,
+        "digest": "ac63aeef935e5a4ca147ad6d966487bb0c23220ea20a5f49ad315614392f104e"
+      }
+    ]
+  },
+  {
+    "key": "LFM2.5-1.2B-Instruct",
+    "name": "LFM2.5 · 1.2B",
+    "id": "unsloth/LFM2.5-1.2B-Instruct-GGUF",
+    "sha": "b01cc872e5918b0fdec170003cd854851e3ed854",
+    "license": "lfm1.0",
+    "files": [
+      {
+        "rfilename": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+        "size": 730895584,
+        "digest": "856aeee6d85ac684b1db8dee48795b44fc06731ecda03aee36ece682413a9b9a"
+      }
+    ]
+  },
+  {
+    "key": "gemma-3-1b-it",
+    "name": "Gemma 3 · 1b",
+    "id": "unsloth/gemma-3-1b-it-GGUF",
+    "sha": "f0b45be0aac41bd6a100a4b5734cad5f67255bfb",
+    "license": "gemma",
+    "files": [
+      {
+        "rfilename": "gemma-3-1b-it-Q4_K_M.gguf",
+        "size": 806058272,
+        "digest": "8270790f3ab69fdfe860b7b64008d9a19986d8df7e407bb018184caa08798ebd"
+      }
+    ]
+  },
+  {
+    "key": "Llama-3.2-1B-Instruct",
+    "name": "Llama 3.2 · 1B",
+    "id": "unsloth/Llama-3.2-1B-Instruct-GGUF",
+    "sha": "b69aef112e9f895e6f98d7ae0949f72ff09aa401",
+    "license": "llama3.2",
+    "files": [
+      {
+        "rfilename": "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+        "size": 807694368,
+        "digest": "3f5a22426976ab26cfe84dba63c1d08391717abb1af893e10f1b2968d862dcc1"
+      }
+    ]
+  },
+  {
+    "key": "granite-4.0-h-1b",
+    "name": "Granite 4.0 h · 1b",
+    "id": "unsloth/granite-4.0-h-1b-GGUF",
+    "sha": "74f5511840300fdee7c70ccfc5bd57ecde0c8bbc",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "granite-4.0-h-1b-Q4_K_M.gguf",
+        "size": 901162560,
+        "digest": "fd3b85f09520df9d898e2bbcf5da22fc518dbf9d662bb52e214d946c72aafacc"
+      }
+    ]
+  },
+  {
+    "key": "OLMo-2-0425-1B-Instruct",
+    "name": "OLMo 2 0425 · 1B",
+    "id": "unsloth/OLMo-2-0425-1B-Instruct-GGUF",
+    "sha": "d224b117fade51a5c5bfbe4d043052a79305b2c2",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "OLMo-2-0425-1B-Instruct-Q4_K_M.gguf",
+        "size": 935515360,
+        "digest": "54b26d5388274d038608b42fdf1afb7544d2e51a0fac4d1abf4a8c54a813fbbc"
+      }
+    ]
+  },
+  {
+    "key": "Falcon-H1-1.5B-Instruct",
+    "name": "Falcon H1 · 1.5B",
+    "id": "unsloth/Falcon-H1-1.5B-Instruct-GGUF",
+    "sha": "18b2d368c505b87c844dec1ec7a2f77090962e72",
+    "license": "falcon-llm-license",
+    "files": [
+      {
+        "rfilename": "Falcon-H1-1.5B-Instruct-Q4_K_M.gguf",
+        "size": 944787072,
+        "digest": "e5ef97df33e998737543c3059f06f7877431e649c7cbeff25903b5452ea99c03"
+      }
+    ]
+  },
+  {
+    "key": "Qwen2.5-Coder-1.5B-Instruct",
+    "name": "Qwen 2.5 Coder · 1.5B",
+    "id": "unsloth/Qwen2.5-Coder-1.5B-Instruct-GGUF",
+    "sha": "c015148df40322cbb49590d5eac949a3641ca40c",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M.gguf",
+        "size": 986048032,
+        "digest": "5ecd6f45e137154099741291848db7415b5effa1ae69228f20dacea31dbf5ce4"
+      }
+    ]
+  },
+  {
+    "key": "granite-4.0-1b",
+    "name": "Granite 4.0 · 1b",
+    "id": "unsloth/granite-4.0-1b-GGUF",
+    "sha": "cfdca559b6af6d2d6c443a5e51d8700ec04d67c9",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "granite-4.0-1b-Q4_K_M.gguf",
+        "size": 1023645792,
+        "digest": "ebec82f541df1fe74f9a8d1235122e6facb6098b6da2b8f7457ec292f1238d4e"
+      }
+    ]
+  },
+  {
+    "key": "SmolLM2-1.7B-Instruct",
+    "name": "SmolLM 2 · 1.7B",
+    "id": "unsloth/SmolLM2-1.7B-Instruct-GGUF",
+    "sha": "e933f1cdf73cc87cb67915bf5dd6ea81d36080ca",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "SmolLM2-1.7B-Instruct-Q4_K_M.gguf",
+        "size": 1055609504,
+        "digest": "61b6f90dd515fd3bffbd0f6ba716e87555dde77d9b0573a562c2c5e62afc4909"
+      }
+    ]
+  },
+  {
+    "key": "Qwen3-1.7B",
+    "name": "Qwen 3 · 1.7B",
+    "id": "unsloth/Qwen3-1.7B-GGUF",
+    "sha": "d7f544eead698dbd1f15126ef60b45a1e1933222",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen3-1.7B-Q4_K_M.gguf",
+        "size": 1107409472,
+        "digest": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"
+      }
+    ]
+  },
+  {
+    "key": "Qwen2.5-1.5B-Instruct",
+    "name": "Qwen 2.5 · 1.5B",
+    "id": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+    "sha": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+        "size": 1117320736,
+        "digest": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+      }
+    ]
+  },
+  {
+    "key": "DeepSeek-R1-Distill-Qwen-1.5B",
+    "name": "DeepSeek R1 Qwen · 1.5B",
+    "id": "unsloth/DeepSeek-R1-Distill-Qwen-1.5B-GGUF",
+    "sha": "3cb4d15544a2a5e07439592b9a0965b6445fbd34",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "DeepSeek-R1-Distill-Qwen-1.5B-Q4_K_M.gguf",
+        "size": 1117321312,
+        "digest": "f3bdf9cf31dee4b57ae4e455a1cb0d01b5c2c1b50d72d3112141c195506c2840"
+      }
+    ]
+  },
+  {
     "key": "Qwen3.5-2B",
     "name": "Qwen 3.5 · 2B",
     "id": "unsloth/Qwen3.5-2B-GGUF",
@@ -38,6 +360,146 @@
         "rfilename": "Qwen3.5-2B-Q4_K_M.gguf",
         "size": 1280835840,
         "digest": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223"
+      }
+    ]
+  },
+  {
+    "key": "Falcon-H1-3B-Instruct",
+    "name": "Falcon H1 · 3B",
+    "id": "unsloth/Falcon-H1-3B-Instruct-GGUF",
+    "sha": "02cb641c60514333e2d46288a55a27b83905f0eb",
+    "license": "falcon-llm-license",
+    "files": [
+      {
+        "rfilename": "Falcon-H1-3B-Instruct-Q4_K_M.gguf",
+        "size": 1888612800,
+        "digest": "076c1946ce0f4819b235e3bed01f1122d81cf621724580d250bc1983c9583748"
+      }
+    ]
+  },
+  {
+    "key": "SmolLM3-3B",
+    "name": "SmolLM 3 · 3B",
+    "id": "unsloth/SmolLM3-3B-GGUF",
+    "sha": "a7bc17204c8a326d6bd6e466e076959eddae2025",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "SmolLM3-3B-Q4_K_M.gguf",
+        "size": 1915306528,
+        "digest": "4de907d2d388a5508fb7cb443a06effe14cce3518b0a78d3bdd9e74d9edce989"
+      }
+    ]
+  },
+  {
+    "key": "Qwen2.5-Coder-3B-Instruct",
+    "name": "Qwen 2.5 Coder · 3B",
+    "id": "unsloth/Qwen2.5-Coder-3B-Instruct-GGUF",
+    "sha": "0f03efdfa8dc8a7bf05644f003d444358e11c696",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf",
+        "size": 1929902496,
+        "digest": "32f0014400ca1c1f81e7fb5befa9b9af476ba967dcbf92bad27409228c57c5b4"
+      }
+    ]
+  },
+  {
+    "key": "Dolphin3.0-Qwen2.5-3b",
+    "name": "Dolphin 3 Qwen 2.5 · 3b",
+    "id": "bartowski/Dolphin3.0-Qwen2.5-3b-GGUF",
+    "sha": "4f84a9b5b7ecc4c49367838cf226677008f37c1e",
+    "license": "qwen-research",
+    "files": [
+      {
+        "rfilename": "Dolphin3.0-Qwen2.5-3b-Q4_K_M.gguf",
+        "size": 1929906144,
+        "digest": "0cb1908c5f444e1dc2c5b5619d62ac4957a22ad39cd42f2d0b48e2d8b1c358ab"
+      }
+    ]
+  },
+  {
+    "key": "granite-4.0-h-micro",
+    "name": "Granite 4.0 h micro",
+    "id": "unsloth/granite-4.0-h-micro-GGUF",
+    "sha": "0577b1ba05f77dc2b7f554cf427a69dd0c8f18af",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "granite-4.0-h-micro-Q4_K_M.gguf",
+        "size": 1942564800,
+        "digest": "1f21ba20ca249f6de1b7fcc436d95bba80a11d40060532bf6eb0c6a9e54e5d28"
+      }
+    ]
+  },
+  {
+    "key": "Llama-3.2-3B-Instruct",
+    "name": "Llama 3.2 · 3B",
+    "id": "unsloth/Llama-3.2-3B-Instruct-GGUF",
+    "sha": "e7d0997e49c9cb00d88b4c1a6a16aa894b0bbc31",
+    "license": "llama3.2",
+    "files": [
+      {
+        "rfilename": "Llama-3.2-3B-Instruct-Q4_K_M.gguf",
+        "size": 2019377600,
+        "digest": "6c99cc00ae910f6a532a80022cb4bc1939094527a089c29294b841c0bd87f74d"
+      }
+    ]
+  },
+  {
+    "key": "granite-4.1-3b",
+    "name": "Granite 4.1 · 3b",
+    "id": "unsloth/granite-4.1-3b-GGUF",
+    "sha": "5b88826e4b80789548180f8faab39c5cf68772c9",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "granite-4.1-3b-Q4_K_M.gguf",
+        "size": 2099502400,
+        "digest": "ac08a622126e1feec0e3ae6b08505c8ecdd90d9d4002f07ac8820fd6169eb979"
+      }
+    ]
+  },
+  {
+    "key": "granite-4.0-micro",
+    "name": "Granite 4.0 micro",
+    "id": "unsloth/granite-4.0-micro-GGUF",
+    "sha": "3fd2564a260668ade578e8f035000066e61a634e",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "granite-4.0-micro-Q4_K_M.gguf",
+        "size": 2099502848,
+        "digest": "3ed0a9f397bab63eb93231449086ce5dc3f309598d007825fc01cfd32c4b93e1"
+      }
+    ]
+  },
+  {
+    "key": "Qwen2.5-3B-Instruct",
+    "name": "Qwen 2.5 · 3B",
+    "id": "Qwen/Qwen2.5-3B-Instruct-GGUF",
+    "sha": "7dabda4d13d513e3e842b20f0d435c732f172cbe",
+    "license": "qwen-research",
+    "files": [
+      {
+        "rfilename": "qwen2.5-3b-instruct-q4_k_m.gguf",
+        "size": 2104932768,
+        "digest": "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d"
+      }
+    ]
+  },
+  {
+    "key": "Ministral-3-3B-Reasoning-2512",
+    "name": "Ministral 3 · 3B Reasoning",
+    "id": "unsloth/Ministral-3-3B-Reasoning-2512-GGUF",
+    "sha": "e22649036c52d4ea95a91a9900dd97b2c431852a",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Ministral-3-3B-Reasoning-2512-Q4_K_M.gguf",
+        "size": 2146496256,
+        "digest": "a2648395d533b6d1408667d00e0b778f3823f3f3179ba371f89355f2e957e42e"
       }
     ]
   },
@@ -56,6 +518,90 @@
     ]
   },
   {
+    "key": "Phi-3.5-mini-instruct",
+    "name": "Phi 3.5 mini",
+    "id": "bartowski/Phi-3.5-mini-instruct-GGUF",
+    "sha": "6d70da17e749a471ccb62ade694486011a75cda3",
+    "license": "mit",
+    "files": [
+      {
+        "rfilename": "Phi-3.5-mini-instruct-Q4_K_M.gguf",
+        "size": 2393232672,
+        "digest": "e4165e3a71af97f1b4820da61079826d8752a2088e313af0c7d346796c38eff5"
+      }
+    ]
+  },
+  {
+    "key": "gemma-3-4b-it",
+    "name": "Gemma 3 · 4b",
+    "id": "unsloth/gemma-3-4b-it-GGUF",
+    "sha": "5a3566e716d80f709ed7b79817eaf7733d2a1fce",
+    "license": "gemma",
+    "files": [
+      {
+        "rfilename": "gemma-3-4b-it-Q4_K_M.gguf",
+        "size": 2489894016,
+        "digest": "04a43a22e8d2003deda5acc262f68ec1005fa76c735a9962a8c77042a74a7d19"
+      }
+    ]
+  },
+  {
+    "key": "Phi-4-mini-instruct",
+    "name": "Phi 4 mini",
+    "id": "unsloth/Phi-4-mini-instruct-GGUF",
+    "sha": "78eb92a46fc37e6b524df991ed9aca9bc6aa7b80",
+    "license": "mit",
+    "files": [
+      {
+        "rfilename": "Phi-4-mini-instruct-Q4_K_M.gguf",
+        "size": 2491874272,
+        "digest": "88c00229914083cd112853aab84ed51b87bdf6b9ce42f532d8c85c7c63b1730a"
+      }
+    ]
+  },
+  {
+    "key": "Phi-4-mini-reasoning",
+    "name": "Phi 4 mini reasoning",
+    "id": "unsloth/Phi-4-mini-reasoning-GGUF",
+    "sha": "6b9cfad9419cad66996ad42ebddbff9b34446479",
+    "license": "mit",
+    "files": [
+      {
+        "rfilename": "Phi-4-mini-reasoning-Q4_K_M.gguf",
+        "size": 2491875232,
+        "digest": "81878401a2f8160473649af89560a7fc0932f3623e4f6e58143d5dcbf71d6480"
+      }
+    ]
+  },
+  {
+    "key": "Qwen3-4B-Instruct-2507",
+    "name": "Qwen 3 · 4B Instruct",
+    "id": "unsloth/Qwen3-4B-Instruct-2507-GGUF",
+    "sha": "a06e946bb6b655725eafa393f4a9745d460374c9",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+        "size": 2497281120,
+        "digest": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597"
+      }
+    ]
+  },
+  {
+    "key": "Qwen3-4B",
+    "name": "Qwen 3 · 4B",
+    "id": "unsloth/Qwen3-4B-GGUF",
+    "sha": "22c9fc8a8c7700b76a1789366280a6a5a1ad1120",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen3-4B-Q4_K_M.gguf",
+        "size": 2497281312,
+        "digest": "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a"
+      }
+    ]
+  },
+  {
     "key": "Qwen3.5-4B",
     "name": "Qwen 3.5 · 4B",
     "id": "unsloth/Qwen3.5-4B-GGUF",
@@ -66,6 +612,403 @@
         "rfilename": "Qwen3.5-4B-Q4_K_M.gguf",
         "size": 2740937888,
         "digest": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+      }
+    ]
+  },
+  {
+    "key": "NVIDIA-Nemotron-3-Nano-4B",
+    "name": "Nemotron 3 Nano · 4B",
+    "id": "unsloth/NVIDIA-Nemotron-3-Nano-4B-GGUF",
+    "sha": "8e81be55c5aa3d63bb82b6ceec62d50805d9e1bb",
+    "license": "nvidia-nemotron-open-model-license",
+    "files": [
+      {
+        "rfilename": "NVIDIA-Nemotron-3-Nano-4B-Q4_K_M.gguf",
+        "size": 2900295712,
+        "digest": "e515c9ceb10ae503db22a201fade92167f757510d1247a65987f8b6ae9e296e7"
+      }
+    ]
+  },
+  {
+    "key": "gemma-4-E2B-it",
+    "name": "Gemma 4 · E2B",
+    "id": "unsloth/gemma-4-E2B-it-GGUF",
+    "sha": "0314792d7f1f7e229411f620751375812bb9faf2",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "gemma-4-E2B-it-Q4_K_M.gguf",
+        "size": 3106738272,
+        "digest": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8"
+      }
+    ]
+  },
+  {
+    "key": "granite-4.0-h-tiny",
+    "name": "Granite 4.0 h tiny",
+    "id": "unsloth/granite-4.0-h-tiny-GGUF",
+    "sha": "56b37fdc52891304726c4a0a8b140dd1fc1582d5",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "granite-4.0-h-tiny-Q4_K_M.gguf",
+        "size": 4254815392,
+        "digest": "d9baffe0c4c061e699ddeb8a51271f1e1bab29579a27ad3f213bf621a30b24ee"
+      }
+    ]
+  },
+  {
+    "key": "Mistral-7B-Instruct-v0.3",
+    "name": "Mistral · 7B Instruct v0.3",
+    "id": "bartowski/Mistral-7B-Instruct-v0.3-GGUF",
+    "sha": "61fd4167fff3ab01ee1cfe0da183fa27a944db48",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Mistral-7B-Instruct-v0.3-Q4_K_M.gguf",
+        "size": 4372812000,
+        "digest": "1270d22c0fbb3d092fb725d4d96c457b7b687a5f5a715abe1e818da303e562b6"
+      }
+    ]
+  },
+  {
+    "key": "Olmo-3-7B-Instruct",
+    "name": "Olmo 3 · 7B",
+    "id": "unsloth/Olmo-3-7B-Instruct-GGUF",
+    "sha": "a2a9ae53f5a95087616b3f45ca96e9d2631344ee",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Olmo-3-7B-Instruct-Q4_K_M.gguf",
+        "size": 4471602048,
+        "digest": "0de0bc63fae8a73a48e167be48f149c9544bd4af61d223cd3f331c6ea664c5c4"
+      }
+    ]
+  },
+  {
+    "key": "Falcon-H1-7B-Instruct",
+    "name": "Falcon H1 · 7B",
+    "id": "unsloth/Falcon-H1-7B-Instruct-GGUF",
+    "sha": "e50abe32771f397239f523c7e6e69a94190a1168",
+    "license": "falcon-llm-license",
+    "files": [
+      {
+        "rfilename": "Falcon-H1-7B-Instruct-Q4_K_M.gguf",
+        "size": 4598345376,
+        "digest": "12f6faaef2fbf455941c7b960dd0041249eb261c22e4bfde6066ed40a844cfa5"
+      }
+    ]
+  },
+  {
+    "key": "DeepSeek-R1-Distill-Qwen-7B",
+    "name": "DeepSeek R1 Qwen · 7B",
+    "id": "unsloth/DeepSeek-R1-Distill-Qwen-7B-GGUF",
+    "sha": "097680e4eed7a83b3df6b0bb5e5134099cadf1b0",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "DeepSeek-R1-Distill-Qwen-7B-Q4_K_M.gguf",
+        "size": 4683073248,
+        "digest": "78272d8d32084548bd450394a560eb2d70de8232ab96a725769b1f9171235c1c"
+      }
+    ]
+  },
+  {
+    "key": "Qwen2.5-Coder-7B-Instruct",
+    "name": "Qwen 2.5 Coder · 7B",
+    "id": "unsloth/Qwen2.5-Coder-7B-Instruct-GGUF",
+    "sha": "0ecf11859560b2bf42e703207f9371186d02245f",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf",
+        "size": 4683073504,
+        "digest": "9a961bb225cb2b9fd84b2297df0d53089895c049d7d9dc5f5f8aebbcd3247872"
+      }
+    ]
+  },
+  {
+    "key": "Qwen2.5-7B-Instruct",
+    "name": "Qwen 2.5 · 7B",
+    "id": "Qwen/Qwen2.5-7B-Instruct-GGUF",
+    "sha": "bb5d59e06d9551d752d08b292a50eb208b07ab1f",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf",
+        "size": 3993201344,
+        "digest": "dfce12e3862a5283ccfb88221b48480e58745165de856439950d0f22590580db"
+      },
+      {
+        "rfilename": "qwen2.5-7b-instruct-q4_k_m-00002-of-00002.gguf",
+        "size": 689872288,
+        "digest": "539cf93f78e887edea1c04e2d7d8cdaca9d01dae9c9025bcb8accbe29df3d72a"
+      }
+    ]
+  },
+  {
+    "key": "Qwen2.5-Math-7B-Instruct",
+    "name": "Qwen 2.5 Math · 7B",
+    "id": "bartowski/Qwen2.5-Math-7B-Instruct-GGUF",
+    "sha": "22e2c9c42470193b2b643636564765c84bcb06cb",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen2.5-Math-7B-Instruct-Q4_K_M.gguf",
+        "size": 4683074272,
+        "digest": "7e03cee8c65b9ebf9ca14ddb010aca27b6b18e6c70f2779e94e7451d9529c091"
+      }
+    ]
+  },
+  {
+    "key": "Hermes-3-Llama-3.1-8B",
+    "name": "Hermes 3 Llama 3.1 · 8B",
+    "id": "bartowski/Hermes-3-Llama-3.1-8B-GGUF",
+    "sha": "223c8e24dec0f863b6abe4c89bf20f6941b805e2",
+    "license": "llama3",
+    "files": [
+      {
+        "rfilename": "Hermes-3-Llama-3.1-8B-Q4_K_M.gguf",
+        "size": 4920734624,
+        "digest": "44b5c529dffaf34657a4c44a7919e5958b4270fbd365eed3b87d3444b45a378a"
+      }
+    ]
+  },
+  {
+    "key": "DeepSeek-R1-Distill-Llama-8B",
+    "name": "DeepSeek R1 Llama · 8B",
+    "id": "unsloth/DeepSeek-R1-Distill-Llama-8B-GGUF",
+    "sha": "615f8936e16dfde29dcc00be71145d4d5ce8ed53",
+    "license": "llama3.1",
+    "files": [
+      {
+        "rfilename": "DeepSeek-R1-Distill-Llama-8B-Q4_K_M.gguf",
+        "size": 4920737216,
+        "digest": "0addb1339a82385bcd973186cd80d18dcc71885d45eabd899781a118d03827d9"
+      }
+    ]
+  },
+  {
+    "key": "Llama-3.1-Nemotron-Nano-8B-v1",
+    "name": "Nemotron Nano · 8B v1",
+    "id": "unsloth/Llama-3.1-Nemotron-Nano-8B-v1-GGUF",
+    "sha": "d4b185dad118067300efd1b12498dad3a3358496",
+    "license": "nvidia-open-model-license",
+    "files": [
+      {
+        "rfilename": "Llama-3.1-Nemotron-Nano-8B-v1-Q4_K_M.gguf",
+        "size": 4920737344,
+        "digest": "3fc180a9b0310146a86d1a0ac79e0fa7b932fbe5ad697b0aaf73f931f38eac3c"
+      }
+    ]
+  },
+  {
+    "key": "Llama-3.1-8B-Instruct",
+    "name": "Llama 3.1 · 8B",
+    "id": "unsloth/Llama-3.1-8B-Instruct-GGUF",
+    "sha": "600b0020115fd6b17f0752848fe7b5a1be686bcd",
+    "license": "llama3.1",
+    "files": [
+      {
+        "rfilename": "Llama-3.1-8B-Instruct-Q4_K_M.gguf",
+        "size": 4920739200,
+        "digest": "b3bdbf23b47d7e6bb791c99b206deb169cd5a96362a9e3399028df2faacdc506"
+      }
+    ]
+  },
+  {
+    "key": "Dolphin3.0-Llama3.1-8B",
+    "name": "Dolphin 3 Llama 3.1 · 8B",
+    "id": "bartowski/Dolphin3.0-Llama3.1-8B-GGUF",
+    "sha": "a6274707ba8c5f12d4521eabbce1b318bb2f27f5",
+    "license": "llama3.1",
+    "files": [
+      {
+        "rfilename": "Dolphin3.0-Llama3.1-8B-Q4_K_M.gguf",
+        "size": 4920749472,
+        "digest": "268390e07edd407ad93ea21a868b7ae995b5950e01cad0db9e1802ae5049d405"
+      }
+    ]
+  },
+  {
+    "key": "Llama-3.1-Tulu-3-8B",
+    "name": "Llama 3.1 Tulu 3 · 8B",
+    "id": "unsloth/Llama-3.1-Tulu-3-8B-GGUF",
+    "sha": "207af65f55ea23bf69ca4f9cbc807903aba4e70d",
+    "license": "llama3.1",
+    "files": [
+      {
+        "rfilename": "Llama-3.1-Tulu-3-8B-Q4_K_M.gguf",
+        "size": 4920780128,
+        "digest": "4b37c1ea0c1c034bf5b530623964800344e35bd171a0fb136dbfba29cf01cb18"
+      }
+    ]
+  },
+  {
+    "key": "granite-3.3-8b-instruct",
+    "name": "Granite 3.3 · 8b",
+    "id": "unsloth/granite-3.3-8b-instruct-GGUF",
+    "sha": "42f7360b079adc00d9542b943b7affdefa0a5adf",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "granite-3.3-8b-instruct-Q4_K_M.gguf",
+        "size": 4942873760,
+        "digest": "7057b01e68af6819e5273c75cc2d948d48eeaa750962e5eebb4ecf916a910f33"
+      }
+    ]
+  },
+  {
+    "key": "gemma-4-E4B-it",
+    "name": "Gemma 4 · E4B",
+    "id": "unsloth/gemma-4-E4B-it-GGUF",
+    "sha": "bfc15c382204943c3a8fff0c750b94ae2364d7a3",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "gemma-4-E4B-it-Q4_K_M.gguf",
+        "size": 4977171584,
+        "digest": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87"
+      }
+    ]
+  },
+  {
+    "key": "Qwen3-8B",
+    "name": "Qwen 3 · 8B",
+    "id": "unsloth/Qwen3-8B-GGUF",
+    "sha": "a6adef130ffb23ddaf1a62fec9dced968c9bc482",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen3-8B-Q4_K_M.gguf",
+        "size": 5027784512,
+        "digest": "120307ba529eb2439d6c430d94104dabd578497bc7bfe7e322b5d9933b449bd4"
+      }
+    ]
+  },
+  {
+    "key": "DeepSeek-R1-0528-Qwen3-8B",
+    "name": "DeepSeek R1 0528 Qwen 3 · 8B",
+    "id": "unsloth/DeepSeek-R1-0528-Qwen3-8B-GGUF",
+    "sha": "eb48357c179d34dbf515983f798dfb8752a0f261",
+    "license": "mit",
+    "files": [
+      {
+        "rfilename": "DeepSeek-R1-0528-Qwen3-8B-Q4_K_M.gguf",
+        "size": 5027785216,
+        "digest": "a86349a4180c4e6bb43f874c29c404fa2be3f90b15509bd6d86f697dba724ec1"
+      }
+    ]
+  },
+  {
+    "key": "LFM2-8B-A1B",
+    "name": "LFM2 · 8B A1B",
+    "id": "unsloth/LFM2-8B-A1B-GGUF",
+    "sha": "01c1c9ba807324289806d69f5895e11aff6de784",
+    "license": "lfm1.0",
+    "files": [
+      {
+        "rfilename": "LFM2-8B-A1B-Q4_K_M.gguf",
+        "size": 5044780096,
+        "digest": "62ca7cc69465f60a0e9507bc67345bc0ea17656602226b4ad2c6fa71011415ed"
+      }
+    ]
+  },
+  {
+    "key": "Apertus-8B-Instruct-2509",
+    "name": "Apertus · 8B",
+    "id": "unsloth/Apertus-8B-Instruct-2509-GGUF",
+    "sha": "61c32783830424ac7a6d0fd80d4166e29dbaee06",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Apertus-8B-Instruct-2509-Q4_K_M.gguf",
+        "size": 5057885440,
+        "digest": "87e7f0eb5a1d33e1a8ea4e7fdd2363764e0465061dd92962e0073aec31a7944d"
+      }
+    ]
+  },
+  {
+    "key": "Seed-Coder-8B-Instruct",
+    "name": "Seed Coder · 8B",
+    "id": "unsloth/Seed-Coder-8B-Instruct-GGUF",
+    "sha": "d94c768a507fc138c3b792b7a65a4db8938a0f15",
+    "license": "mit",
+    "files": [
+      {
+        "rfilename": "Seed-Coder-8B-Instruct-Q4_K_M.gguf",
+        "size": 5071410624,
+        "digest": "cb85a42e65b1efda94d0b341331f647db2dc46539f262d996136d65fc7c4d1fa"
+      }
+    ]
+  },
+  {
+    "key": "rnj-1-instruct",
+    "name": "rnj 1",
+    "id": "unsloth/rnj-1-instruct-GGUF",
+    "sha": "cc745e1175f4d4da27f59817a3d1f1cf8a45d169",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "rnj-1-instruct-Q4_K_M.gguf",
+        "size": 5113915072,
+        "digest": "7cad20f432c193667c3b2c18fee6c7f77c75a144521c5236ceaffaaac118ab35"
+      }
+    ]
+  },
+  {
+    "key": "Ministral-3-8B-Reasoning-2512",
+    "name": "Ministral 3 · 8B Reasoning",
+    "id": "unsloth/Ministral-3-8B-Reasoning-2512-GGUF",
+    "sha": "64184af4fcdc23e3e49e9722c9267e0ec4813a62",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Ministral-3-8B-Reasoning-2512-Q4_K_M.gguf",
+        "size": 5198385184,
+        "digest": "c3d1c5ab7406a0fc9d50ad2f0d15d34d5693db00bf953e8a9cd9a243b81cb1b2"
+      }
+    ]
+  },
+  {
+    "key": "Ministral-3-8B-Instruct-2512",
+    "name": "Ministral 3 · 8B",
+    "id": "unsloth/Ministral-3-8B-Instruct-2512-GGUF",
+    "sha": "3731507ec3e867db16d620f73e14d689125758f4",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Ministral-3-8B-Instruct-2512-Q4_K_M.gguf",
+        "size": 5198386720,
+        "digest": "5dbc3647eb563b9f8d3c70ec3d906cce84b86bb35c5e0b8a36e7df3937ab7174"
+      }
+    ]
+  },
+  {
+    "key": "LFM2.5-8B-A1B",
+    "name": "LFM2.5 · 8B A1B",
+    "id": "unsloth/LFM2.5-8B-A1B-GGUF",
+    "sha": "37563684c4a625e9958906fd924e15095cf9c896",
+    "license": "lfm1.0",
+    "files": [
+      {
+        "rfilename": "LFM2.5-8B-A1B-UD-Q4_K_M.gguf",
+        "size": 5322223200,
+        "digest": "e2c8350d5e6e7c633b2ba4e20805a2c86bc46884cd285e8f3fe36ad917b772c7"
+      }
+    ]
+  },
+  {
+    "key": "granite-4.1-8b",
+    "name": "Granite 4.1 · 8b",
+    "id": "unsloth/granite-4.1-8b-GGUF",
+    "sha": "6f9671f73eb03273bc09319194b8a4e810e03a8f",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "granite-4.1-8b-Q4_K_M.gguf",
+        "size": 5347915136,
+        "digest": "0f45c1af986e9900bb3b6ba46a25937e1bb80426935bc242d88c9ca90e9f5c88"
       }
     ]
   },
@@ -84,6 +1027,90 @@
     ]
   },
   {
+    "key": "GLM-4-9B-0414",
+    "name": "GLM 4 · 9B",
+    "id": "unsloth/GLM-4-9B-0414-GGUF",
+    "sha": "40a17a0c8f24664ddd851dafd03935553c25a57e",
+    "license": "mit",
+    "files": [
+      {
+        "rfilename": "GLM-4-9B-0414-Q4_K_M.gguf",
+        "size": 6166574944,
+        "digest": "8027e1089273e8817b2df0d91c9aa17c5ea467246dcdacac34989f8919fe6540"
+      }
+    ]
+  },
+  {
+    "key": "gemma-4-12b-it",
+    "name": "Gemma 4 · 12b",
+    "id": "unsloth/gemma-4-12b-it-GGUF",
+    "sha": "fc034cfff751157913579611efad8462ac1be606",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "gemma-4-12b-it-Q4_K_M.gguf",
+        "size": 7121861440,
+        "digest": "0a270ec9fe6b34f4a0d33992b6135117b484ebc4766ab76b51d4ae8c457e4c42"
+      }
+    ]
+  },
+  {
+    "key": "gemma-3-12b-it",
+    "name": "Gemma 3 · 12b",
+    "id": "unsloth/gemma-3-12b-it-GGUF",
+    "sha": "d15e4c7dc21dc55d56bf8549db57a71ad8a2a35d",
+    "license": "gemma",
+    "files": [
+      {
+        "rfilename": "gemma-3-12b-it-Q4_K_M.gguf",
+        "size": 7300778336,
+        "digest": "15b8fd9d8672cd4240c178c217ca781409291f34e353d2e913b29c7602ceb3ff"
+      }
+    ]
+  },
+  {
+    "key": "Mistral-Nemo-Instruct-2407",
+    "name": "Mistral Nemo",
+    "id": "bartowski/Mistral-Nemo-Instruct-2407-GGUF",
+    "sha": "a2dd64a0a76ea1bdb2bb6ab6fa5496b003c7c908",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Mistral-Nemo-Instruct-2407-Q4_K_M.gguf",
+        "size": 7477208192,
+        "digest": "7c1a10d202d8788dbe5628dc962254d10654c853cae6aaeca0618f05490d4a46"
+      }
+    ]
+  },
+  {
+    "key": "Vikhr-Nemo-12B-Instruct-R-21-09-24",
+    "name": "Vikhr Nemo · 12B",
+    "id": "bartowski/Vikhr-Nemo-12B-Instruct-R-21-09-24-GGUF",
+    "sha": "dcc5f466261d7d69b5f3d92c65de3c9c58f368f1",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Vikhr-Nemo-12B-Instruct-R-21-09-24-Q4_K_M.gguf",
+        "size": 7477218976,
+        "digest": "564145ccf95bdce3ae476f9e96da16a0443043cfbb6aad4eac425f85bf7e0486"
+      }
+    ]
+  },
+  {
+    "key": "Ministral-3-14B-Reasoning-2512",
+    "name": "Ministral 3 · 14B Reasoning",
+    "id": "unsloth/Ministral-3-14B-Reasoning-2512-GGUF",
+    "sha": "2d687ca0523d4d87469835433b53642dfae83152",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Ministral-3-14B-Reasoning-2512-Q4_K_M.gguf",
+        "size": 8239066304,
+        "digest": "f577390559b89ebdbfe52cc234ea334649c24e6003ffa4b6a2474c5e2a47aa17"
+      }
+    ]
+  },
+  {
     "key": "Ministral-3-14B-Instruct-2512",
     "name": "Ministral 3 · 14B",
     "id": "unsloth/Ministral-3-14B-Instruct-2512-GGUF",
@@ -94,6 +1121,128 @@
         "rfilename": "Ministral-3-14B-Instruct-2512-Q4_K_M.gguf",
         "size": 8239067840,
         "digest": "76ce697c065f2e40f1e8e958118b02cab38e2c10a6015f7d7908036a292dc8c8"
+      }
+    ]
+  },
+  {
+    "key": "phi-4",
+    "name": "Phi 4",
+    "id": "unsloth/phi-4-GGUF",
+    "sha": "5110b7771e8166d5530e73346a15aea096a8cb99",
+    "license": "mit",
+    "files": [
+      {
+        "rfilename": "phi-4-Q4_K_M.gguf",
+        "size": 8890306112,
+        "digest": "01e1f25b3e6931054c6c2227b06f4969828434eebc299e8e171f55dab6814485"
+      }
+    ]
+  },
+  {
+    "key": "DeepSeek-R1-Distill-Qwen-14B",
+    "name": "DeepSeek R1 Qwen · 14B",
+    "id": "unsloth/DeepSeek-R1-Distill-Qwen-14B-GGUF",
+    "sha": "7b05b58b41f623e66fc74cd27b35475267b2f3e3",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf",
+        "size": 8988109984,
+        "digest": "67a7933cf2ad596a393c8e13b30bc4da2d50b283e250b78554aed18817eca31c"
+      }
+    ]
+  },
+  {
+    "key": "Qwen2.5-Coder-14B-Instruct",
+    "name": "Qwen 2.5 Coder · 14B",
+    "id": "unsloth/Qwen2.5-Coder-14B-Instruct-GGUF",
+    "sha": "388f3f20271ef903bb2dbe7d8236158903e7edb3",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen2.5-Coder-14B-Instruct-Q4_K_M.gguf",
+        "size": 8988110240,
+        "digest": "13dec282d3ac9a87896248d5f69187102fad7c56315c553d2fab5403121702fe"
+      }
+    ]
+  },
+  {
+    "key": "Qwen2.5-14B-Instruct",
+    "name": "Qwen 2.5 · 14B",
+    "id": "Qwen/Qwen2.5-14B-Instruct-GGUF",
+    "sha": "b466e1f8c07172155743e8e1307507d8a4f91fbd",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "qwen2.5-14b-instruct-q4_k_m-00001-of-00003.gguf",
+        "size": 3991999872,
+        "digest": "a09ea5e7b1eafb1b30b241726c3cc3c905c96f14ad41e246ffa5f44e53904f68"
+      },
+      {
+        "rfilename": "qwen2.5-14b-instruct-q4_k_m-00002-of-00003.gguf",
+        "size": 3989373504,
+        "digest": "21b9457d079680d284e90ef69607c4b2d8ef64a09d4729cb7b5e1357bdba41ae"
+      },
+      {
+        "rfilename": "qwen2.5-14b-instruct-q4_k_m-00003-of-00003.gguf",
+        "size": 1006737120,
+        "digest": "c8d37006760a387a35216e070e6664d7da927f10be8eb870fef2e3d4833d9976"
+      }
+    ]
+  },
+  {
+    "key": "Qwen3-14B",
+    "name": "Qwen 3 · 14B",
+    "id": "unsloth/Qwen3-14B-GGUF",
+    "sha": "a04a82c4739b3ef5fa6da7d10261db2c67dd1985",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen3-14B-Q4_K_M.gguf",
+        "size": 9001753984,
+        "digest": "5eaa0870bd81ed3b58a630a271234cfa604e43ffb3a19cd68e54a80dd9d52a66"
+      }
+    ]
+  },
+  {
+    "key": "Phi-4-reasoning",
+    "name": "Phi 4 reasoning",
+    "id": "unsloth/Phi-4-reasoning-GGUF",
+    "sha": "4c494568ce4da7215fc0318e624210000c0b9604",
+    "license": "mit",
+    "files": [
+      {
+        "rfilename": "phi-4-reasoning-Q4_K_M.gguf",
+        "size": 9053117728,
+        "digest": "960d3870b218f91116c55bf81dc313e6cdbce31b1047bb2bc8bc7ea47899b032"
+      }
+    ]
+  },
+  {
+    "key": "Qwen3-16B-A3B",
+    "name": "Qwen 3 · 16B A3B",
+    "id": "unsloth/Qwen3-16B-A3B-GGUF",
+    "sha": "b363133185cf7808914324a92461d9c507e89995",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen3-16B-A3B-Q4_K_M.gguf",
+        "size": 9754940096,
+        "digest": "132e6da6815320f411eaa6bfb30131cee14e4f08faa3fb7acc39b0d67baac2be"
+      }
+    ]
+  },
+  {
+    "key": "DeepSeek-Coder-V2-Lite-Instruct",
+    "name": "DeepSeek Coder V2 Lite",
+    "id": "bartowski/DeepSeek-Coder-V2-Lite-Instruct-GGUF",
+    "sha": "8f248fa2072348f77a8bc37754e470de1f61866e",
+    "license": "deepseek-license",
+    "files": [
+      {
+        "rfilename": "DeepSeek-Coder-V2-Lite-Instruct-Q4_K_M.gguf",
+        "size": 10364416768,
+        "digest": "603bd3f8a0281d16571da7c08bd661ee17ff0d1be6fcbd1b42242da257ef0bb8"
       }
     ]
   },
@@ -112,6 +1261,90 @@
     ]
   },
   {
+    "key": "Mistral-Small-24B-Instruct-2501",
+    "name": "Mistral Small · 24B",
+    "id": "unsloth/Mistral-Small-24B-Instruct-2501-GGUF",
+    "sha": "9a9c399702e1e73a0870a355894aec5e4734a30b",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Mistral-Small-24B-Instruct-2501-Q4_K_M.gguf",
+        "size": 14333909248,
+        "digest": "2f6d64ea75d659445a2d0a4824af6b124ddcd97bcc5e6045417b35b40ee28bf8"
+      }
+    ]
+  },
+  {
+    "key": "Mistral-Small-3.1-24B-Instruct-2503",
+    "name": "Mistral Small 3.1 · 24B",
+    "id": "unsloth/Mistral-Small-3.1-24B-Instruct-2503-GGUF",
+    "sha": "d63ca9416f5db4f54a78145fb9a025317a57289f",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Mistral-Small-3.1-24B-Instruct-2503-Q4_K_M.gguf",
+        "size": 14333910592,
+        "digest": "6d670773c3908584349d41a5048d1472226b593c881fd394e8ac196c802e81e2"
+      }
+    ]
+  },
+  {
+    "key": "Magistral-Small-2509",
+    "name": "Magistral Small",
+    "id": "unsloth/Magistral-Small-2509-GGUF",
+    "sha": "77fe877ee8e44eadf97235a1ad77471678eed310",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Magistral-Small-2509-Q4_K_M.gguf",
+        "size": 14333913280,
+        "digest": "6d3e5f2a83ed9d64bd3382fb03be2f6e0bc7596a9de16e107bf22f959891945b"
+      }
+    ]
+  },
+  {
+    "key": "Devstral-Small-2507",
+    "name": "Devstral Small",
+    "id": "unsloth/Devstral-Small-2507-GGUF",
+    "sha": "8d0c7eb7bf0142cc3b94c88450eddcc7720e4488",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Devstral-Small-2507-Q4_K_M.gguf",
+        "size": 14333918432,
+        "digest": "5578b1cd0733b496cdb2d309d9a275de2ea31681793c8f05f70f3adfa65a26c4"
+      }
+    ]
+  },
+  {
+    "key": "Mistral-Small-3.2-24B-Instruct-2506",
+    "name": "Mistral Small 3.2 · 24B",
+    "id": "unsloth/Mistral-Small-3.2-24B-Instruct-2506-GGUF",
+    "sha": "b750ec2299225e492f1bd27cab88a0a595fa848f",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf",
+        "size": 14333922848,
+        "digest": "a3cc56310807ed0d145eaf9f018ccda9ae7ad8edb41ec870aa2454b0d4700b3c"
+      }
+    ]
+  },
+  {
+    "key": "gemma-3-27b-it",
+    "name": "Gemma 3 · 27b",
+    "id": "unsloth/gemma-3-27b-it-GGUF",
+    "sha": "7cd0121f2530b00e42c4df952d4cad4418c0b3c1",
+    "license": "gemma",
+    "files": [
+      {
+        "rfilename": "gemma-3-27b-it-Q4_K_M.gguf",
+        "size": 16546688736,
+        "digest": "f1b699659942c777bd3ec0bcb527d6ebf34ae14ca76e3af103d58d0c9cbdadee"
+      }
+    ]
+  },
+  {
     "key": "Qwen3.5-27B",
     "name": "Qwen 3.5 · 27B",
     "id": "unsloth/Qwen3.5-27B-GGUF",
@@ -122,6 +1355,48 @@
         "rfilename": "Qwen3.5-27B-Q4_K_M.gguf",
         "size": 16740812704,
         "digest": "84b5f7f112156d63836a01a69dc3f11a6ba63b10a23b8ca7a7efaf52d5a2d806"
+      }
+    ]
+  },
+  {
+    "key": "Qwen3.6-27B",
+    "name": "Qwen 3.6 · 27B",
+    "id": "unsloth/Qwen3.6-27B-GGUF",
+    "sha": "82d411acf4a06cfb8d9b073a5211bf410bfc29bf",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen3.6-27B-Q4_K_M.gguf",
+        "size": 16817244384,
+        "digest": "5ed60d0af4650a854b1755bd392f9aef4872643dc25a254bc68043fa638392a0"
+      }
+    ]
+  },
+  {
+    "key": "gemma-4-26B-A4B-it",
+    "name": "Gemma 4 · 26B A4B",
+    "id": "unsloth/gemma-4-26B-A4B-it-GGUF",
+    "sha": "c099eb48e663fd284577b04978a94ffccb261841",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "gemma-4-26B-A4B-it-UD-Q4_K_M.gguf",
+        "size": 16947541728,
+        "digest": "f2c28b3dc4776931ac6f879e11f203dec637ea0f14267a86ec8f6165f63f293f"
+      }
+    ]
+  },
+  {
+    "key": "granite-4.1-30b",
+    "name": "Granite 4.1 · 30b",
+    "id": "unsloth/granite-4.1-30b-GGUF",
+    "sha": "6cb34f31b11ca4c1433de1af7391dac46de4e666",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "granite-4.1-30b-Q4_K_M.gguf",
+        "size": 17490241472,
+        "digest": "fe10086814c28839f5f3c5a1b9de20b8f81e5c60939a65971ca67c15dd3d25c2"
       }
     ]
   },
@@ -140,6 +1415,222 @@
     ]
   },
   {
+    "key": "gemma-4-31B-it",
+    "name": "Gemma 4 · 31B",
+    "id": "unsloth/gemma-4-31B-it-GGUF",
+    "sha": "c1ac76e99d5513b141e8adde7288b85c3f9c32ec",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "gemma-4-31B-it-Q4_K_M.gguf",
+        "size": 18323733440,
+        "digest": "38bd64c852c4b460434cc7162fa9bdcf242faf86502581a754cb72956bb17f84"
+      }
+    ]
+  },
+  {
+    "key": "Qwen3-30B-A3B-Instruct-2507",
+    "name": "Qwen 3 · 30B A3B Instruct",
+    "id": "unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF",
+    "sha": "eea7b2be5805a5f151f8847ede8e5f9a9284bf77",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf",
+        "size": 18556686752,
+        "digest": "6c997b8af17debdfb01d890214400ccbab00db6acc0ba8da5de1cc906c4774d0"
+      }
+    ]
+  },
+  {
+    "key": "Qwen3-30B-A3B",
+    "name": "Qwen 3 · 30B A3B",
+    "id": "unsloth/Qwen3-30B-A3B-GGUF",
+    "sha": "d5b1d57bd0b504ac62ae6c725904e96ef228dc74",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen3-30B-A3B-Q4_K_M.gguf",
+        "size": 18556686912,
+        "digest": "9f1a24700a339b09c06009b729b5c809e0b64c213b8af5b711b3dbdfd0c5ba48"
+      }
+    ]
+  },
+  {
+    "key": "Qwen3-Coder-30B-A3B-Instruct",
+    "name": "Qwen 3 Coder · 30B A3B",
+    "id": "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF",
+    "sha": "b17cb02dd882d5b6ab62fc777ad2995f19668350",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf",
+        "size": 18556689568,
+        "digest": "fadc3e5f8d42bf7e894a785b05082e47daee4df26680389817e2093056f088ad"
+      }
+    ]
+  },
+  {
+    "key": "Olmo-3.1-32B-Instruct",
+    "name": "Olmo 3.1 · 32B",
+    "id": "unsloth/Olmo-3.1-32B-Instruct-GGUF",
+    "sha": "8560671d3678feb9071a684b7110b2df87b49473",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Olmo-3.1-32B-Instruct-Q4_K_M.gguf",
+        "size": 19482036256,
+        "digest": "4e671b2402c30c5fc1fea99d97af96332933a33db0d2c27c581537a815044795"
+      }
+    ]
+  },
+  {
+    "key": "OLMo-2-0325-32B-Instruct",
+    "name": "OLMo 2 0325 · 32B",
+    "id": "unsloth/OLMo-2-0325-32B-Instruct-GGUF",
+    "sha": "c10a156f8a43b8f175c306dc5e341281eb2f7cf0",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "OLMo-2-0325-32B-Instruct-Q4_K_M.gguf",
+        "size": 19482557888,
+        "digest": "dbdd7c24bdef395ce81c81295802d7c061fc22aa119358c1d195a86b06dda40e"
+      }
+    ]
+  },
+  {
+    "key": "granite-4.0-h-small",
+    "name": "Granite 4.0 h small",
+    "id": "unsloth/granite-4.0-h-small-GGUF",
+    "sha": "4e408856bc7365edd7ea293f376b99bef81a45f4",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "granite-4.0-h-small-Q4_K_M.gguf",
+        "size": 19571977120,
+        "digest": "b61f1ad43e8ce9af0fa68251a4c6df6ee633ec377c0b7601d9123f31d2b7fce5"
+      }
+    ]
+  },
+  {
+    "key": "GLM-4-32B-0414",
+    "name": "GLM 4 · 32B",
+    "id": "unsloth/GLM-4-32B-0414-GGUF",
+    "sha": "13abb7e80567c1c28bbea7f04eb386b7bf10f99b",
+    "license": "mit",
+    "files": [
+      {
+        "rfilename": "GLM-4-32B-0414-Q4_K_M.gguf",
+        "size": 19680022848,
+        "digest": "ca2a22975dfe2a4e3e19986bac1436527176b886bb613339f1c76965ddfcd764"
+      }
+    ]
+  },
+  {
+    "key": "Qwen3-32B",
+    "name": "Qwen 3 · 32B",
+    "id": "unsloth/Qwen3-32B-GGUF",
+    "sha": "931c84066f88693a02ab8de820cfcd066d913241",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen3-32B-Q4_K_M.gguf",
+        "size": 19762150048,
+        "digest": "8df67573b2c23484e02ec7af295e39bed7ee774f3771d5fda2978265b59370e7"
+      }
+    ]
+  },
+  {
+    "key": "DeepSeek-R1-Distill-Qwen-32B",
+    "name": "DeepSeek R1 Qwen · 32B",
+    "id": "unsloth/DeepSeek-R1-Distill-Qwen-32B-GGUF",
+    "sha": "1938d05cc893a60f37be1dc16e7465038f4fca63",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "DeepSeek-R1-Distill-Qwen-32B-Q4_K_M.gguf",
+        "size": 19851335584,
+        "digest": "ca171ca03554ee20cf67ad6b540610ae7eabb95af00c0abd36bb73542e140fb5"
+      }
+    ]
+  },
+  {
+    "key": "Qwen2.5-Coder-32B-Instruct",
+    "name": "Qwen 2.5 Coder · 32B",
+    "id": "unsloth/Qwen2.5-Coder-32B-Instruct-GGUF",
+    "sha": "638ed91307012a4234ffbec397be520624b4f8f3",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen2.5-Coder-32B-Instruct-Q4_K_M.gguf",
+        "size": 19851335840,
+        "digest": "77691d25d120a4708c4b301784e3527d2738024b1cddb7ccc08b8bfdc018aaa3"
+      }
+    ]
+  },
+  {
+    "key": "QwQ-32B",
+    "name": "QwQ · 32B",
+    "id": "unsloth/QwQ-32B-GGUF",
+    "sha": "d5faedaaaae5cdacdc487b53d90dcc7210ca218c",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "QwQ-32B-Q4_K_M.gguf",
+        "size": 19851336288,
+        "digest": "39dc40d34d44d66406e9ad94416585839daa5edc35425f6f6925c35e149aa5f5"
+      }
+    ]
+  },
+  {
+    "key": "Qwen2.5-32B-Instruct",
+    "name": "Qwen 2.5 · 32B",
+    "id": "Qwen/Qwen2.5-32B-Instruct-GGUF",
+    "sha": "a15e3cc10f8bbb2c0af6f8f1f34a32e3b060c09d",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "qwen2.5-32b-instruct-q4_k_m-00001-of-00005.gguf",
+        "size": 3961498272,
+        "digest": "403434e5c845452c013661d586b97d5a53cf207462d180a07c301eafa9390d05"
+      },
+      {
+        "rfilename": "qwen2.5-32b-instruct-q4_k_m-00002-of-00005.gguf",
+        "size": 3948996064,
+        "digest": "7371e5c5d717a8c20f526dbfce5d3f201dc3f02140d1c836314cd0756e02e8d7"
+      },
+      {
+        "rfilename": "qwen2.5-32b-instruct-q4_k_m-00003-of-00005.gguf",
+        "size": 3993478688,
+        "digest": "f023ccc294c3bd3b2eac5b2dd40dea3aa4ca1d06c7460ead67c36386cd62e8fc"
+      },
+      {
+        "rfilename": "qwen2.5-32b-instruct-q4_k_m-00004-of-00005.gguf",
+        "size": 3950347744,
+        "digest": "05fe76d941454390cd7aa0de3b342f83a1d1226a959479af85bbfae7cd93e771"
+      },
+      {
+        "rfilename": "qwen2.5-32b-instruct-q4_k_m-00005-of-00005.gguf",
+        "size": 3997015616,
+        "digest": "8c2e8ecc686129c37821bd9f3b3e251e6ae80deadd3d3348f7e3e84492a63c24"
+      }
+    ]
+  },
+  {
+    "key": "Seed-OSS-36B-Instruct",
+    "name": "Seed OSS · 36B",
+    "id": "unsloth/Seed-OSS-36B-Instruct-GGUF",
+    "sha": "6403aa019fffb2d698433e3aed271d8962e28a58",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Seed-OSS-36B-Instruct-Q4_K_M.gguf",
+        "size": 21762149536,
+        "digest": "2d9f3c32a61f2668e012708be7ec04e753e35e366f87b9e4bce89f4d073cfc16"
+      }
+    ]
+  },
+  {
     "key": "Qwen3.5-35B-A3B",
     "name": "Qwen 3.5 · 35B · A3B",
     "id": "unsloth/Qwen3.5-35B-A3B-GGUF",
@@ -150,6 +1641,201 @@
         "rfilename": "Qwen3.5-35B-A3B-Q4_K_M.gguf",
         "size": 22016023168,
         "digest": "3b46d1066bc91cc2d613e3bc22ce691dd77e6f0d33c9060690d24ce6de494375"
+      }
+    ]
+  },
+  {
+    "key": "Qwen3.6-35B-A3B",
+    "name": "Qwen 3.6 · 35B A3B",
+    "id": "unsloth/Qwen3.6-35B-A3B-GGUF",
+    "sha": "a483e9e6cbd595906af30beda3187c2663a1118c",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen3.6-35B-A3B-UD-Q4_K_M.gguf",
+        "size": 22134528992,
+        "digest": "ac0e2c1189e055faa36eff361580e79c5bd6f8e76bffb4ce547f167d53e31a61"
+      }
+    ]
+  },
+  {
+    "key": "Nemotron-3-Nano-30B-A3B",
+    "name": "Nemotron 3 Nano · 30B A3B",
+    "id": "unsloth/Nemotron-3-Nano-30B-A3B-GGUF",
+    "sha": "9ad8b366c308f931b2a96b9306f0b41aef9cd405",
+    "license": "nvidia-open-model-license",
+    "files": [
+      {
+        "rfilename": "Nemotron-3-Nano-30B-A3B-Q4_K_M.gguf",
+        "size": 24574373664,
+        "digest": "0e7f6e51fdd9039928749d07eed9e846dbfd97681646544c5406bcdd788e5940"
+      }
+    ]
+  },
+  {
+    "key": "DeepSeek-R1-Distill-Llama-70B",
+    "name": "DeepSeek R1 Llama · 70B",
+    "id": "unsloth/DeepSeek-R1-Distill-Llama-70B-GGUF",
+    "sha": "732dd974083ea5877d7b6d788b36fe7c2e5eab36",
+    "license": "llama3.3",
+    "files": [
+      {
+        "rfilename": "DeepSeek-R1-Distill-Llama-70B-Q4_K_M.gguf",
+        "size": 42520396448,
+        "digest": "952ff479c48ac3ece81fb6d9a5a03bfeac215e6caac780fbe91ff8cb0e05bcf3"
+      }
+    ]
+  },
+  {
+    "key": "Llama-3.3-70B-Instruct",
+    "name": "Llama 3.3 · 70B",
+    "id": "unsloth/Llama-3.3-70B-Instruct-GGUF",
+    "sha": "8f14c5c5d06fca109ff16f94496147a8479711de",
+    "license": "llama3.3",
+    "files": [
+      {
+        "rfilename": "Llama-3.3-70B-Instruct-Q4_K_M.gguf",
+        "size": 42520398432,
+        "digest": "d7f4f209208f984fe95af82d014171f9d05427029746b1ae08297f102a6ddee4"
+      }
+    ]
+  },
+  {
+    "key": "Hermes-4-70B",
+    "name": "Hermes 4 · 70B",
+    "id": "unsloth/Hermes-4-70B-GGUF",
+    "sha": "b5483741203956fbc0557a26429ee73bf4cb7944",
+    "license": "llama3",
+    "files": [
+      {
+        "rfilename": "Hermes-4-70B-Q4_K_M.gguf",
+        "size": 42520399008,
+        "digest": "1bdf4b8469bfa36b274412818e47bf1a39d667d1d9d9558bcdb3ecae2bc9fedc"
+      }
+    ]
+  },
+  {
+    "key": "Llama-3.1-Tulu-3-70B",
+    "name": "Llama 3.1 Tulu 3 · 70B",
+    "id": "unsloth/Llama-3.1-Tulu-3-70B-GGUF",
+    "sha": "99584ef7a644f2df9fbf147594f2d1493f6bbc37",
+    "license": "llama3.1",
+    "files": [
+      {
+        "rfilename": "Llama-3.1-Tulu-3-70B-Q4_K_M.gguf",
+        "size": 42520484704,
+        "digest": "301551b6e5f35ac04c04b2e55b62c501473b82369dda20b53aa78b00f03f86b7"
+      }
+    ]
+  },
+  {
+    "key": "Apertus-70B-Instruct-2509",
+    "name": "Apertus · 70B",
+    "id": "unsloth/Apertus-70B-Instruct-2509-GGUF",
+    "sha": "aff98136df0e7c01a23a2e706deb489895b86879",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Apertus-70B-Instruct-2509-Q4_K_M.gguf",
+        "size": 43721598624,
+        "digest": "6fab4fde7319804802609a4ac70af73110ce2c9b8c8e86ef5090a2b5c181c497"
+      }
+    ]
+  },
+  {
+    "key": "Qwen2.5-72B-Instruct",
+    "name": "Qwen 2.5 · 72B",
+    "id": "Qwen/Qwen2.5-72B-Instruct-GGUF",
+    "sha": "7ca3bc388f97b264c4283bc9bf1055e2abc38441",
+    "license": "qwen",
+    "files": [
+      {
+        "rfilename": "qwen2.5-72b-instruct-q4_k_m-00001-of-00012.gguf",
+        "size": 3986869120,
+        "digest": "3531a90691b5f4edb4bdf488246d72ce0b5d40cacfab1489718a662cec386e43"
+      },
+      {
+        "rfilename": "qwen2.5-72b-instruct-q4_k_m-00002-of-00012.gguf",
+        "size": 3877864544,
+        "digest": "a4cfb079461591e2c23ef73953aeba4b2520a9b93afaa841f31adf4e480647ab"
+      },
+      {
+        "rfilename": "qwen2.5-72b-instruct-q4_k_m-00003-of-00012.gguf",
+        "size": 3963622720,
+        "digest": "c67c3641d018b7ca646e7c37b50152687d4b52ce6ab6bf170b006a756b52778d"
+      },
+      {
+        "rfilename": "qwen2.5-72b-instruct-q4_k_m-00004-of-00012.gguf",
+        "size": 3941463040,
+        "digest": "92f5149d685ad5c5ab0fc30f5e0725d95a746d9a8e54d8397707b97dc435cd76"
+      },
+      {
+        "rfilename": "qwen2.5-72b-instruct-q4_k_m-00005-of-00012.gguf",
+        "size": 3963688384,
+        "digest": "f5abb6ecd7f3ec4438a4e89ae704acd43405182a0477776d5e8aa35a71a5ecdc"
+      },
+      {
+        "rfilename": "qwen2.5-72b-instruct-q4_k_m-00006-of-00012.gguf",
+        "size": 3941463040,
+        "digest": "ead67a4ac2648b0f7b71fea755f910ed208f3f8b881b55c208fc3fdca67359ee"
+      },
+      {
+        "rfilename": "qwen2.5-72b-instruct-q4_k_m-00007-of-00012.gguf",
+        "size": 3826849152,
+        "digest": "f7b168a5fdf78695736a6441dc846b19251339750ea78bf993057b7bf499671d"
+      },
+      {
+        "rfilename": "qwen2.5-72b-instruct-q4_k_m-00008-of-00012.gguf",
+        "size": 3983901792,
+        "digest": "4ab253ada85c14097597546ac13cfb1426cb175d1d8da520b7a2904d0c323e32"
+      },
+      {
+        "rfilename": "qwen2.5-72b-instruct-q4_k_m-00009-of-00012.gguf",
+        "size": 3921183968,
+        "digest": "51661b80af773b488e807a03fc7ea31bb64630c50e3ee77fbb5e37bdd9ff9979"
+      },
+      {
+        "rfilename": "qwen2.5-72b-instruct-q4_k_m-00010-of-00012.gguf",
+        "size": 3995005888,
+        "digest": "fcc180433606a81e2137ba1f088defe3ad51ec9353f5d129a7209614597e16f9"
+      },
+      {
+        "rfilename": "qwen2.5-72b-instruct-q4_k_m-00011-of-00012.gguf",
+        "size": 3586683584,
+        "digest": "57b9437649f12062bdbed6c623c3f6adc6924a3d2f4e7aabdd3ab32883f5485d"
+      },
+      {
+        "rfilename": "qwen2.5-72b-instruct-q4_k_m-00012-of-00012.gguf",
+        "size": 1021870240,
+        "digest": "60ae16428f9edb62b60e6c8657ba9344c6fae6ef44c497845dc6a6fd002e4d5b"
+      }
+    ]
+  },
+  {
+    "key": "Qwen3-Next-80B-A3B-Instruct",
+    "name": "Qwen 3 Next · 80B A3B",
+    "id": "unsloth/Qwen3-Next-80B-A3B-Instruct-GGUF",
+    "sha": "6688872b7a4e5eb8a121ceea08009530a024ba1d",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen3-Next-80B-A3B-Instruct-Q4_K_M.gguf",
+        "size": 48506100512,
+        "digest": "f73551b55e3796526c37772c96227151fa11af328802b8f9865d635104e280fd"
+      }
+    ]
+  },
+  {
+    "key": "Qwen3-Coder-Next",
+    "name": "Qwen 3 Coder Next",
+    "id": "unsloth/Qwen3-Coder-Next-GGUF",
+    "sha": "ce09c67b53bc8739eef83fe67b2f5d293c270632",
+    "license": "apache-2.0",
+    "files": [
+      {
+        "rfilename": "Qwen3-Coder-Next-Q4_K_M.gguf",
+        "size": 48528320544,
+        "digest": "9e6032d2f3b50a60f17ce8bf5a1d85c71af9b53b89c7978020ae7c660f29b090"
       }
     ]
   },
@@ -169,6 +1855,25 @@
         "rfilename": "Q4_K_M/gpt-oss-120b-Q4_K_M-00002-of-00002.gguf",
         "size": 13137819360,
         "digest": "b7cc4f7dd8dfd252900d79ab462abc0ad4bf06e4bcf0e59e491b6625bfee36e6"
+      }
+    ]
+  },
+  {
+    "key": "GLM-4.5-Air",
+    "name": "GLM 4.5 Air",
+    "id": "unsloth/GLM-4.5-Air-GGUF",
+    "sha": "506d64aa8c5cfe9dbbf00bc7a15739438f83204d",
+    "license": "mit",
+    "files": [
+      {
+        "rfilename": "Q4_K_M/GLM-4.5-Air-Q4_K_M-00001-of-00002.gguf",
+        "size": 50000746752,
+        "digest": "3e7e5d25a6db33b7c90f8c5203d6f490d6c0a4f04a46f228af0e33727db5df5e"
+      },
+      {
+        "rfilename": "Q4_K_M/GLM-4.5-Air-Q4_K_M-00002-of-00002.gguf",
+        "size": 22975001632,
+        "digest": "ac6e50523d45c53faf3bf72d8fe109f3dd54bc6abe98a7773a3636112ead82a6"
       }
     ]
   },

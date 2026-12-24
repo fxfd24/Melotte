@@ -17,7 +17,7 @@ using System.Web.Script.Serialization;
 namespace Orbit {
     // All model requests run serially on loopback. The server has no tools.
     // Only an explicit desktop task includes a window observation.
-    sealed class LocalBrain : IDisposable {
+    sealed partial class LocalBrain : IDisposable {
         readonly ModelStore store;
         readonly SemaphoreSlim mutex=new SemaphoreSlim(1,1);
         readonly List<FileStream> weights=new List<FileStream>();

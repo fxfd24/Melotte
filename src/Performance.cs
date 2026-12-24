@@ -16,6 +16,7 @@ namespace Orbit {
             Save();
             if(old==Lite) return;
             if(Lite) {
+                StopReply();
                 if(modelDownload!=null) modelDownload.Cancel();
                 if(writing!=null) writing.Cancel();
                 if(ai!=null) ai.Cancel();
@@ -33,13 +34,13 @@ namespace Orbit {
         sealed partial class Center {
             readonly TextBlock modeLabel;
             void PerformancePage() {
-                Heading("Режим работы",host.Lite?"Сейчас работает Orbit Lite. Меньше фоновой нагрузки, все расчёты на этом ПК.":
+                Heading("Режим работы",host.Lite?"Сейчас работает Orbit Lite. Меньше фоновой нагрузки.":
                     "Сейчас работает обычный Orbit. Изменения применяются сразу.");
                 var labels=new[]{"Автоматически","Lite","Обычный"};
                 var details=new[]{
                     "Включать Lite, если доступно меньше 6 ГБ оперативной памяти или у процессора не больше двух логических ядер.",
-                    "Один поток для расчётов, меньше обновлений экрана, статичный Орби. Доступны Mini, команды Windows и таблицы.",
-                    "Анимации, индикатор звука и до четырёх потоков для расчётов. Для управления окнами можно выбрать большую модель."
+                    "Статичный Орби, меньше обновлений экрана. Встроенный помощник и команды Windows работают без загрузок.",
+                    "Плавные переходы, индикатор звука и доступ к каталогу локальных моделей для чата и работы с приложениями."
                 };
                 for(int i=0;i<3;i++) {
                     int n=i;
@@ -49,15 +50,11 @@ namespace Orbit {
                     UI.Text(row,labels[i],52,13,340,17,UI.White,true);
                     Paragraph(row,52,40,405,60,details[i],14);
                     var b=Btn(row,477,32,144,on?"Выбран":"Выбрать",delegate {
-                        if(sheetTask!=null) {MessageBox.Show(this,"Дождись завершения работы с книгой или останови её.","Таблицы");return;}
                         if(host.forcedLite) return;
-                        if(sheetBook!=null && !sheetBook.Demo && (n==1 || n==0 && host.smallDevice)!=sheetBook.Lite &&
-                            !Confirm("При смене режима закроется предпросмотр книги. Сохрани копию во вкладке «Таблицы», если нужен результат. Продолжить?","Смена режима")) return;
                         if(host.Lite && (n==2 || n==0 && !host.smallDevice) && Model.Neural(host.prefs.Brain) &&
                             !Confirm("После перехода снова будет доступна выбранная ранее модель для приложений. Продолжить?","Вернуть модель?")) return;
                         host.ChoosePerformance(n);
                         modeLabel.Text=host.ModeLabel;
-                        if(sheetBook!=null && host.Lite!=sheetBook.Lite) ResetTables();
                         Page(Section.Performance,false);
                     },!on && !host.forcedLite,on?green:null,40);
                     b.IsEnabled=!on && !host.forcedLite;
@@ -66,9 +63,9 @@ namespace Orbit {
                 UI.Text(strip,host.forcedLite?"Запущен Orbit Lite":"Работает без видеокарты",18,16,600,17,UI.White,true);
                 Paragraph(strip,18,47,600,60,host.forcedLite?
                     (Release.LightEdition?"Для больших моделей нужна полная версия. Настройки и навыки сохранятся при переходе.":"Для смены режима перезапусти Orbit без параметра --lite."):
-                    "На слабых ПК начни с таблиц. Расчёт, проверка и сохранение копии .xlsx работают без Excel, интернета и дополнительных моделей.",14);
+                    "Встроенная Mini подскажет, как начать, и выполнит короткие команды. Для свободного диалога выбери локальную модель.",14);
                 if(Release.LightEdition) Btn(strip,17,96,206,"Полная версия",delegate{Link(Release.Home);},false,cyan,34);
-                else Btn(strip,17,96,206,"Открыть таблицы",delegate{Page(Section.Tables);},false,cyan,34);
+                else Btn(strip,17,96,206,"Выбрать модель",delegate{Page(Section.Models);},false,cyan,34);
             }
         }
     }

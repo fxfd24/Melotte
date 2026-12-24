@@ -32,6 +32,7 @@ namespace Orbit {
         }
         void CompactFlight(bool compact) {
             if(flight!=null) flight.Compact=compact;
+            UI.Show(panelHead,compact || page!=Page.Agent);
             UI.Show(working,compact);
             UI.Show(assistant,!compact && page==Page.Agent);
             if(expanded && page==Page.Agent) Retarget();

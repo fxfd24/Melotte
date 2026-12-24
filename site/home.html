@@ -2,19 +2,31 @@
   <div class="wrap hero-grid">
     <div class="intro">
       <a class="release" href="@ARTICLE@"><strong>Orbit @VERSION@</strong><span>Что нового</span></a>
-      <h1>Островок<br>для <em>Windows</em></h1>
-      <p class="lead">Музыка, таймер и файлы у края экрана. Попроси Орби открыть программу или доверь ему расчёты в Excel.</p>
+      <h1>Твой Орби<br>для <em>Windows</em></h1>
+      <p class="lead">Нажми на планету и напиши, что хочешь сделать. Орби подскажет подходящий инструмент, подберёт модель для твоего ПК и поможет работать в приложениях.</p>
       <div class="actions">@DOWNLOAD@<a class="lite-link" href="@LITE@">Lite для слабых ПК</a></div>
       <p class="fine">Бесплатно &nbsp;·&nbsp; Windows 10 и 11 x64 &nbsp;·&nbsp; <a href="@EXE@">Без установки</a></p>
     </div>
     <div class="preview">
-      <div id="island" class="island" role="group" aria-label="Интерактивный пример Orbit">
-        <button id="fold" aria-expanded="true" aria-controls="panes"><img src="assets/logo.png" height="31" width="31" alt=""><b id="clock">18:42</b><span id="today">пт, 14 авг</span>
+      <div id="island" class="island folded chatting" role="group" aria-label="Интерактивный пример Orbit">
+        <button id="fold" aria-expanded="false" aria-controls="panes"><img src="assets/orbi-badge.png" height="34" width="40" alt=""><b id="clock">Орби</b><span id="today">Orbit Mini</span>
           <svg class="soundwave" aria-hidden="true" viewBox="0 0 32 24"><path d="M3 9v6m6-11v16m6-11v6m6-13v20m6-15v10"/></svg>
           <svg class="chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>
           <span class="sr">Свернуть или раскрыть островок</span></button>
-        <div id="panes">
-          <div class="screen" id="timer">
+        <div id="panes" inert>
+          <div class="screen" id="chat">
+            <div id="chat-intro">
+              <img src="assets/orbi-badge.png" width="108" height="82" alt="Орби, улыбающаяся планета с кольцом">
+              <strong>Чем помочь?</strong>
+              <button data-tip="Попробуй Baku. Он запускает Blender без обычного окна и помогает агентам создавать сцены. Есть сборка для Windows x64." data-url="https://anoma.ly/baku/" data-action="Открыть Baku">Хочу сделать 3D-модель</button>
+              <button data-tip="Открой раздел «Система» и проверь загрузку процессора и памяти. Для наблюдения за памятью есть Mem Reduct. Очистка кэша помогает не всегда." data-url="https://github.com/henrypp/memreduct/releases/latest" data-action="Открыть Mem Reduct">Почему компьютер тормозит?</button>
+              <button data-tip="В приложении я сравню модели с твоими ОЗУ, видеокартой и свободным местом. Чат с выбранной моделью работает прямо на ПК." data-url="#models" data-action="Как выбрать модель">Какая модель мне подойдёт?</button>
+            </div>
+            <div id="answer" hidden><div id="chat-ask"></div><p id="chat-reply" aria-live="polite"></p>
+              <a class="underline" id="chat-link" href="#models">Подробнее</a><button id="back-tips">Другой вопрос</button>
+            </div>
+          </div>
+          <div class="screen" id="timer" hidden>
             <div class="alpine"><div class="modes"><span>Таймер</span></div>
               <div id="readout" role="timer">25:00</div>
               <button id="play" aria-label="Запустить таймер"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="triangle" d="M6 4Q6 2 8 3L21 11Q23 12 21 13L8 21Q6 22 6 20Z"/><path class="bars" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button>
@@ -22,100 +34,120 @@
             </div>
             <div class="presets"><button aria-label="Убавить минуту" data-add="-1">−</button><button data-min="5">5</button><button data-min="15">15</button><button data-min="25" class="chosen">25</button><button data-min="45">45</button><button aria-label="Добавить минуту" data-add="1">+</button><button id="reset" aria-label="Сбросить таймер"><svg viewBox="0 0 24 24"><path d="M4 10A8.5 8.5 0 1 1 6 18M4 4v6h6"/></svg></button></div>
           </div>
-          <div class="screen" id="music" hidden><div class="playing"><img src="assets/alpine.png" alt=""><div><b>Дорога к перевалу</b><span>Пример плеера</span></div></div>
-            <div class="musictrack"><i></i></div><div class="duration"><span>01:37</span><span>03:52</span></div>
-            <p>Плеером управляет Windows. Звука в демо нет.</p></div>
+      <div class="screen deck" id="music" hidden>
+        <div class="playing"><img src="assets/alpine.png" alt=""><div><b>Дорога к перевалу</b><span>Полевая запись</span></div></div>
+        <div class="duration"><span>01:37</span><input type="range" min="0" max="232" value="97" aria-label="Позиция в примере"><span>03:52</span></div>
+        <div class="transport"></div>
+      </div>
           <div class="screen" id="files" hidden><strong>На полке</strong><div class="file"><b>PDF</b>План прогулки.pdf</div><div class="file"><b>JPG</b>Восход.jpg</div><p>В приложении сюда можно перетащить файлы.</p></div>
           <div class="screen" id="system" hidden><div class="gauges"><div><b>27%</b>Процессор</div><div><b>46%</b>Память</div></div><p>В демо показаны примерные значения.</p></div>
-          <div class="volume"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg><input aria-label="Громкость в демо" id="volume" type="range" min="0" max="100" value="62"><span id="vol">62%</span></div>
+          <div class="volume" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg><input aria-label="Громкость в демо" id="volume" type="range" min="0" max="100" value="62"><span id="vol">62%</span></div>
           <div class="tabs">
+            <button data-tab="chat" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-6l-5 3v-3a4 4 0 0 1-3-4Z"/></svg>Чат</button>
             <button data-tab="music"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 9l11-2M9 17a3.4 3.1 0 1 1-6.8 0 3.4 3.1 0 1 1 6.8 0M20 15a3.4 3.1 0 1 1-6.8 0 3.4 3.1 0 1 1 6.8 0"/></svg>Плеер</button>
-            <button data-tab="timer" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M9 2h6m-3 0v3m0 8 3-3"/></svg>Время</button>
+            <button data-tab="timer"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M9 2h6m-3 0v3m0 8 3-3"/></svg>Время</button>
             <button data-tab="files"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7Q2 4 5 4h4l3 3h7q3 0 3 3v7q0 3-3 3H5q-3 0-3-3ZM3 10h18"/></svg>Файлы</button>
             <button data-tab="system"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h4l4-9 4 18 4-9h4"/></svg>Система</button>
           </div>
         </div>
       </div>
-      <p class="hint">Демо · Нажми на часы или запусти таймер</p>
+      <p class="hint" id="hero-hint"><span class="hover-hint">Наведи курсор на Орби</span><span class="tap-hint">Нажми на Орби</span> · Демо без звука</p>
     </div>
   </div>
 </section>
-<section class="wrap section workbook" id="excel" aria-labelledby="book-title">
-  <div class="work-copy">
-    <div class="eyebrow">Orbit для Excel</div>
-    <h2 id="book-title">Четыре помощника. <br>Одна книга.</h2>
-    <p>Открой <b>«Таблицы»</b> и нажми <b>«Обработать книгу»</b>. Помощники поделят строки между собой. Проверь расчёты и сохрани копию с формулами и графиками. Всё работает на твоём ПК, даже без Excel.</p>
-    <div class="work-files"><a class="underline" href="assets/Orbit-Examples.xlsx" download>Пример .xlsx</a>
-      <a class="underline" href="assets/Orbit-Results.xlsx" download>Готовая книга .xlsx</a></div>
-  </div>
-  <div class="work-preview">
-    <div class="work-tabs" role="group" aria-label="Примеры работы с таблицами">
-      <a aria-current="true" href="assets/tables.gif" data-description="Цвет курсора показывает, кто обработал строку.">Рой</a>
-      <a href="assets/grades.png" data-description="Из трёх оценок получаем сумму баллов и среднее по каждому студенту.">Ведомость</a>
-      <a href="assets/invoice.png" data-description="Количество умножается на цену. Итог по 12 позициям — 16 215,50 ₽.">Счёт</a>
-      <a href="assets/charts.png" data-description="Три линии показывают среднюю, самую низкую и самую высокую температуру.">Замеры</a>
-      <a href="assets/surface.png" data-description="Высота каждой точки на поверхности показывает балл за одно задание.">3D</a>
-      <a href="assets/batch.png" data-description="За один запуск получаем 84 заполненные ячейки и три диаграммы.">Вся книга</a>
-    </div>
-    <figure>
-      <a id="example-link" href="assets/tables.gif" aria-label="Увеличить пример">
-        <picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/tables.gif.png">
-        <img id="example-picture" loading="lazy" src="assets/tables.gif" alt="Четыре курсора заполняют ведомость. Средний балл группы 8,58"></picture>
-      </a>
-      <figcaption><span id="example-description" aria-live="polite">Цвет курсора показывает, кто обработал строку.</span>
-        <button id="sheet-motion" hidden>Пауза</button></figcaption>
-    </figure>
-  </div>
+<section class="wrap section duo" id="models">
+  <div><div class="eyebrow">Локальный чат</div><h2>@COUNT@ моделей на выбор</h2>
+  <p>Открой чат и нажми на название модели. Orbit оценит ОЗУ, видеопамять и свободное место. Введи название или выбери подборку. До скачивания ты увидишь размер и источник.</p>
+  <p>Начни с компактной модели для разговора. Для действий в приложениях попробуй 4B или крупнее. Встроенная Mini уже умеет показывать возможности Orbit и выполнять короткие команды.</p>
+  <a class="underline" href="@ARTICLE@">Как устроен Orbit @VERSION@</a></div>
+  <a href="assets/catalog-2.png" aria-label="Увеличить каталог моделей"><img loading="lazy" src="assets/catalog-2.png" alt="Каталог с поиском, фильтрами и оценкой памяти компьютера"></a>
 </section>
 <section class="wrap lite-band" id="lite">
   <div><h2>Старый компьютер в аудитории?</h2>
-    <p>Orbit Lite запускается без установки. Четыре помощника считают по очереди в одном потоке. Встроенный Орби понимает простые команды. Большие языковые модели и фоновые анимации отключены.</p></div>
+  <p>Orbit Lite запускается без установки. Встроенный Орби понимает простые команды и подсказывает инструменты. Большие языковые модели и фоновые анимации отключены.</p></div>
   <a class="download" href="@LITE@">Скачать Orbit Lite</a>
+</section>
+<section class="wrap section duo reverse" id="player">
+  <div><div class="eyebrow">Музыка</div><h2>Одна обложка, три кнопки</h2>
+  <p>В коротком режиме название появляется в начале трека. Через несколько секунд остаётся круг с обложкой. Наведи мышь, чтобы переключить трек или поставить его на паузу.</p>
+  <p>Задержи курсор над обложкой для полного плеера или выбери открытие по клику. Скажи Орби «Включи короткий режим музыки».</p>
+  <a class="underline" href="assets/controls-2.png">Сравнить четыре вида</a></div>
+  <div class="player-demo" role="group" aria-label="Пример управления плеером без звука">
+    <div class="mini-stage">
+      <div id="mini-player" class="mini-player">
+        <button id="mini-cover" aria-label="Открыть кнопки плеера" aria-expanded="false" aria-controls="mini-keys">
+          <img src="assets/alpine.png" alt=""><span class="hold-copy">Плеер<small>Удерживай</small></span><span class="intro-title"><b>Дорога к перевалу</b><small>Полевая запись</small></span><i></i>
+        </button>
+        <div id="mini-keys" inert>
+          <img src="assets/orbi-badge.png" alt="">
+          <button id="mini-prev" data-transport="-1" aria-label="Предыдущий трек"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h3v14H4zm16 0L8 12l12 7z"/></svg></button>
+          <button id="mini-toggle" data-transport="0" aria-label="Пауза"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
+          <button id="mini-next" data-transport="1" aria-label="Следующий трек"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 5h3v14h-3zM4 5l12 7-12 7z"/></svg></button>
+        </div>
+      </div>
+      <div id="mini-full" hidden class="deck">
+        <button id="mini-collapse" aria-label="Свернуть плеер"><img src="assets/orbi-badge.png" alt="">Плеер<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg></button>
+        <div class="playing"><img src="assets/alpine.png" alt=""><div><b>Дорога к перевалу</b><span>Полевая запись</span></div></div>
+        <div class="duration"><span>01:37</span><input type="range" min="0" max="232" value="97" aria-label="Позиция в примере"><span>03:52</span></div>
+        <div class="transport"></div>
+      </div>
+    </div>
+    <div class="demo-caption"><span id="mini-state" aria-live="polite">Наведи мышь или нажми на обложку</span><span>Демо без звука</span></div>
+  </div>
 </section>
 <section class="wrap section" id="features">
   <div class="eyebrow">Каждый день</div>
   <h2>Под рукой, пока нужно</h2>
   <div class="grid">
-    <article><img loading="lazy" src="assets/player.png" alt="Плеер Orbit с обложкой и перемоткой">
-        <h3>Смени трек</h3><p>Крути колёсико над островком, чтобы изменить громкость. Нажми на него, чтобы поставить музыку на паузу.</p></article>
-    <article><img loading="lazy" src="assets/files.png" alt="Файлы на временной полке">
+    <article><img loading="lazy" src="assets/player-2.png" alt="Плеер Orbit с обложкой и перемоткой">
+        <h3>Настрой звук</h3><p>Прокрути колёсико над островком, чтобы изменить громкость. Нажатие на колёсико ставит трек на паузу.</p></article>
+    <article><img loading="lazy" src="assets/files-2.png" alt="Файлы на временной полке">
         <h3>Перенеси файлы</h3><p>Перетащи документы на островок, открой нужное окно и забери их с полки. Оригиналы останутся на месте.</p></article>
-    <article><img loading="lazy" src="assets/system.png" alt="Загрузка процессора и оперативной памяти">
+    <article><img loading="lazy" src="assets/system-2.png" alt="Загрузка процессора и оперативной памяти">
         <h3>Проверь нагрузку</h3><p>Взгляни на загрузку процессора и памяти. Заряд ноутбука виден в верхней строке панели.</p></article>
   </div>
 </section>
 <section class="wrap section duo">
-  <div><div class="eyebrow">Локальный помощник</div>
-    <h2>Знакомься, Орби</h2>
-    <p>Нажми <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Пробел</kbd> и попроси засечь 12 минут. Для текста Orbit Mini уже внутри. Голос включается отдельно после загрузки русского пакета Vosk.</p>
-    <p>Открой Вселенную и выбери локальную модель. Орби сможет найти программу и разобраться с её окнами. Он показывает действия до нажатия кнопки. Перед отправкой сверь адресата и текст. В любой момент можно нажать «Стоп».</p>
-    <a class="underline" href="blog/1.1.0/">Посмотреть примеры команд</a></div>
-  <picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/orbi.gif.png"><img loading="lazy" src="assets/orbi.gif" alt="Планета Орби и спутники приложений во Вселенной"></picture>
+  <div><div class="eyebrow">Знакомство</div>
+  <h2>Попроси показать</h2>
+  <p>Курсор Орби проведёт по чату. Он покажет, где задать вопрос, выбрать модель и включить действия. Твоей мышью демонстрация не управляет.</p>
+  <p>Нажми <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Пробел</kbd>, чтобы вызвать Орби. Для голоса один раз загрузи русский пакет Vosk. После настройки это сочетание включает запись.</p>
+  <p>В режиме «Действия» модель читает элементы выбранного окна. Проверяй нажатия и текст перед отправкой. Режим экспериментальный. «Стоп» прервёт следующие шаги.</p></div>
+  <a class="tour-art" href="assets/tour-2.gif" aria-label="Открыть анимацию знакомства с Орби"><img loading="lazy" src="assets/tour-2.gif.png" alt="Курсор Орби показывает выбор модели"><span>Смотреть знакомство</span></a>
 </section>
 <section class="wrap section duo reverse">
-  <div><div class="eyebrow">Твой компьютер</div><h2>Выбери модель</h2>
-    <p>В каталоге 13 моделей разного размера. Orbit оценит память, видеокарту и место на диске. Видно, что поместится на видеокарте и что можно запустить на процессоре.</p>
-    <p>Для задач в несколько шагов попробуй модель от 4B. Вселенная пока экспериментальная. Доступность полей и кнопок зависит от приложения. Встроенная Mini и базовые команды Windows доступны сразу.</p></div>
-  <a href="assets/models.png" aria-label="Увеличить каталог моделей"><img loading="lazy" src="assets/models.png" alt="Каталог с рекомендацией для видеокарты"></a>
+  <div><div class="eyebrow">Внешний вид</div><h2>Одна планета вместо часов</h2>
+  <p>Оставь только Орби или добавь температуру в выбранном городе. Можно вернуть классические часы и панель плеера. Начальный масштаб 85%.</p>
+  <p>Перетащи островок в удобный угол. Чтобы поменять его вид, нажми правой кнопкой и выбери «Вид».</p></div>
+  <a href="assets/appearance-2.png" aria-label="Увеличить настройки внешнего вида"><img loading="lazy" src="assets/appearance-2.png" alt="Настройки компактной планеты, погоды и часов"></a>
 </section>
 <section class="wrap section duo">
   <div><div class="eyebrow">Навыки</div><h2>Одна фраза вместо двух</h2>
-    <p>Включи обучение, если хочешь запоминать повторы. Трижды приглуши звук и запусти таймер. Orbit предложит готовую пару действий. Дай ей удобное имя и вызывай его голосом.</p>
-    <p>Для таблиц Орби запомнит задачу и вид графика. Данные ячеек и пути к книгам в навыки не попадают. Обучение можно отключить, а память очистить.</p></div>
-  <picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/skills.png"><img loading="lazy" src="assets/skills.gif" alt="Появление нового навыка Время писать"></picture>
+  <p>Трижды установи громкость на 20% и запусти таймер на 25 минут. Орби предложит навык. Назови его «Время писать» и вызывай одной фразой.</p>
+  <p>На новом компьютере обучение включено. Орби запоминает только поддерживаемые действия. Можно посмотреть шаги, отключить обучение и очистить память.</p></div>
+  <a href="assets/skills-2.png" aria-label="Увеличить настройки навыков"><img loading="lazy" src="assets/skills-2.png" alt="Шаги навыка «Время писать»"></a>
+</section>
+<section class="wrap section duo reverse" id="stream">
+  <div><div class="eyebrow">Для стримеров · эксперимент</div><h2>Проверь, что увидят зрители</h2>
+  <p>Скажи «Настрой защиту эфира». Выбери одно окно. Орби закроет найденные строки локально средствами Windows. Проверь результат и обведи пропуски мышью.</p>
+  <p>В OBS добавь «Захват окна» с точным заголовком «Orbit — Эфир». Монитор и оригинал остаются без защиты. Распознавание может пропустить текст, изображения и QR-коды.</p>
+  <a class="underline" href="https://obsproject.com/kb/window-capture-sources">Как добавить источник в OBS</a></div>
+  <a href="assets/shield-2.png" aria-label="Увеличить пример масок"><img loading="lazy" src="assets/shield-2.png" alt="Учебный пример с закрытыми строками в Orbit"></a>
 </section>
 <section class="section wrap" id="blog">
   <div class="section-head"><h2>Что нового</h2><a class="underline" href="blog/">Все выпуски</a></div>
   <div class="posts">@RECENT@</div>
+  <a class="underline" href="blog/smart-mode/">В планах · вечерние подсказки Орби</a>
 </section>
 <section class="wrap section faq" id="help"><h2>Перед установкой</h2>
-  <details open><summary>Как запустить Orbit?</summary><p>Скачай Orbit-Setup.exe, открой его и нажми «Установить Orbit». Права администратора не нужны. Нажми на часы сверху или вызови панель через Ctrl + Alt + O. Для настроек нажми правой кнопкой мыши.</p></details>
+  <details open><summary>Как запустить Orbit?</summary><p>Скачай Orbit-Setup.exe, открой его и нажми «Установить Orbit». Права администратора не нужны. Нажми на Орби или вызови панель через Ctrl + Alt + O. Для настроек нажми правой кнопкой мыши.</p></details>
   <details><summary>Какая нужна Windows?</summary><p>Windows 10 версии 1903 или новее либо Windows 11, x64, с .NET Framework 4.8. Портативный файл запускается без установки. Голосовой пакет загружается отдельно и занимает около 145 МБ на диске.</p></details>
-  <details><summary>Как выбрать между Lite и обычной версией?</summary><p><a href="@LITE@">Orbit Lite</a> работает с таблицами, музыкой, файлами, таймером, встроенной Mini и простыми командами Windows. Для «Вселенной» скачай обычную версию. При объёме оперативной памяти меньше 6 ГБ или на процессоре с одним или двумя логическими ядрами она сама включает Lite. Изменить это можно в разделе «Режим работы».</p></details>
-  <details><summary>Можно открыть свой файл Excel?</summary><p>Да, нужна сохранённая книга .xlsx без пароля и макросов. Перетащи её в «Таблицы» или выдели данные в открытой книге и нажми «Из Excel». Проверь выбранные строки и столбцы. Сохрани результат под новым именем. Исходная книга останется без изменений. Orbit обрабатывает ячейки на компьютере и не отправляет их языковой модели.</p><p>В Lite доступны книги до 12 МБ и диапазоны до 10 000 строк, в обычном режиме до 32 МБ и 50 000 строк. На один расчёт влияет также количество ячеек. <a href="@GIT@/blob/main/docs/TABLES.md">Как подготовить книгу</a></p></details>
-  <details><summary>Что остаётся на компьютере?</summary><p>Команды и голос разбираются локально. Микрофон включается по нажатию. Настройки, выбранные модели и навыки хранятся в папке %LocalAppData%\OrbitIsland. Для загрузок и проверки обновлений нужен интернет. Поиск передаёт фразу Google. Во «Вселенной» локальная модель читает видимые элементы разрешённого окна. Приложения могут передать введённый текст в сеть.</p></details>
+  <details><summary>Как выбрать между Lite и обычной версией?</summary><p><a href="@LITE@">Orbit Lite</a> работает с музыкой, файлами, таймером, встроенной Mini и простыми командами Windows. Для диалога с большой моделью скачай обычную версию. При объёме оперативной памяти меньше 6 ГБ или на процессоре с одним или двумя логическими ядрами она сама включает Lite. Изменить это можно в разделе «Режим работы».</p></details>
+  <details><summary>Чем Mini отличается от модели для чата?</summary><p>Mini встроена в Orbit. Она знает короткие команды и предлагает подсказки. Для свободного диалога выбери и скачай модель или подключи локальную Ollama. После загрузки модели для общения интернет не нужен.</p></details>
+  <details><summary>Какие данные остаются на ПК?</summary><p>Чат, распознавание речи и управление приложениями работают локально. Историю можно сохранять в профиле Windows по своему выбору. Для проверки обновлений и загрузок нужен интернет. Погода по запросу передаёт город и координаты Open-Meteo. Поиск передаёт запрос Google. Сторонние приложения могут отправлять введённый текст в сеть.</p></details>
   <details><summary>Как приходят обновления?</summary><p>Начиная с 1.1.0 Orbit проверяет стабильные выпуски при запуске и затем каждые шесть часов. Открой «Обновления» в настройках, прочитай изменения и выбери, когда установить. Автопроверку можно отключить. Для версии 1.0.0 один раз скачай новый установщик вручную.</p></details>
   <details><summary>Что делать, если Windows показывает предупреждение?</summary><p>У файла пока нет сертификата издателя Windows. Скачивай Orbit из <a href="@GIT@/releases/latest">официального релиза</a> и сверяй SHA-256 с опубликованными суммами. Встроенная проверка обновлений использует отдельную подпись Orbit.</p></details>
+  <details><summary>Какие условия у моделей?</summary><p>Для каждой модели действуют условия её авторов. В каталоге нажми на название, чтобы открыть закреплённую версию источника. <a href="@GIT@/blob/main/THIRD_PARTY.md">Компоненты и лицензии</a></p></details>
   <details><summary>Как убрать островок?</summary><p>Для временного скрытия нажми правой кнопкой по значку в трее. Чтобы удалить приложение, открой список установленных программ Windows и выбери Orbit. Настройки и загруженные модели остаются в профиле. Удалить модели можно в каталоге.</p></details>
 </section>
 <section class="bottom"><div class="wrap"><img width="74" height="74" src="assets/logo.png" alt=""><h2>Попробуй Orbit</h2>

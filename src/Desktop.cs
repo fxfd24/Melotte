@@ -39,9 +39,9 @@ namespace Orbit {
             using (var ctx=Drawing.Graphics.FromHwnd(IntPtr.Zero)) dpi=ctx.DpiX/96.0;
             var bounds=Display.WorkingArea;
             double scale=new[]{.85,1.0,1.15}[prefs.Scale];
-            scale=Math.Min(scale,Math.Min((bounds.Width/dpi-12)/Wide,(bounds.Height/dpi-24)/OptionsTall));
+            scale=Math.Min(scale,Math.Min((bounds.Width/dpi-12)/Wide,(bounds.Height/dpi-24)/AssistantTall));
             scale=Math.Max(.35,scale);
-            Width=Math.Ceiling(Wide*scale);Height=Math.Ceiling(OptionsTall*scale);
+            Width=Math.Ceiling(Wide*scale);Height=Math.Ceiling(AssistantTall*scale);
             stage.RenderTransform=new ScaleTransform(scale,scale);
             double center=(bounds.Left+bounds.Width*prefs.Anchor)/dpi;
             Left=Math.Round(Math.Max(bounds.Left/dpi,Math.Min(bounds.Right/dpi-Width,center-Width/2)));
@@ -74,7 +74,7 @@ namespace Orbit {
                 el.ReleaseMouseCapture();
                 if (moved) Save();
                 else if (click) {
-                    if (alarm) ClearAlarm();else if(bannerLink.HasValue) OpenCenter(bannerLink.Value);else OpenPanel(Suggested);
+                    if (alarm) ClearAlarm();else if(bannerLink.HasValue) OpenCenter(bannerLink.Value);else OpenAssistant(false);
                 }
                 e.Handled=true;
             };
@@ -85,12 +85,14 @@ namespace Orbit {
             HwndSource.FromHwnd(hwnd).AddHook(HandleMessage);
             hotKey=RegisterHotKey(hwnd,99,0x4003,0x4F); // MOD_NOREPEAT, Ctrl+Alt+O
             voiceKey=RegisterHotKey(hwnd,100,0x4003,0x20);
-            agentShortcut.Text=voiceKey?"Ctrl + Alt + Пробел":"Сочетание занято";
+            ShowVoiceKey();
             hint.Text=hotKey?"Ctrl + Alt + O    ·    Открыть Orbit":"Orbit   ·   Ctrl + Alt + O занято";
         }
         IntPtr HandleMessage(IntPtr handle,int msg,IntPtr wp,IntPtr lp,ref bool handled) {
             if (msg==0x06 && (wp.ToInt64()&65535)!=0 && lp!=IntPtr.Zero && lp!=hwnd) previousApp=lp;
-            if (msg==0x312 && wp.ToInt32()==101 && flight!=null) {
+            if(msg==0x312 && wp.ToInt32()==102 && shield!=null) {
+                handled=true;CoverShield();
+            } else if (msg==0x312 && wp.ToInt32()==101 && flight!=null) {
                 handled=true;EditCommand();
             } else if (msg==0x312 && wp.ToInt32()==100) {
                 handled=true;
@@ -133,7 +135,7 @@ namespace Orbit {
             if (hideItem!=null) hideItem.Text="Скрыть островок";
             if (!IsVisible) Show();
             Activate();
-            OpenPanel(Suggested);
+            OpenAssistant(false);
         }
         void MakeTray() {
             trayIcon=Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
@@ -143,9 +145,10 @@ namespace Orbit {
             menu=new Forms.ContextMenuStrip();
             menu.Opening+=delegate{menuOpen=true;};
             menu.Closed+=delegate{menuOpen=false;};
-            menu.Items.Add("Открыть Orbit",null,delegate{BringBack();});
-            menu.Items.Add("Ассистент",null,delegate{OpenAssistant(false);});
-            menu.Items.Add("Таблицы Excel",null,delegate{OpenCenter(Section.Tables);});
+            menu.Items.Add("Чат с Орби",null,delegate{OpenAssistant(false);});
+            menu.Items.Add("Виджеты",null,delegate{BringBack();Switch(lastPage);});
+            menu.Items.Add("Защита эфира",null,delegate{OpenCenter(Section.Shield);});
+            menu.Items.Add("Внешний вид",null,delegate{OpenCenter(Section.Appearance);});
             menu.Items.Add("Модели и навыки",null,delegate{OpenCenter(Section.Models);});
             menu.Items.Add("Режим работы",null,delegate{OpenCenter(Section.Performance);});
             menu.Items.Add("Обновления  ·  "+ReleaseInfo.Version,null,delegate{OpenCenter(Section.Updates);});

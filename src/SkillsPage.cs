@@ -27,7 +27,7 @@ namespace Orbit {
                     book.BreakChain();
                     host.prefs.LearnSkills=!on;host.Save();RefreshSkills();
                 },!on);
-                Paragraph(top,18,57,602,69,"После трёх повторов Орби запомнит таймер, громкость, запуск Блокнота, Калькулятора, Проводника или задачу и график в таблицах. Содержимое ячеек, пути к файлам и контакты остаются за пределами памяти навыков.",14);
+                Paragraph(top,18,57,602,69,"После трёх повторов Орби запомнит таймер, громкость или запуск Блокнота, Калькулятора и Проводника. Фразы из чата, диктовка и личные файлы в навыки не входят.",14);
                 UI.Text(body,"Мои навыки   ·   "+book.Items.Count,4,191,336,19,UI.White,true);
                 if(book.Items.Count>0) {
                     var items=new StackPanel();
@@ -66,7 +66,7 @@ namespace Orbit {
                         Btn(row,179,68,125,s.Enabled?"Отключить":"Включить",delegate{
                             s.Enabled=!s.Enabled;book.Save();RefreshSkills();
                         },false,s.Enabled?UI.Grey:cyan);
-                        UI.Text(row,s.ByModel?"Имя от модели":s.PC?"Режим ПК":s.Code.StartsWith("sheet:")?"Таблицы":"Островок",322,76,151,14,UI.Dim);
+                        UI.Text(row,s.ByModel?"Имя от модели":s.PC?"Режим ПК":"Островок",322,76,151,14,UI.Dim);
                         Btn(row,509,68,113,"Удалить",delegate{
                             if(!Confirm("Удалить навык «"+s.Name+"»?","Удалить навык?")) return;
                             book.Forget(s);editing=null;RefreshSkills();host.AssistantStatus(null);

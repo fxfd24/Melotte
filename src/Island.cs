@@ -15,6 +15,7 @@ namespace Orbit {
         readonly DeviceBridge devices=new DeviceBridge();
         readonly NoticeBridge notices=new NoticeBridge();
         readonly Counter countdown,stopwatch=new Counter(0);
+        static readonly Brush islandBackground=Artwork.Ink("#090A0E");
         readonly Canvas root=new Canvas(),surface=new Canvas(),stage=new Canvas();
         readonly Border outline=new Border {IsHitTestVisible=false,BorderBrush=Artwork.Ink("#393C45"),BorderThickness=new Thickness(1)};
         readonly RectangleGeometry clip=new RectangleGeometry();
@@ -63,7 +64,7 @@ namespace Orbit {
             TextOptions.SetTextRenderingMode(this,TextRenderingMode.Grayscale);
             Content=root;
             root.Children.Add(stage);
-            stage.Width=Wide;stage.Height=OptionsTall;
+            stage.Width=Wide;stage.Height=AssistantTall;
             stage.Children.Add(surface);
             surface.Background=Artwork.Ink("#090A0E");
             surface.Clip=clip;
@@ -75,21 +76,28 @@ namespace Orbit {
             surface.DragLeave+=delegate {if (dragOpened) leaveDeadline=Now+.6;};
             surface.MouseEnter+=delegate {
                 leaveDeadline=0;
-                if (!expanded && prefs.Hover) hoverDeadline=Now+.28;
+                QuickEnter();
+                if (!expanded && !quick && prefs.Hover && !hasBanner) hoverDeadline=Now+.15;
                 if (expanded && peekDeadline!=0) {peekDeadline=0;hoverOpened=true;}
             };
             surface.MouseLeave+=delegate {
                 hoverDeadline=0;
+                if(quick) {ResetMusicDwell();quickLeave=Now+.22;}
+                if(quick) pulse.Interval=TimeSpan.FromMilliseconds(60);
                 if (hoverOpened) leaveDeadline=Now+.42;
             };
             surface.PreviewMouseDown+=delegate(object sender,MouseButtonEventArgs e) {
                 if (e.ChangedButton==MouseButton.Middle) {media.Toggle();e.Handled=true;}
+                if(e.ChangedButton==MouseButton.Left && quick && !quickStrip.IsHitTestVisible) {
+                    e.Handled=true;OpenAssistant(false);return;
+                }
                 if (e.ChangedButton==MouseButton.Left && expanded) {
                     hoverOpened=dragOpened=false;leaveDeadline=peekDeadline=0;
                 }
             };
             surface.MouseRightButtonUp+=delegate(object s,MouseButtonEventArgs e) {
-                if (expanded && page==Page.Options) Switch(lastPage);
+                if(flight!=null) EditCommand();
+                else if (expanded && page==Page.Options) OpenAssistant(false);
                 else OpenPanel(Page.Options);
                 e.Handled=true;
             };
@@ -98,7 +106,14 @@ namespace Orbit {
                 devices.SetVolume(devices.Volume+Math.Sign(e.Delta)*2);e.Handled=true;
             };
             PreviewKeyDown+=delegate(object sender,KeyEventArgs e) {
-                if (e.Key==Key.Escape) {ClosePanel();e.Handled=true;}
+                if(e.Key==Key.Escape) {
+                    if(touring) EndTour();
+                    else if(historyOpen) ShowHistory(false);
+                    else if(flight!=null || page==Page.Agent && reviewPage.IsVisible) EditCommand();
+                    else if(chatGeneration!=null && page==Page.Agent) StopReply();
+                    else ClosePanel();
+                    e.Handled=true;
+                }
             };
             Deactivated+=delegate {
                 if (expanded && !pinned && !dialog && !draggingOut && !menuOpen && flight==null) ClosePanel();
@@ -109,7 +124,8 @@ namespace Orbit {
             meterTick.Interval=TimeSpan.FromMilliseconds(48);
             meterTick.Tick+=delegate {
                 double level=devices.ReadPeak();
-                smallMeter.Update(level,Now,Motion);
+                if(recordVisible) coverWave.Update(level,Now,Motion);
+                else smallMeter.Update(level,Now,Motion);
                 if (expanded && page==Page.Music) playerMeter.Update(level,Now,Motion);
             };
             if (!check) {
@@ -123,6 +139,7 @@ namespace Orbit {
             MakeDashboard();
             MakeCompact();
             MakeBanner();
+            MakeQuick();
             RefreshClock();
             LayoutSurface();
         }
@@ -142,15 +159,18 @@ namespace Orbit {
             devices.Start();RefreshDevice();
             media.Start();
             if (prefs.Notices) notices.Enable(false);
-            if (!quiet) {
-                OpenPanel(Page.Time);
-                peekDeadline=Now+6;
+            if(!quiet) {
+                OpenAssistant(false);
+                if(!prefs.MetOrbi && Motion) StartTour(true);
             }
+            RefreshWeather();
             pulse.Start();
             Tick();
         }
         void Stop() {
-            StopFlight();
+            StopReply();dwellTimer.Stop();
+            StopFlight();EndTour();StopShield();CancelChatCity();
+            if(weatherFetch!=null) weatherFetch.Cancel();
             speech.Dispose();
             if (downloading!=null) downloading.Cancel();
             if (ai!=null) ai.Cancel();
@@ -167,6 +187,7 @@ namespace Orbit {
             DisposeNative();
         }
         void OpenPanel(Page which) {
+            QuickExit(false);
             expanded=true;
             hoverDeadline=leaveDeadline=peekDeadline=0;
             hoverOpened=dragOpened=false;
@@ -187,16 +208,9 @@ namespace Orbit {
             RefreshClock();
             Retarget();
         }
-        Page Suggested {
-            get {
-                if (alarm || countdown.Active && !countdown.Finished || stopwatch.Active) return Page.Time;
-                if (media.Available) return Page.Music;
-                return lastPage;
-            }
-        }
         void Retarget() {
-            width.Target=expanded?Wide:alarm||hasBanner?banner.Width:compact.Width;
-            height.Target=expanded?(page==Page.Options?OptionsTall:page==Page.Agent?(Observing?136:AssistantTall):Tall):alarm||hasBanner?banner.Height:42;
+            width.Target=expanded?Wide:alarm||hasBanner?banner.Width:quick?QuickWidth:compact.Width;
+            height.Target=expanded?(page==Page.Options?OptionsTall:page==Page.Agent?(Observing?136:AssistantTall):Tall):alarm||hasBanner?banner.Height:quick?QuickHeight:compact.Height;
             openness.Target=expanded?1:0;
             if (checking || !Motion) {Settle();return;}
             if (!animating) {
@@ -219,10 +233,14 @@ namespace Orbit {
         }
         void LayoutSurface() {
             double w=width.Value,h=height.Value,t=openness.Value;
-            double radius=Math.Min(22+10*t,h/2);
-            double x=(Wide-w)/2,y=prefs.Bottom?OptionsTall-h:0;
+            double radius=Math.Min(quick||recordVisible&&prefs.MusicLook==0?32:22+10*t,h/2);
+            double corner=Math.Max(-1,Math.Min(1,(Math.Abs(prefs.Anchor-.5)-.28)*8))*Math.Sign(prefs.Anchor-.5);
+            corner=Math.Abs(prefs.Anchor-.5)<=.28?0:corner;
+            double x=(Wide-w)*(.5+.47*corner),y=prefs.Bottom?AssistantTall-h:0;
             Canvas.SetLeft(surface,x);Canvas.SetTop(surface,y);
             Canvas.SetLeft(outline,x);Canvas.SetTop(outline,y);
+            bool lone=prefs.Appearance==0 && !quick && !recordVisible && !hasBanner && !alarm && t<.015;
+            UI.Show(outline,!lone);surface.Background=lone?UI.Clear:islandBackground;
             outline.Width=surface.Width=w;outline.Height=surface.Height=h;
             outline.CornerRadius=new CornerRadius(radius);
             clip.Rect=new Rect(0,0,w,h);clip.RadiusX=clip.RadiusY=radius;
@@ -231,20 +249,27 @@ namespace Orbit {
             dashboard.Opacity=Math.Max(0,(t-.32)/.68);
             UI.Show(dashboard,t>.32);
             dashboard.IsHitTestVisible=expanded;
-            UI.Show(compact,t<.62 && !hasBanner && !alarm);
+            UI.Show(compact,t<.62 && !hasBanner && !alarm && !quick);
+            UI.Show(quickStrip,quick && !hasBanner && !alarm && !expanded);
+            Canvas.SetLeft(quickStrip,(w-QuickWidth)/2);
+            Canvas.SetTop(quickStrip,(h-QuickHeight)/2);
+            quickStrip.IsHitTestVisible=quick && Math.Abs(w-QuickWidth)<25;
             UI.Show(banner,t<.62 && (hasBanner||alarm));
             compact.Opacity=banner.Opacity=Math.Max(0,1-t/.62);
-            Canvas.SetLeft(compact,(w-compact.Width)/2); Canvas.SetTop(compact,(h-42)/2);
+            Canvas.SetLeft(compact,(w-compact.Width)/2); Canvas.SetTop(compact,(h-compact.Height)/2);
             Canvas.SetLeft(banner,(w-banner.Width)/2); Canvas.SetTop(banner,(h-banner.Height)/2);
         }
-
         void Tick() {
             double now=Now;
+            if(quickIntroUntil>0) ExpireQuickIntro(now);
+            if(quick && quickLeave!=0 && now>quickLeave && !surface.IsMouseOver && !movingWindow) QuickExit(true);
+            if(hintUntil>0 && now>=hintUntil && !ChatBook.Broken) ChatStatus(null);
             if(toast!=null && now>=toastUntil) HideToast();
             if (now>nextWindowCheck) {
                 nextWindowCheck=now+.65;
                 CheckFullscreen();
                 ScheduleUpdate();
+                RefreshWeather();
             }
             if (countdown.FinishIfDue(now)) {
                 watch=false;TimeMode();
@@ -256,8 +281,8 @@ namespace Orbit {
                 if (!fullScreen) Balloon("Время вышло","Таймер Orbit завершён.");
             }
             if (hasBanner && now>bannerUntil && !alarm) ClearBanner();
-            if (hoverDeadline>0 && now>hoverDeadline && !expanded && !movingWindow && !alarm && surface.IsMouseOver) {
-                OpenPanel(Suggested);hoverOpened=true;
+            if (hoverDeadline>0 && now>hoverDeadline && !expanded && !movingWindow && !alarm && !hasBanner && surface.IsMouseOver) {
+                OpenPanel(Page.Agent);hoverOpened=true;
             }
             if ((leaveDeadline>0 && now>leaveDeadline || peekDeadline>0 && now>peekDeadline) && !pinned && !dialog && !draggingOut)
                 ClosePanel();
@@ -266,12 +291,13 @@ namespace Orbit {
             if (expanded && page==Page.Music) UpdateSeek();
             if (expanded && page==Page.Stats && now-lastCpuTime>=(Lite?2:1)) RefreshStats();
             bool rapid=expanded && watch && stopwatch.Running && page==Page.Time;
-            int interval=rapid?(Lite?100:40):Lite && !expanded && !countdown.Running && !hasBanner && !prefs.Hover?850:Lite?250:200;
+            int interval=quick && quickLeave>0?60:rapid?(Lite?100:40):Lite && !expanded && !countdown.Running && !hasBanner && !prefs.Hover?850:Lite?250:200;
             if(pulse.Interval.TotalMilliseconds!=interval) pulse.Interval=TimeSpan.FromMilliseconds(interval);
-            bool meters=Motion && media.Playing && IsVisible && (expanded?page==Page.Music:!hasBanner&&!alarm);
+            bool meters=Motion && media.Playing && IsVisible && (expanded?page==Page.Music:
+                !quick && (recordVisible?prefs.MusicLook!=0:prefs.Appearance==2) && !hasBanner && !alarm);
             if (meterTick.IsEnabled!=meters) {
                 meterTick.IsEnabled=meters;
-                if (!meters) {smallMeter.Update(0,0,false);playerMeter.Update(0,0,false);}
+                if (!meters) {coverWave.Update(0,0,false);smallMeter.Update(0,0,false);playerMeter.Update(0,0,false);}
             }
         }
     }

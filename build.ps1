@@ -1,4 +1,4 @@
-param([switch]$Check, [switch]$TestWindow, [switch]$Gallery, [switch]$WindowLab, [switch]$TablesGallery)
+param([switch]$Check, [switch]$TestWindow, [switch]$Gallery, [switch]$WindowLab)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $framework = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319'
@@ -29,9 +29,8 @@ if ($LASTEXITCODE) {throw 'Icon compilation failed'}
 & .\build\IconBuilder.exe build\Orbit.ico
 if ($LASTEXITCODE) {throw 'Icon generation failed'}
 $refs += 'Foundation','Storage','Media','UI','ApplicationModel','Data','System','Graphics','Globalization' | ForEach-Object { "/r:$meta\Windows.$_.winmd" }
-& .\tools\News.ps1 -Version $version -Preview:($Gallery -or $TestWindow -or $TablesGallery)
+& .\tools\News.ps1 -Version $version -Preview:($Gallery -or $TestWindow)
 $refs += @('/win32manifest:build\app.manifest','/resource:models\orbit-mini.bin,Orbit.Mini',
-    '/resource:assets\Orbit-Examples.xlsx,Orbit.Examples',
     '/resource:build\Orbit-News.zip,Orbit.Art',
     '/resource:models\catalog.json,Orbit.Catalog','/resource:models\runtimes.json,Orbit.Runtimes',
     "/resource:releases\$version.json,Orbit.Notes",'/resource:src\update-public.xml,Orbit.UpdateKey')
@@ -43,26 +42,20 @@ if ($WindowLab) {
     if ($LASTEXITCODE) {throw 'Isolated window interaction failed'}
     return
 }
-if ($Gallery -or $TablesGallery) {
-    $files = if ($TablesGallery) { @('/define:GALLERY;TABLE_GALLERY','tools\Gallery.cs','tools\GalleryTables.cs') } else { @('/define:GALLERY','tools\Gallery.cs') }
+if ($Gallery) {
+    $files = @('/define:GALLERY','tools\Gallery.cs')
     & $compiler @refs /target:winexe /win32icon:build\Orbit.ico /out:build\Gallery.exe build\Version.g.cs src\*.cs @files
     if ($LASTEXITCODE) {throw 'Gallery compilation failed'}
-    $null = New-Item -ItemType Directory -Force -Path 'docs','build/frames'
+    $null = New-Item -ItemType Directory -Force -Path 'docs','build/tour-frames','build/music-frames'
     $proc = Start-Process -FilePath '.\build\Gallery.exe' -ArgumentList '--check' -WindowStyle Hidden -PassThru -Wait
     if ($proc.ExitCode -ne 0) { throw 'Gallery rendering failed. See build\check.log' }
-    if ($TablesGallery) {
-        & ffmpeg -y -loglevel error -framerate 18 -i 'build/tables/%03d.png' -frames:v 126 -filter_complex 'format=rgb24,split[frames][copy];[copy]palettegen=stats_mode=diff[pal];[frames][pal]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle' -loop 0 docs/tables.gif
-        if ($LASTEXITCODE) { throw 'Tables GIF encoding failed' }
-        Copy-Item build/tables/025.png docs/tables.gif.png -Force
-        return
-    }
-    & ffmpeg -y -loglevel error -framerate 24 -i 'build/frames/%03d.png' -filter_complex 'format=rgb24,split[frames][copy];[copy]palettegen=stats_mode=diff[pal];[frames][pal]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle' -loop 0 docs/orbit.gif
-    if ($LASTEXITCODE) { throw 'GIF encoding failed' }
-    & ffmpeg -y -loglevel error -framerate 20 -i 'build/skills/%03d.png' -filter_complex 'format=rgb24,split[frames][copy];[copy]palettegen=stats_mode=diff[pal];[frames][pal]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle' -loop 0 docs/skills.gif
-    if ($LASTEXITCODE) { throw 'Skill GIF encoding failed' }
-    & ffmpeg -y -loglevel error -framerate 20 -i 'build/orbi/%03d.png' -filter_complex 'format=rgb24,split[frames][copy];[copy]palettegen=stats_mode=diff[pal];[frames][pal]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle' -loop 0 docs/orbi.gif
-    if ($LASTEXITCODE) { throw 'Orbi GIF encoding failed' }
-    Copy-Item build/orbi/087.png docs/orbi.gif.png -Force
+    $palette='format=rgb24,split[frames][copy];[copy]palettegen=stats_mode=diff[pal];[frames][pal]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle'
+    & ffmpeg -y -loglevel error -framerate 12 -i 'build/tour-frames/%03d.png' -filter_complex $palette -frames:v 180 -loop 0 docs/tour-2.gif
+    if ($LASTEXITCODE) {throw 'Tour animation failed'}
+    Copy-Item build/tour-frames/076.png docs/tour-2.gif.png -Force
+    & ffmpeg -y -loglevel error -framerate 15 -i 'build/music-frames/%03d.png' -filter_complex $palette -frames:v 132 -loop 0 docs/music-2.gif
+    if ($LASTEXITCODE) {throw 'Player animation failed'}
+    Copy-Item build/music-frames/094.png docs/music-2.gif.png -Force
     return
 }
 if ($TestWindow) {

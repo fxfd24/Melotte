@@ -8,7 +8,7 @@ namespace Orbit {
     public sealed class Preferences {
         public int Minutes = 25;
         public int Accent;
-        public int Scale = 1;
+        public int Scale;
         public int Monitor;
         public double Anchor = .5;
         public bool Bottom;
@@ -19,9 +19,19 @@ namespace Orbit {
         public bool Notices;
         public bool ShowVolume = true;
         public bool ShowTrack = true;
+        public bool QuickMusic = true;
+        public bool HoverTitle;
+        public int MusicLook;
+        public int PlayerDwell = 1;
+        public int TrackIntro = 1;
         public bool Private = true;
         public string Brain = "mini";
-        public bool LearnSkills;
+        public bool LearnSkills=true;
+        public int Appearance;
+        public bool SaveChats;
+        public bool MetOrbi;
+        public string WeatherCity="";
+        public double Latitude,Longitude;
         public bool AutoUpdates = true;
         public string SkipVersion = "";
         public string LastNotice = "";
@@ -35,7 +45,16 @@ namespace Orbit {
                     var p=(Preferences)new XmlSerializer(typeof(Preferences)).Deserialize(stream);
                     p.Minutes=Math.Max(1,Math.Min(180,p.Minutes));
                     if (p.Anchor<0 || p.Anchor>1 || double.IsNaN(p.Anchor)) p.Anchor=.5;
-                    if (p.Scale<0 || p.Scale>=3) p.Scale=1;
+                if (p.Scale<0 || p.Scale>=3) p.Scale=0;
+                    if (p.Appearance<0 || p.Appearance>2) p.Appearance=0;
+                    if (p.MusicLook<0 || p.MusicLook>3) p.MusicLook=0;
+                    if (p.PlayerDwell<0 || p.PlayerDwell>3) p.PlayerDwell=1;
+                    if (p.TrackIntro<0 || p.TrackIntro>2) p.TrackIntro=1;
+                    if(p.WeatherCity==null || p.WeatherCity.Length>116 || String.IsNullOrWhiteSpace(p.WeatherCity) ||
+                        !(p.Latitude>=-90 && p.Latitude<=90 && p.Longitude>=-180 && p.Longitude<=180)) {
+                        p.WeatherCity="";p.Latitude=p.Longitude=0;
+                        if(p.Appearance==1) p.Appearance=0;
+                    }
                     if (p.Accent<0 || p.Accent>=4) p.Accent=0;
                     if (p.Performance<0 || p.Performance>2) p.Performance=0;
                     return p;

@@ -53,8 +53,10 @@ namespace Orbit {
         bool space;
         Mood mood;
         double time,last,jump;
-        public Orbi() {
-            Width=360;Height=121;IsHitTestVisible=false;
+        readonly bool badge;
+        public Orbi(bool badge=false) {
+            this.badge=badge;
+            Width=badge?60:360;Height=badge?44:121;IsHitTestVisible=false;
             timer.Tick+=delegate {
                 double now=System.Diagnostics.Stopwatch.GetTimestamp()/(double)System.Diagnostics.Stopwatch.Frequency;
                 time+=Math.Min(.13,now-last);last=now;
@@ -86,9 +88,12 @@ namespace Orbit {
             double t=time,phase=t*1.9;
             double lift=Math.Sin(phase)*2.8;
             double pulse=Math.Max(0,1-(t-jump)*2.1);
-            dc.PushTransform(new TranslateTransform(180,59));
-            dc.DrawEllipse(glow,null,new Point(0,0),172,76);
-            for(int i=0;i<35;i++) {
+            if(badge) {
+                dc.PushTransform(new TranslateTransform(30,22));
+                dc.PushTransform(new ScaleTransform(.438,.438));
+            } else dc.PushTransform(new TranslateTransform(180,59));
+            if(!badge) dc.DrawEllipse(glow,null,new Point(0,0),172,76);
+            for(int i=0;!badge && i<35;i++) {
                 double x=(i*83+19)%334-167,y=(i*37+8)%102-51;
                 if(Math.Abs(x)<53 || (space && Math.Abs(x)>79 && Math.Abs(x)<155 && Math.Abs(y)>6 && Math.Abs(y)<37)) continue;
                 double amount=.55+.35*Math.Sin(t*1.7+i*1.25);
@@ -99,7 +104,7 @@ namespace Orbit {
                 } else dc.DrawEllipse(Ink(i%2==0?"CEEEFF":"AC96FF"),null,new Point(x,y),i%3==0?1.25:.85,i%3==0?1.25:.85);
                 dc.Pop();
             }
-            if(space) {
+            if(space && !badge) {
                 for(int n=0;n<2;n++) {
                     dc.PushTransform(new RotateTransform((n==0?-1:1)*10));
                     dc.DrawEllipse(null,Line(n==0?"5157CFEA":"4B9D88FF",.85),new Point(),146,21+3*n);dc.Pop();
@@ -148,6 +153,7 @@ namespace Orbit {
                 dc.DrawEllipse(Ink("FFFFFF"),null,point,2.6,2.6);
             }
             dc.Pop();dc.Pop();dc.Pop();dc.Pop();
+            if(badge) dc.Pop();
         }
     }
 }

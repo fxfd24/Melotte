@@ -122,8 +122,6 @@ namespace Orbit {
                 "поставь громкость на двадцать пять процентов","открой полку файлов","покажи мои навыки","хочу поменять нейросеть","что изменилось","поставь пожалуйста музыку на паузу"};
             var expected=new[]{"timer:12","stats","time","next","quieter","volume:25","shelf","skills","models","updates","pause"};
             for(int i=0;i<samples.Length;i++) Assert(Mini.Intent(samples[i])==expected[i],"Mini "+samples[i]);
-            Assert(Mini.Intent("открой таблицы")=="tables" && Mini.Intent("заполни ведомость")=="grades" &&
-                Mini.Intent("рассчитай счёт")=="invoice" && Mini.Intent("обработай замеры")=="readings","Mini tables");
             Assert(Hardware.PreferLight(4,8) && Hardware.PreferLight(12,2) && !Hardware.PreferLight(8,4),"Light selection");
             Assert(!Release.LightEdition || Lite && BrainKey=="mini" && !Motion && Release.Portable==Release.Light,"Lite limits");
             Assert(!Release.LightEdition || night.PixelWidth==360,"Reduced background memory");
@@ -139,14 +137,8 @@ namespace Orbit {
             var hw=new Hardware {GPU="NVIDIA GeForce RTX 4060",VRam=8,Ram=32,FreeRam=16,FreeDisk=48,Threads=20,Vulkan=true};
             hw.Recommend();Assert(hw.Recommended=="Qwen3.5-4B" && hw.OnGPU(Model.Find(hw.Recommended)),"GPU fit");
             modelStore=new ModelStore(hw,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test-models"));
-            Assert(!Book.Items.Any() && !prefs.LearnSkills,"Default private");
+            Assert(!Book.Items.Any() && prefs.LearnSkills,"Skills enabled on a fresh profile");
             Assert(!Skill.Safe("open:shell") && !Skill.Safe("volume:900") && !Skill.Safe("timer:2|open:calc") && !Skill.Safe("Telegram"),"Reject unsafe skills");
-            foreach(SheetJob job in Enum.GetValues(typeof(SheetJob))) foreach(Plot chart in Enum.GetValues(typeof(Plot))) {
-                string code=Skill.TableCode(job,chart);
-                Assert(Skill.Safe(code) && SkillBook.ValidName(Skill.Title(code)) && !Skill.Safe(code+"|timer:5"),"Safe table preset "+code);
-            }
-            Assert(!Skill.Safe("sheet:Fill:Surface") && !Skill.Safe("sheet:0:1") && !Skill.Safe("sheet:Sum:Bars:A5") &&
-                !Skill.Safe("sheet:Sum:10") && !Skill.Safe("sheet:Fill:None:literal"),"Only task and chart may be persisted");
             var test=new SkillBook(null);
             test.Observe("volume:20",0);test.Observe("timer:25",130);
             test.Observe("volume:20",160);test.Observe("timer:25",310);
@@ -163,22 +155,15 @@ namespace Orbit {
             learned.Enabled=false;Assert(Book.Lookup("Время писать")==null,"Disabled skill");learned.Enabled=true;
             SkillCreated(learned);Snapshot("new-skill");ClearBanner();
             Book.BreakChain();
-            string preset=Skill.TableCode(SheetJob.Readings,Plot.Lines);
-            Assert(Book.Observe(preset,140)==null && Book.Observe(preset,141)==null,"Wait for three manual calculations");
-            var measurement=Book.Observe(preset,142);
-            Assert(measurement!=null && !measurement.PC && measurement.Code==preset &&
-                Book.Lookup("Запусти навык "+measurement.Name)==measurement && Book.Observe(preset,143)==null,"Learn a table preset once");
-            Assert(Book.Name(measurement,"Мои замеры",false) && PrepareSkill(measurement) &&
-                description.Contains("Замеры") && description.Contains("Линия"),"Review the table skill");
             prefs.LearnSkills=true;
             prefs.Brain="mini";
             var view=new Center(this);
-            foreach(var section in new[]{Section.Models,Section.Skills,Section.Updates,Section.Performance,Section.Tables}) {
+            foreach(Section section in Enum.GetValues(typeof(Section))) {
                 var bmp=RenderCenter(view,section,1);
                 var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
                 using(var output=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,section.ToString()+".png"))) png.Save(output);
             }
-            view.CheckTables();
+            view.CheckNews();
             view.Close();
             Book.Forget(learned);Assert(Book.Lookup("Время писать")==null,"Forgotten");
             Book.Clear();prefs.LearnSkills=false;
@@ -188,48 +173,7 @@ namespace Orbit {
             Snapshot("mini");ClosePanel();
         }
         sealed partial class Center {
-            internal void CheckTables() {
-                host.Assert(host.checking && active==Section.Tables && results!=null && results.Valid==12 && results.Total=="8,58","Default example");
-                host.Assert(!host.Lite || results.Workers==1,"Single Lite worker");
-                var token=System.Threading.CancellationToken.None;
-                var group=SheetBatch.Calculate(sheetBook,token);
-                SelectReport(group,1);
-                host.Assert(!jobPicker.IsEnabled && sheetPicker.IsEnabled && results.Job==SheetJob.Invoice && results.CellCount==12 && export.IsEnabled,
-                    "Read-only batch review");
-                SelectReport(group,2);
-                ShowTable(true);
-                host.Assert(sheetView.Plotting && results.Chart==Plot.Lines,"Readings chart");
-                RenderCenter(this,Section.Tables,1);
-                SelectTemplate(SheetJob.Grades);
-                host.Assert(batch==null && job==SheetJob.Grades && jobPicker.IsEnabled,"Switch out of batch review");
-                addressBox.Text="B2:D8";
-                host.Assert(!export.IsEnabled && results==null,"An edited range invalidates the previous result");
-                addressBox.Text=sheetData.Range;
-                plot=Plot.Surface;InvalidateSheet();
-                ShowReport(SheetTeam.Calculate(sheetBook,sheetData,job,sheetData.Range,"","",plot,token),false);
-                ShowTable(true);
-                var bmp=RenderCenter(this,Section.Tables,1);
-                var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
-                using(var output=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Surface.png"))) png.Save(output);
-                ShowTable(false);
-                sheetView.Scroll(8);
-                host.Assert(sheetView.Back && !sheetView.More && sheetView.End==13,"Table paging");
-                SelectJob(SheetJob.Fill);
-                host.Assert(!export.IsEnabled && fillBack.Visibility==System.Windows.Visibility.Visible && outputBack.Visibility!=System.Windows.Visibility.Visible,
-                    "Show literal input before saving");
-                fillBox.Text="не запоминать";
-                SelectTemplate(SheetJob.Readings,Plot.Lines);
-                host.Assert(job==SheetJob.Readings && plot==Plot.Lines && fillBox.Text=="" && nextTableTemplate=="sheet:Readings:Lines" &&
-                    !export.IsEnabled && results==null,"Table preset prepares task without a file or result");
-                LoadedSheet(sheetBook,sheetBook.Load(0,token),"B2:D4");
-                host.Assert(nextTableTemplate==null && job==SheetJob.Readings && plot==Plot.Lines && results==null &&
-                    addressBox.Text=="B2:D4","Apply preset to selected range in next workbook");
-                LoadedSheet(sheetBook,sheetBook.Load(1,token),null);
-                host.Assert(job==SheetJob.Invoice && plot==Plot.Auto,"Preset cannot silently carry to another workbook");
-                SelectTemplate(SheetJob.Fill,Plot.None);
-                host.Assert(fillBox.Text=="" && addressBox.Text=="E2:E13" && results==null,"Never retain a fill value");
-                SelectJob(SheetJob.Sum);
-                host.Assert(nextTableTemplate==null,"Manual choice cancels preset");
+            internal void CheckNews() {
 #if !GALLERY
                 Page(Section.Updates,false);
                 zoomStory=true;

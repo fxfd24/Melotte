@@ -16,7 +16,7 @@ try {
         '/resource:build\Orbit.exe,Orbit.Payload','/out:dist\Orbit-Setup.exe',
         "/r:$fw\WPF\PresentationFramework.dll","/r:$fw\WPF\WindowsBase.dll",
         "/r:$fw\WPF\PresentationCore.dll","/r:$fw\System.Xaml.dll",'/r:Microsoft.CSharp.dll')
-    & "$fw\csc.exe" @refs build\Version.g.cs src\Artwork.cs installer\*.cs
+    & "$fw\csc.exe" @refs build\Version.g.cs src\Artwork.cs src\Orbi.cs installer\*.cs
     if ($LASTEXITCODE) {throw 'Installer compilation failed'}
     if ($Check) {
         $checkDir = New-Item -ItemType Directory -Force -Path 'installer\.checks'

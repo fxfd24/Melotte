@@ -19,8 +19,8 @@ namespace Orbit {
         readonly BitmapSource logo=Artwork.Logo(96,false);
         BitmapSource night;
         Brush Accent {get {return UI.Colors[prefs.Accent];}}
-        Page page=Page.Time, lastPage=Page.Time;
-        Canvas dashboard, work, options, timerPage, musicPage, filePage;
+        Page page=Page.Music, lastPage=Page.Music;
+        Canvas panelHead,dashboard, work, options, timerPage, musicPage, filePage;
         TextBlock date,clock,power,readout,track,artist,elapsed,remaining,lapText,volumeNumber;
         Button pin,mute,start,play,watchMode,timerMode;
         Button[] presets=new Button[4], tabs=new Button[4];
@@ -34,17 +34,18 @@ namespace Orbit {
         int previousStart=-1,previousPlay=-1,previousMute=-1;
         string previousDate;
         void MakeDashboard() {
-            dashboard=UI.Box(surface,0,0,Wide,OptionsTall);
-            var head=UI.Box(dashboard,16,11,362,36);
+            dashboard=UI.Box(surface,0,0,Wide,AssistantTall);
+            var head=panelHead=UI.Box(dashboard,16,11,362,36);
             head.Background=UI.Clear;
             DragHandle(head, false);
-            UI.Picture(head,logo,0,3,30,0);
-            clock=UI.Text(head,"",38,5,55,18,UI.White,true);
-            date=UI.Text(head,"",94,9,76,13,UI.Grey);
+            var avatar=UI.Put(head,new Orbi(true),-6,1);
+            avatar.RenderTransform=new ScaleTransform(.78,.78);
+            avatar.Set(Model.Neural(BrainKey),Orbi.Mood.Ready,false);
+            UI.Button(head,-4,-1,48,38,"","Чат с Орби",delegate{OpenAssistant(false);});
+            clock=UI.Text(head,"",47,5,55,18,UI.White,true);
+            date=UI.Text(head,"",103,9,65,13,UI.Grey);
             power=UI.Text(head,"",168,9,48,13,Accent,true,TextAlignment.Right);
-            UI.Symbol(head,219,1,34,"mic","Ассистент",delegate{
-                if (page==Page.Agent) Switch(lastPage);else OpenAssistant(false);
-            },Accent);
+            UI.Symbol(head,219,1,34,"spark","Чат с Орби",delegate{OpenAssistant(false);},Accent);
             pin=UI.Symbol(head,255,1,34,"pin","Закрепить панель",delegate {pinned=!pinned;UpdatePin();});
             UI.Symbol(head,292,1,34,"gear","Настройки",delegate{Switch(page==Page.Options?lastPage:Page.Options);},UI.Grey);
             UI.Symbol(head,329,1,34,prefs.Bottom?"down":"up","Свернуть  ·  Esc",ClosePanel,UI.Grey);
@@ -92,6 +93,7 @@ namespace Orbit {
             if (expanded) Retarget();
         }
         void SelectPage() {
+            UI.Show(panelHead,page!=Page.Agent || Observing);
             UI.Show(options,page==Page.Options);
             UI.Show(work,page!=Page.Options && page!=Page.Agent);
             UI.Show(assistant,page==Page.Agent && !Observing);
@@ -211,7 +213,8 @@ namespace Orbit {
             album=UI.Picture(musicPage,logo,3,0,66,14);
             track=UI.Text(musicPage,"",84,7,231,18,UI.White,true);
             artist=UI.Text(musicPage,"",84,34,233,14,UI.Grey);
-            playerMeter=UI.Put(musicPage,new Meter(Accent),328,23);
+            UI.Symbol(musicPage,319,-2,38,"gear","Музыка в свёрнутом островке",delegate {OpenCenter(Section.Player);},UI.Grey,null,17);
+            playerMeter=UI.Put(musicPage,new Meter(Accent),326,36);
             timeline=UI.Put(musicPage,new Level(273,UI.White,"Перемотка",delegate(double fraction,bool final) {
                 elapsed.Text=Counter.Format(fraction*media.Duration,false);
                 if (final) media.Seek(fraction*media.Duration);

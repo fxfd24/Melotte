@@ -8,10 +8,10 @@ using System.Threading;
 
 namespace Orbit {
     partial class Island {
-        const double AssistantTall=488;
+        const double AssistantTall=604;
         Canvas assistant,commandPage,reviewPage;
-        TextBlock agentHint,reviewTitle,preview,agentShortcut,placeholder;
-        Button microphone,interpret,analyze,applyPlan,modeButton,skillButton,sample,returnButton;
+        TextBlock agentHint,reviewTitle,preview,placeholder;
+        Button microphone,applyPlan,modeButton,returnButton;
         TextBox phraseBox,draftBox,clarification;
         Border draftPanel,clarifyPanel;
         Orbi planet;
@@ -49,112 +49,76 @@ namespace Orbit {
                 speech.Result+=delegate(string s){
                     if (page!=Page.Agent || !expanded) return;
                     phraseBox.Text=s;
+                    EndTour();
                     AssistantStatus("Проверь распознанную фразу.");
-                    Plan(s,false);
+                    if(!speech.Busy) SendChat();
+                    else Dispatcher.BeginInvoke(new Action(delegate{if(page==Page.Agent && expanded && !speech.Busy && phraseBox.Text==s) SendChat();}));
                 };
             }
-            assistant=UI.Box(dashboard,17,54,360,420);
-            UI.Symbol(assistant,0,0,32,"back","Назад",delegate {
-                if(reviewPage.Visibility==Visibility.Visible) EditCommand();else Switch(lastPage);
-            });
-            UI.Text(assistant,"Орби",36,0,95,21,UI.White,true);
-            agentShortcut=UI.Text(assistant,voiceKey?"Ctrl + Alt + Пробел":"Сочетание занято",104,8,152,12.5,UI.Grey,true,TextAlignment.Center);
-            skillButton=UI.Button(assistant,265,0,95,32,"Навыки","Открыть навыки",delegate{OpenCenter(Section.Skills);},UI.Well);
-            planet=UI.Put(assistant,new Orbi(),0,30);
-            var planetButton=UI.Button(assistant,105,39,150,103,"","Орби. Выбрать режим и локальную модель",delegate{
-                if(ai==null && !speech.Busy) OpenCenter(Section.Models);
-            });
-            planetButton.Opacity=0;
-            modeButton=UI.Button(assistant,30,149,300,32,"Островок","Выбрать локальную модель или управлять другими приложениями",delegate{OpenCenter(Section.Models);},UI.Clear);
-            modeButton.Foreground=Accent;modeButton.FontSize=14;
-            commandPage=UI.Box(assistant,0,190,360,230);
-            Border input;
-            phraseBox=Edit(commandPage,0,72,900,"Введи задачу для Орби",out input);
-            placeholder=UI.Text(commandPage,"",14,25,325,15,UI.Dim);
-            phraseBox.TextChanged+=delegate{UI.Show(placeholder,phraseBox.Text.Length==0);};
-            phraseBox.PreviewKeyDown+=delegate(object s,KeyEventArgs e) {
-                if(e.Key==Key.Return) {e.Handled=true;Plan(phraseBox.Text,false);}
-            };
-            microphone=UI.Button(commandPage,0,81,180,36,"Голос","Распознавание речи на компьютере",Talk,UI.Well);
-            interpret=UI.Button(commandPage,187,81,173,36,"Открыть Вселенную","Выбрать модель для приложений",delegate {
-                if(ai!=null) ai.Cancel(); else OpenCenter(Section.Models);
-            },Artwork.Ink("#242039"));
-            interpret.Foreground=Artwork.Ink("#D8C6FF");
-            agentHint=UI.Text(commandPage,"",5,125,350,13,UI.Grey);
-            agentHint.TextWrapping=TextWrapping.Wrap;agentHint.Height=49;
-            sample=UI.Button(commandPage,0,177,111,46,"Пример","Вставить пример задачи",delegate {
-                Example(Model.Neural(BrainKey)?"Открой Telegram и отправь Роману «Привет, как дела?»":
-                    Model.PC(BrainKey)?"Открой блокнот":"Засеки 12 минут");
-            },UI.Soft);
-            analyze=UI.Button(commandPage,118,177,242,46,"Проверить команду","Разобрать задачу",delegate{Plan(phraseBox.Text,false);},Accent);
-            analyze.Foreground=UI.Dark;analyze.FontSize=15;
-            reviewPage=UI.Box(assistant,0,190,360,230);
-            reviewTitle=UI.Text(reviewPage,"",5,0,350,15,UI.White,true);
-            draftBox=Edit(reviewPage,28,95,5000,"Что сделает помощник",out draftPanel);
+            assistant=UI.Box(dashboard,17,0,360,AssistantTall);
+            commandPage=UI.Box(assistant,0,0,360,AssistantTall);
+            BuildChat();
+            reviewPage=UI.Box(assistant,0,0,360,AssistantTall);
+            UI.Symbol(reviewPage,0,13,38,"back","Вернуться к задаче",EditCommand,UI.Grey);
+            UI.Text(reviewPage,"Орби",48,17,146,21,UI.White,true);
+            UI.Symbol(reviewPage,323,13,37,"close","Остановить и свернуть",ClosePanel,UI.Grey);
+            approvalPlanet=UI.Put(reviewPage,new Orbi(),0,55);
+            reviewTitle=UI.Text(reviewPage,"",4,185,352,18,UI.White,true);
+            reviewTitle.TextWrapping=TextWrapping.Wrap;reviewTitle.Height=55;
+            draftBox=Edit(reviewPage,243,182,20000,"Предпросмотр действия",out draftPanel);
             draftBox.IsReadOnly=true;
-            draftBox.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;
+            draftBox.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
             draftBox.VerticalContentAlignment=VerticalAlignment.Top;
             draftBox.Margin=new Thickness(10,8,10,6);
-            preview=UI.Text(reviewPage,"",5,130,350,13,UI.Grey);
-            preview.TextWrapping=TextWrapping.Wrap;preview.Height=41;
-            clarification=Edit(reviewPage,128,42,200,"Ответь на вопрос Орби",out clarifyPanel);
+            preview=UI.Text(reviewPage,"",5,439,350,14,UI.Grey);
+            preview.TextWrapping=TextWrapping.Wrap;preview.Height=85;
+            clarification=Edit(reviewPage,443,55,200,"Ответь на вопрос Орби",out clarifyPanel);
             UI.Show(clarifyPanel,false);
-            returnButton=UI.Button(reviewPage,0,177,111,46,"Изменить","Вернуться к фразе",EditCommand,UI.Soft);
-            applyPlan=UI.Button(reviewPage,118,177,242,46,"Выполнить","Подтвердить действие",RunPlan,Accent);
+            returnButton=UI.Button(reviewPage,0,531,111,48,"Изменить","Вернуться к фразе",EditCommand,UI.Soft);
+            applyPlan=UI.Button(reviewPage,118,531,242,48,"Выполнить","Подтвердить действие",RunPlan,Accent);
             applyPlan.Foreground=UI.Dark;applyPlan.FontSize=15;
             UI.Show(reviewPage,false);
             AssistantStatus(null);
         }
-        void Example(string phrase) {
-            if(speech.Busy || ai!=null) return;
-            phraseBox.Text=phrase;phraseBox.Focus();phraseBox.SelectAll();
-        }
         Orbi.Mood expression;
+        Orbi approvalPlanet;
         void AnimateAgent() {
-            if(planet==null) return;
-            planet.Set(Model.Neural(BrainKey),speech.Recording?Orbi.Mood.Listening:expression,
-                !checking && Motion && expanded && page==Page.Agent && !Observing && IsVisible);
+            if(planet==null || approvalPlanet==null) return;
+            bool on=!checking && Motion && expanded && page==Page.Agent && !Observing && IsVisible;
+            var state=speech.Recording?Orbi.Mood.Listening:chatGeneration!=null?Orbi.Mood.Planning:expression;
+            planet.Set(Model.Neural(BrainKey),state,on && planet.IsVisible && !historyOpen);
+            approvalPlanet.Set(Model.Neural(BrainKey),expression,on && reviewPage.IsVisible);
         }
         void AssistantStatus(string text) {
-            bool pc=Model.PC(BrainKey),neural=Model.Neural(BrainKey);
-            modeButton.Content=(neural?"Вселенная   ·   ":pc?"":"Островок   ·   ")+Model.Display(BrainKey)+"   ⌄";
-            modeButton.Foreground=neural?UI.Colors[1]:Accent;
-            modeButton.IsEnabled=skillButton.IsEnabled=sample.IsEnabled=ai==null && !speech.Busy;
-            skillButton.Content=Book.Items.Count==0?"Навыки":"Навыки  ·  "+Book.Items.Count;
-            placeholder.Text=neural?"Какую задачу поручить?":pc?"Например, «открой блокнот»":"Например, «засеки 12 минут»";
-            microphone.Content=downloading!=null?"Отменить загрузку":speech.Recording?"●  Завершить запись":speech.Busy?"Отменить":
-                VoicePack.Ready?"Говорить":"Скачать голос · 61 МБ";
-            microphone.Foreground=speech.Recording?Artwork.Ink("#FFAA98"):Accent;
-            interpret.Content=ai!=null?"Стоп":Lite?"Режимы Орби":neural?"Сменить модель":"Открыть Вселенную";
-            interpret.IsEnabled=!speech.Busy;
-            microphone.IsEnabled=ai==null;
-            analyze.IsEnabled=phraseBox.IsEnabled=!speech.Busy && ai==null;
-            analyze.Content=neural?"Поручить Орби":"Проверить команду";
-            agentHint.Text=text??(Lite?"Режим Lite. Скажи «открой таблицы» или попроси поставить таймер.":neural?"Выберу приложение и покажу следующий шаг. Ты можешь остановить меня в любой момент.":
-                pc?"Открою программу или переключу окно. Для задач в несколько шагов выбери модель.":
-                "Я живу в островке. Управляю таймером, плеером и звуком. Для других приложений открой Вселенную.");
-            AnimateAgent();
+            if(phraseBox==null) return;
+            ChatStatus(text);AnimateAgent();
         }
         void OpenAssistant(bool listen) {
             if(flight!=null) {EditCommand();return;}
             if(expanded && page==Page.Agent && speech.Busy) {Talk();return;}
-            if(!IsVisible) {hidden=fullScreen=false;hideItem.Text="Скрыть островок";Show();}
+            if(chatGeneration!=null && listen) {StopReply();listen=false;}
+            if(!IsVisible) {hidden=fullScreen=false;if(hideItem!=null) hideItem.Text="Скрыть островок";Show();}
             var active=GetForegroundWindow();
             if(active!=hwnd && active!=IntPtr.Zero) previousApp=active;
             commandTarget=previousApp;
             Activate();OpenPanel(Page.Agent);EditCommand();
+            ChatPaint();
+            if(listen && !VoicePack.Ready) AssistantStatus("Голос пока не установлен. Нажми микрофон для настройки.");
             if(listen && VoicePack.Ready && downloading==null) Talk();
             else Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(delegate {if(page==Page.Agent) phraseBox.Focus();}));
         }
         void CancelAssistant() {
+            EndTour();ShowHistory(false);actionMode=false;
             speech.Cancel();
             StopFlight();
             planned=original=description=reviewBrain=null;
-            phraseBox.Clear();draftBox.Clear();clarification.Clear();
+            ChatBook.Current.Draft=phraseBox.Text;
+            draftBox.Clear();clarification.Clear();
             reviewTitle.Text=preview.Text="";localAction=null;
             UI.Show(reviewPage,false);UI.Show(commandPage,true);
             expression=Orbi.Mood.Ready;
             planet.Set(Model.Neural(BrainKey),expression,false);
+            approvalPlanet.Set(Model.Neural(BrainKey),expression,false);
         }
         void EditCommand() {
             bool stopped=flight!=null;
@@ -167,7 +131,8 @@ namespace Orbit {
             phraseBox.Focus();phraseBox.CaretIndex=phraseBox.Text.Length;
         }
         async void Talk() {
-            if (ai!=null || page!=Page.Agent) return;
+            if (chatGeneration!=null || ai!=null || page!=Page.Agent) return;
+            EndTour();
             if (speech.Busy) {
                 if (speech.Recording) speech.Stop();
                 else {speech.Cancel();AssistantStatus("Запись отменена.");}
@@ -175,6 +140,7 @@ namespace Orbit {
             }
             if (downloading!=null) {downloading.Cancel();return;}
             if (!VoicePack.Ready) {
+                if(!AskUser("Для речи нужны Vosk и русская модель. Скачаю 61 МБ с GitHub и сайта Vosk. Голос останется на ПК. После установки нажми микрофон, чтобы начать запись.","Скачать голос?")) return;
                 using (var download=new CancellationTokenSource()) {
                     downloading=download;
                     AssistantStatus("Скачиваю Vosk и русскую модель…");
@@ -192,7 +158,7 @@ namespace Orbit {
             speech.Start();
         }
         void Review(string title,string body,string hint,string button,Orbi.Mood state,bool ask=false) {
-            UI.Show(commandPage,false);UI.Show(reviewPage,true);
+            EndTour();UI.Show(commandPage,false);UI.Show(reviewPage,true);
             UI.Show(clarifyPanel,ask);UI.Show(preview,!ask);
             reviewTitle.Text=title;draftBox.Text=body;draftBox.ScrollToHome();
             preview.Text=hint;
@@ -219,14 +185,14 @@ namespace Orbit {
             } else {
                 string intent=Mini.Intent(planned);
                 if(intent!=null) PrepareIsland(intent);
-                if(description==null && Model.Neural(BrainKey)) {
+                if(description==null && model && Model.Neural(BrainKey)) {
                     if(!checking) StartFlight(planned);
                     return;
                 }
                 if(description==null && pc) description=DesktopActions.Describe(planned,commandTarget);
             }
             if(String.IsNullOrWhiteSpace(description)) {
-                AssistantStatus(pc?"Для задач в несколько шагов открой Вселенную и выбери модель.":"Попробуй «таймер на 10 минут». Для работы с приложениями открой Вселенную.");
+                OfferActions(planned);
                 return;
             }
             Review("Подтверди действие",description+"\n\n"+planned,"Проверь команду перед выполнением.","Выполнить",Orbi.Mood.Review);
@@ -237,11 +203,13 @@ namespace Orbit {
             var action=localAction;
             try {
                 if(action!=null) {
-                    action();if(page==Page.Agent) ClosePanel();
+                    phraseBox.Clear();ChatBook.Current.Draft="";
+                    action();if(page==Page.Agent && action!=new Action(EditCommand)) ClosePanel();
                     return;
                 }
                 if(!Model.PC(BrainKey)) return;
                 var cmd=planned;var target=commandTarget;
+                phraseBox.Clear();ChatBook.Current.Draft="";
                 ClosePanel();
                 string status=DesktopActions.Execute(cmd,target);
                 if(!String.IsNullOrEmpty(status)) Banner("check","Ассистент",status,3.8);

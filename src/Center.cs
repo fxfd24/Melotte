@@ -13,12 +13,12 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace Orbit {
-    enum Section {Models,Skills,Updates,Tables,Performance}
+    enum Section {Models,Skills,Updates,Appearance,Performance,Shield,Player,About}
     partial class Island {
         Center center;
         void OpenCenter(Section choice) {
             if (checking) return;
-            ClearBanner();ClosePanel();
+            EndTour();ClearBanner();ClosePanel();
             if(center==null) {
                 center=new Center(this);
                 center.Closed+=delegate {center=null;};
@@ -28,11 +28,13 @@ namespace Orbit {
             if(center.WindowState==WindowState.Minimized) center.WindowState=WindowState.Normal;
             center.Activate();
         }
-        void SelectBrain(string key) {
+        void SelectBrain(string key,bool stay=false) {
+            StopReply();
             if(ai!=null) ai.Cancel();
             if(writing!=null) writing.Cancel();
             if(brain!=null) brain.Stop();
-            if(page==Orbit.Page.Agent) ClosePanel();
+            if(!stay && page==Orbit.Page.Agent) ClosePanel();
+            actionMode=false;
             prefs.Brain=key;Save();
             Book.BreakChain();
             AssistantStatus(null);
@@ -41,7 +43,7 @@ namespace Orbit {
             readonly Island host;
             internal readonly Canvas shell=UI.Box(null,0,0,890,656);
             readonly Canvas body;
-            readonly Button[] navigation=new Button[5];
+            readonly Button[] navigation=new Button[Enum.GetValues(typeof(Section)).Length];
             readonly Brush bg=Artwork.Ink("#0D1016"),card=Artwork.Ink("#181D26"),line=Artwork.Ink("#252D39");
             readonly Brush green=Artwork.Ink("#82EBBD"),amber=Artwork.Ink("#FFC28E"),cyan=UI.Colors[0],violet=UI.Colors[1];
             readonly Border bodyFrame;
@@ -72,25 +74,28 @@ namespace Orbit {
                 UI.Text(shell,"Orbit",66,20,110,23,UI.White,true);
                 UI.Symbol(shell,799,19,32,"minus","Свернуть",delegate{WindowState=WindowState.Minimized;},UI.Grey);
                 UI.Symbol(shell,837,19,32,"close","Закрыть",Close,UI.Grey);
-                UI.Text(shell,"Ассистент",24,93,150,13,UI.Grey,true);
-                AddNav(Section.Models,"Модели","pulse",120);
-                AddNav(Section.Skills,"Навыки","spark",170);
-                AddNav(Section.Tables,"Таблицы","grid",220);
-                UI.Text(shell,"Приложение",24,293,151,13,UI.Grey,true);
-                AddNav(Section.Performance,"Режим работы","bolt",321);
-                AddNav(Section.Updates,"Обновления","drop",371);
+                UI.Text(shell,"Орби",24,82,150,13,UI.Grey,true);
+                AddNav(Section.Models,"Модели","pulse",107);
+                AddNav(Section.Skills,"Навыки","spark",155);
+                AddNav(Section.Shield,"Защита эфира","shield",203);
+                UI.Text(shell,"Островок",24,274,151,13,UI.Grey,true);
+                AddNav(Section.Appearance,"Внешний вид","grid",299);
+                AddNav(Section.Player,"Музыка","music",347);
+                AddNav(Section.Performance,"Режим работы","bolt",395);
+                AddNav(Section.Updates,"Обновления","drop",443);
+                AddNav(Section.About,"Об Orbit","info",489);
                 UI.Panel(shell,21,535,156,1,0,line);
-                var open=UI.Button(shell,15,555,167,42,"Открыть островок","Вернуться к ассистенту",delegate{
-                    if(!host.checking) {Hide();host.OpenAssistant(false);}
+                var open=UI.Button(shell,15,555,167,42,"Чат с Орби","Вернуться к ассистенту",delegate{
+                    if(!host.checking) {host.EndPreview();Hide();host.OpenAssistant(false);}
                 },line,13);
                 open.FontSize=14;
                 modeLabel=UI.Text(shell,host.ModeLabel,23,607,155,13,UI.Dim,true);
                 body=UI.Box(shell,217,63,648,567);
                 PreviewKeyDown+=delegate(object s,KeyEventArgs e) {
-                    if(TableKey(e.Key) || NewsKey(e.Key)) e.Handled=true;
+                    if(NewsKey(e.Key)) e.Handled=true;
                     else if(e.Key==Key.Escape) {Close();e.Handled=true;}
                 };
-                Closed+=delegate {gone=true;StopNews();CloseTables();};
+                Closed+=delegate {gone=true;StopNews();CancelCitySearch();host.EndPreview();};
             }
             void AddNav(Section target,string title,string icon,int y) {
                 var cell=UI.Box(null,0,0,169,44);cell.IsHitTestVisible=false;
@@ -131,15 +136,19 @@ namespace Orbit {
                 if(gone) return;
                 StopNews();
                 if(choice!=Section.Updates) {zoomStory=false;newsPaused=false;}
-                if(active==Section.Tables && choice!=active) PauseTables();
+                if(active==Section.Appearance && choice!=active) CancelCitySearch();
                 active=choice;
+                if(choice!=Section.Shield) {host.EndPreview();protectedView=null;previewOwner=null;}
                 body.Children.Clear();
                 for(int i=0;i<navigation.Length;i++) navigation[i].Background=(int)choice==i?Artwork.Ink("#25303D"):UI.Clear;
                 if(choice==Section.Models) ModelPage();
                 if(choice==Section.Skills) SkillsPage();
                 if(choice==Section.Updates) UpdatesPage();
-                if(choice==Section.Tables) TablePage();
+                if(choice==Section.Appearance) AppearancePage();
                 if(choice==Section.Performance) PerformancePage();
+                if(choice==Section.Shield) ShieldPage();
+                if(choice==Section.Player) PlayerPage();
+                if(choice==Section.About) AboutPage();
                 if(animate && host.Motion && !host.checking) {
                     var shift=new TranslateTransform();
                     body.RenderTransform=shift;

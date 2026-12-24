@@ -58,12 +58,24 @@ namespace Orbit {
             dc.Pop();
         }
 
-        BitmapSource View(int dpi) {
-            var size=new Size(Wide,OptionsTall);
-            root.Measure(size);root.Arrange(new Rect(size));root.UpdateLayout();
-            var img=new RenderTargetBitmap((int)Wide*dpi,(int)OptionsTall*dpi,96*dpi,96*dpi,PixelFormats.Pbgra32);
-            img.Render(root);
-            return img;
+        static BitmapSource Raster(FrameworkElement element,double w,double h,int scale) {
+            var size=new Size(w,h);
+            element.Measure(size);element.Arrange(new Rect(size));element.UpdateLayout();
+            var img=new RenderTargetBitmap((int)w*scale,(int)h*scale,96*scale,96*scale,PixelFormats.Pbgra32);
+            img.Render(element);img.Freeze();return img;
+        }
+        BitmapSource View(int dpi=2) {
+            var img=Raster(root,Wide,AssistantTall,dpi);
+            int x=Math.Max(0,(int)Math.Round(Canvas.GetLeft(surface)*dpi));
+            int y=Math.Max(0,(int)Math.Round(Canvas.GetTop(surface)*dpi));
+            int w=Math.Min(img.PixelWidth-x,(int)Math.Round(width.Value*dpi));
+            int h=Math.Min(img.PixelHeight-y,(int)Math.Round(height.Value*dpi));
+            var cropped=new CroppedBitmap(img,new Int32Rect(x,y,w,h));cropped.Freeze();return cropped;
+        }
+        static void DrawPanelShot(DrawingContext dc,BitmapSource src,double x,double y,double w,double h) {
+            for(int i=1;i<=9;i++)
+                dc.DrawRoundedRectangle(Artwork.Ink("#0901020A"),null,new Rect(x-i*1.25,y+7-i,w+2.5*i,h+i*2),28+i,28+i);
+            dc.DrawImage(src,new Rect(x,y,w,h));
         }
         void GalleryState(Page p) {
             OpenPanel(p);
@@ -87,153 +99,153 @@ namespace Orbit {
                 shelf.Add(new[]{@"C:\Demo\План прогулки.pdf",@"C:\Demo\Восход.jpg",@"C:\Demo\Маршрут.gpx"});RefreshFiles();
             }
         }
-        public void Gallery() {
-            string docs=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"../docs"));
-            string frames=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"frames");
-            prefs.Minutes=25;countdown.Reset(1500);watch=false;TimeMode();
-            var button=Paint(332,62,2,delegate(DrawingContext dc) {
-                dc.DrawRoundedRectangle(Wash("#9DF2FF","#65E3DA",8),null,new Rect(0,0,332,62),31,31);
-                var ink=Artwork.Ink("#071F30");
-                for (int i=0;i<4;i++)dc.DrawRectangle(ink,null,new Rect(29+(i%2)*12,20+(i/2)*12,10,10));
-                Label(dc,"Скачать для Windows",67,15,21,"#071F30",true);
-                dc.DrawGeometry(null,new Pen(ink,2.2){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round,LineJoin=PenLineJoin.Round},
-                    Geometry.Parse("M294 21 V36 M287 30 L294 37 301 30 M286 42 H302"));
-            });
-            SavePng(button,Path.Combine(docs,"download.png"));
-            var scene=Paint(960,414,1,delegate(DrawingContext dc) {
-                Backdrop(dc,960,414,0);
-                dc.DrawImage(logo,new Rect(51,64,78,78));
-                Label(dc,"Orbit",143,44,74,"#FFFFFF",true);
-                Label(dc,"Островок для Windows",52,173,35,"#F5F8FF",true);
-                Label(dc,"Управляй музыкой, запускай таймер",54,239,21,"#D1E6FA",false);
-                Label(dc,"и переноси файлы между окнами.",54,271,21,"#D1E6FA",false);
-                Label(dc,"Windows 10 / 11    ·    x64    ·    Бесплатно",54,347,16,"#79E5EF",true);
-            });
-            var names=new[]{"player","focus","files","system"};
-            for (int i=0;i<4;i++) {
-                GalleryState((Page)i);
+        static double Ease(double value) {
+            double x=Math.Min(1,Math.Max(0,value));return x*x*(3-2*x);
+        }
+        static void Pointer(DrawingContext dc,double x,double y,double pulse) {
+            dc.PushTransform(new TranslateTransform(x,y));
+            if(pulse>0) dc.DrawEllipse(Artwork.Ink("#247DEDF7"),new Pen(Artwork.Ink("#A17DEDF7"),1.5),new Point(),pulse*24,pulse*24);
+            dc.DrawGeometry(Artwork.Ink("#FEFFFF"),new Pen(Artwork.Ink("#0B1122"),1.7){LineJoin=PenLineJoin.Round},
+                Geometry.Parse("M0,0 L20,13 L12,15 L17,25 13,27 8,17 2,23 Z"));
+            dc.Pop();
+        }
+        void WriteTour(string rootPath) {
+            NewChat();OpenPanel(Page.Agent);EditCommand();StartTour(false);
+            var backdrop=Paint(784,540,1,dc=>Backdrop(dc,784,540,1));
+            string[] headings={"Просто спроси","Скажи вслух","Выбери модель","Дай поручение","Повторяй проще","Проверь эфир"};
+            string[] first={"Начни с одной фразы.","Диктуй без интернета","Узнай, что подходит","Проверь следующий шаг","Запомни короткие","Закрой личные данные"};
+            string[] second={"Орби подскажет дальше.","после загрузки голоса.","твоему компьютеру.","и подтверди действие.","связки действий.","перед показом в OBS."};
+            for(int i=0;i<180;i++) {
+                double position=i/30.0;
+                int n=(int)position;
+                TourFrame(position*StepSeconds);planet.Frame(i/12.0);
+                var shot=View();
+                var frame=Paint(784,540,1,delegate(DrawingContext dc) {
+                    dc.DrawImage(backdrop,new Rect(0,0,784,540));
+                    dc.DrawImage(logo,new Rect(45,53,40,40));Label(dc,"Orbit",93,50,29,"#FFFFFF",true);
+                    Label(dc,"0"+(n+1)+"   /   06",48,177,16,"#9BEAF5",true);
+                    Label(dc,headings[n],45,205,36,"#FFFFFF",true);
+                    Label(dc,first[n],49,279,19,"#E2EAF9",false);
+                    Label(dc,second[n],49,309,19,"#E2EAF9",false);
+                    for(int j=0;j<6;j++) dc.DrawRoundedRectangle(Artwork.Ink(j<=n?"#7CF1E9":"#464568"),null,new Rect(49+45*j,464,38,5),2.5,2.5);
+                    DrawPanelShot(dc,shot,418,21,Wide*.825,AssistantTall*.825);
+                });
+                SavePng(frame,Path.Combine(rootPath,"tour-frames",i.ToString("000")+".png"));
+            }
+            EndTour();ClosePanel();
+        }
+        void WriteMusic(string rootPath) {
+            var backdrop=Paint(760,460,1,dc=>Backdrop(dc,760,460,0));
+            prefs.MusicLook=0;prefs.HoverTitle=false;prefs.TrackIntro=0;prefs.ShowTrack=prefs.QuickMusic=true;
+            var art=CoverDemo;
+            SyncQuick(true,true,art,"Дорога к перевалу","Полевая запись");
+            bannerIcon.Child=new Image {Source=art,Width=40,Height=40,Clip=new RectangleGeometry(new Rect(0,0,40,40),10,10)};
+            for(int i=0;i<132;i++) {
+                double t=i/15d;
+                if(i==26) ClearBanner();
+                if(i==53) QuickEnter();
+                if(i==100) {QuickExit(false);GalleryState(Page.Music);}
+                DrawProgress(.35+i*.0022);
+                if(i==70) FillQuick(false,art,"Дорога к перевалу","Полевая запись");
+                if(i==79) FillQuick(true,art,"Дорога к перевалу","Полевая запись");
+                if(i>=84 && i<100) MusicHighlight(Ease((i-84)/15d));
+                if(i>=26 && i<34) {double f=Ease((i-25)/8d);width.Value=306-254*f;height.Value=66-14*f;LayoutSurface();}
+                if(i>=53 && i<60) {double f=Ease((i-52)/7d);width.Value=52+314*f;height.Value=52+8*f;LayoutSurface();}
+                if(i>=100 && i<108) {double f=Ease((i-99)/8d);width.Value=366+28*f;height.Value=60+274*f;openness.Value=f;LayoutSurface();}
                 var shot=View(2);
-                SavePng(Paint(458,398,2,delegate(DrawingContext dc) {
-                    Backdrop(dc,458,398,i+1);
-                    dc.DrawImage(shot,new Rect(32,32,Wide,OptionsTall));
+                int step=i<26?0:i<53?1:i<82?2:i<100?3:4;
+                string[] titles={"Новый трек","Только обложка","Пауза и стрелки","Подержи курсор","Полный плеер"};
+                string[] notes={"Название появится в начале.","Кольцо покажет прогресс.","Наведи мышь на обложку.","Над обложкой идёт отсчёт.","Перематывай и меняй звук."};
+                var frame=Paint(760,460,1,delegate(DrawingContext dc){
+                    dc.DrawImage(backdrop,new Rect(0,0,760,460));
+                    dc.DrawImage(logo,new Rect(38,33,38,38));Label(dc,"Orbit",84,30,27,"#FFFFFF",true);
+                    Label(dc,"Музыка",42,157,17,"#86EEF3",true);
+                    Label(dc,titles[step],39,193,29,"#FFFFFF",true);
+                    Label(dc,notes[step],42,249,16,"#E0EFFF",false);
+                    double w=shot.PixelWidth*.5,h=shot.PixelHeight*.5;
+                    DrawPanelShot(dc,shot,527-w/2,227-h/2,w,h);
+                    if(i>=30 && i<117) {
+                        double move=Ease((i-32)/19.0),right=Ease((i-54)/12.0),left=Ease((i-78)/8.0),below=Ease((i-101)/12.0);
+                        double x=655-127*move+106*right-205*left+81*below,y=363-131*move+30*below-22*Math.Sin(Math.PI*right);
+                        double pulse=i>=68 && i<73?(i-67)/5d:i>=77 && i<=81?(i-76)/5d:0;
+                        Pointer(dc,x,y,pulse);
+                    }
+                });
+                SavePng(frame,Path.Combine(rootPath,"music-frames",i.ToString("000")+".png"));
+            }
+            SyncQuick(false,false,null,"","");ClosePanel();
+        }
+        public void Gallery() {
+            string rootPath=AppDomain.CurrentDomain.BaseDirectory;
+            string docs=Path.GetFullPath(Path.Combine(rootPath,"../docs"));
+            prefs.Minutes=25;countdown.Reset(1500);watch=false;TimeMode();
+            prefs.Bottom=false;prefs.Anchor=.5;prefs.Appearance=0;prefs.Scale=0;prefs.Accent=0;
+            prefs.Brain="mini";prefs.LearnSkills=true;
+            Rebuild();
+            var badge=new Orbi(true);badge.Set(false,Orbi.Mood.Ready,false);
+            SavePng(Raster(badge,60,44,6),Path.Combine(docs,"orbi-badge.png"));
+            NewChat();GalleryState(Page.Agent);
+            planet.Frame(1.25);
+            var chat=View(2);
+            SavePng(Paint(462,672,2,delegate(DrawingContext dc) {
+                Backdrop(dc,462,672,1);DrawPanelShot(dc,chat,34,34,Wide,AssistantTall);
+            }),Path.Combine(docs,"chat-2.png"));
+            SavePng(Paint(1040,576,2,delegate(DrawingContext dc) {
+                Backdrop(dc,1040,576,0);
+                dc.DrawImage(logo,new Rect(58,61,73,73));
+                Label(dc,"Orbit",149,43,65,"#FFFFFF",true);
+                dc.DrawRoundedRectangle(Artwork.Ink("#3547CFF8"),null,new Rect(327,76,80,40),20,20);
+                Label(dc,ReleaseInfo.Version,344,81,18,"#90F4F4",true);
+                Label(dc,"Орби на твоём",56,193,54,"#F7FBFF",true);
+                Label(dc,"рабочем столе",56,259,54,"#8DF3F5",true);
+                Label(dc,"Один клик по планете открывает чат.",60,368,22,"#E3EDFF",false);
+                Label(dc,"Пиши или говори на русском.",60,402,22,"#E3EDFF",false);
+                Label(dc,"Windows 10 и 11    ·    x64    ·    Бесплатно",60,492,17,"#9AE9F5",true);
+                DrawPanelShot(dc,chat,629,31,Wide*.85,AssistantTall*.85);
+            }),Path.Combine(docs,"hero-2.png"));
+            NewChat();Request("Хочу сделать 3D-модель");var creative=View();
+            NewChat();Request("Почему компьютер тормозит?");var lag=View();
+            SavePng(Paint(906,682,2,delegate(DrawingContext dc) {
+                Backdrop(dc,906,682,2);
+                DrawPanelShot(dc,creative,42,38,Wide,AssistantTall);
+                DrawPanelShot(dc,lag,470,38,Wide,AssistantTall);
+            }),Path.Combine(docs,"tips-2.png"));
+            NewChat();Request("Настрой всё под меня");var setup=View();
+            NewChat();Request("Подбери модель");var suggested=View();
+            SavePng(Paint(906,682,2,delegate(DrawingContext dc) {
+                Backdrop(dc,906,682,1);
+                DrawPanelShot(dc,setup,42,38,Wide,AssistantTall);
+                DrawPanelShot(dc,suggested,470,38,Wide,AssistantTall);
+            }),Path.Combine(docs,"guide-2.png"));
+            NewChat();ClosePanel();
+            var names=new[]{"player-2","focus-2","files-2","system-2"};
+            for(int i=0;i<4;i++) {
+                GalleryState((Page)i);
+                var shot=View();
+                SavePng(Paint(458,398,2,delegate(DrawingContext dc){
+                    Backdrop(dc,458,398,i+1);DrawPanelShot(dc,shot,32,32,Wide,Tall);
                 }),Path.Combine(docs,names[i]+".png"));
             }
-            prefs.Brain="Qwen3.5-4B";AssistantStatus(null);
-            GalleryState(Page.Agent);
-            phraseBox.Text="Открой Telegram и отправь Роману «Привет, как дела?»";
-            var mascotFrames=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"orbi");
-            Directory.CreateDirectory(mascotFrames);
-            var halo=Paint(680,384,1,delegate(DrawingContext dc){Backdrop(dc,680,384,2);});
-            for(int f=0;f<120;f++) {
-                bool full=f>=48;
-                var art=new Orbi();
-                art.Set(full,f<32?Orbi.Mood.Ready:f<48?Orbi.Mood.Listening:f<98?Orbi.Mood.Planning:Orbi.Mood.Done,false);
-                art.Frame(f/20.0);
-                art.Measure(new Size(360,121));art.Arrange(new Rect(0,0,360,121));art.UpdateLayout();
-                var frame=new RenderTargetBitmap(720,242,192,192,PixelFormats.Pbgra32);
-                frame.Render(art);
-                SavePng(Paint(680,384,1,delegate(DrawingContext dc) {
-                    dc.DrawImage(halo,new Rect(0,0,680,384));
-                    Label(dc,"Орби",33,20,23,"#F5F8FF",true);
-                    Label(dc,full?"ВСЕЛЕННАЯ":"ОСТРОВОК",520,29,15,full?"#DACBFF":"#93F6FF",true);
-                    dc.DrawImage(frame,new Rect(13,65,654,220));
-                    Label(dc,full?"Задачи в приложениях":"Команды островка",35,275,32,"#FFFFFF",true);
-                    Label(dc,full?"Выбери модель под свой компьютер":"Orbit Mini уже внутри",36,327,19,"#C5E7FF",false);
-                }),Path.Combine(mascotFrames,f.ToString("D3")+".png"));
-            }
-            for(int i=0;i<2;i++) {
-                if (i==1) {
-                    CheckWindowPlan();
-                }
-                var shot=View(2);
-                SavePng(Paint(458,544,2,delegate(DrawingContext dc) {
-                    Backdrop(dc,458,544,i+1);
-                    dc.DrawImage(shot,new Rect(32,32,Wide,OptionsTall));
-                }),Path.Combine(docs,i==0?"agent.png":"draft.png"));
-            }
-            GalleryState(Page.Time);
-            prefs.Brain="mini";
-            GalleryState(Page.Agent);EditCommand();
-            phraseBox.Text="Засеки 12 минут";
-            var mini=View(2);
-            SavePng(Paint(458,544,2,delegate(DrawingContext dc) {
-                Backdrop(dc,458,544,2);dc.DrawImage(mini,new Rect(32,32,Wide,OptionsTall));
-            }),Path.Combine(docs,"mini.png"));
             ClosePanel();
             var current=new Center(this);
             var example=new Skill {Name="Время писать",Code="volume:20|timer:25",Enabled=true};
             Book.Items.Add(example);
-            prefs.LearnSkills=true;
-            foreach(Section section in new[]{Section.Models,Section.Skills,Section.Updates}) {
+            foreach(Section section in new[]{Section.Models,Section.Skills,Section.Appearance,Section.Performance,Section.Player,Section.Shield}) {
+                if(section==Section.Shield) {
+                    var src=new CaptureSource();
+                    var sample=Masker.Snapshot(src,true,new System.Drawing.Rectangle[0],System.Threading.CancellationToken.None);
+                    shield=new Shield {Source=src,Frame=sample,Status="Учебный пример   ·   маски наложены"};
+                }
                 var shot=RenderCenter(current,section,2);
+                string name=section==Section.Models?"catalog":section==Section.Player?"controls":section.ToString().ToLowerInvariant();
                 SavePng(Paint(970,736,2,delegate(DrawingContext dc) {
-                    Backdrop(dc,970,736,(int)section+1);
-                    dc.DrawImage(shot,new Rect(40,40,890,656));
-                }),Path.Combine(docs,section.ToString().ToLowerInvariant()+".png"));
+                    Backdrop(dc,970,736,(int)section%4+1);
+                    DrawPanelShot(dc,shot,40,40,890,656);
+                }),Path.Combine(docs,name+"-2.png"));
             }
-            current.Close();
-            var skillFrames=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"skills");
-            Directory.CreateDirectory(skillFrames);
-            var panel=Paint(680,384,1,delegate(DrawingContext dc){
-                Backdrop(dc,680,384,1);
-                Label(dc,"Orbit",37,33,23,"#F5F8FF",true);
-                Label(dc,"Новый навык",36,78,36,"#FFFFFF",true);
-                Label(dc,"Три повтора. Теперь можно сказать «Время писать».",38,136,18,"#D5E4F9",false);
-            });
-            compactText.Text="18:42";
-            var sw=new Spring(156);var sh=new Spring(42);
-            for(int i=0;i<100;i++) {
-                if(i==13) {SkillCreated(example);sw.Target=306;sh.Target=66;}
-                if(i==86) {ClearBanner();sw.Target=156;sh.Target=42;}
-                sw.Step(1.0/20,true);sh.Step(1.0/20,true);
-                width.Value=sw.Value;height.Value=sh.Value;LayoutSurface();
-                var view=View(1);
-                var frame=Paint(680,384,1,delegate(DrawingContext dc){
-                    dc.DrawImage(panel,new Rect(0,0,680,384));
-                    dc.DrawImage(view,new Rect(143,Math.Round(223-sh.Value*.5),Wide,OptionsTall));
-                    double t=Math.Max(0,Math.Min(1,Math.Min((i-24)/10.0,(81-i)/8.0)));
-                    dc.PushOpacity(t);
-                    dc.DrawRoundedRectangle(Artwork.Ink("#CB101729"),null,new Rect(116,286,448,53),17,17);
-                    Label(dc,"Громкость 20%",144,300,17,"#9AF0D1",true);
-                    Label(dc,"+",318,300,17,"#E6E7FF",true);
-                    Label(dc,"Таймер на 25 мин",385,300,17,"#BCA6FF",true);
-                    dc.Pop();
-                });
-                SavePng(frame,Path.Combine(skillFrames,i.ToString("000")+".png"));
-            }
-            Book.Clear();prefs.LearnSkills=false;
-            GalleryState(Page.Time);
-            ClosePanel();
-            compactText.Text="18:42";
-            const double mid=207;
-            var openSpring=new Spring(0);var wSpring=new Spring(156);var hSpring=new Spring(42);
-            for(int i=0;i<204;i++) {
-                if (i==19 || i==114) {
-                    GalleryState(i==19?Page.Time:Page.Music);
-                    openSpring.Target=1;wSpring.Target=Wide;hSpring.Target=Tall;
-                }
-                if (i==78 || i==181) {
-                    ClosePanel(); compactText.Text="18:42";
-                    openSpring.Target=0;wSpring.Target=156;hSpring.Target=42;
-                }
-                if (i>=42 && i<78) {
-                    readout.Text=i>=66?"24:59":"25:00";
-                    if (i==42) start.Content=UI.Icon("pause",25,UI.Dark);
-                }
-                if (i>=114 && i<181) {
-                    playerMeter.Update(.76,i*.05,true);
-                    timeline.Value=.42+(i-114)/(24.0*232);elapsed.Text="01:"+((int)(37+(i-114)/24)).ToString();
-                }
-                openSpring.Step(1.0/24,true);wSpring.Step(1.0/24,true);hSpring.Step(1.0/24,true);
-                openness.Value=openSpring.Value;width.Value=wSpring.Value;height.Value=hSpring.Value;
-                LayoutSurface();
-                var view=View(1);
-                var frame=Paint(960,414,1,delegate(DrawingContext dc) {
-                    dc.DrawImage(scene,new Rect(0,0,960,414));
-                    dc.DrawImage(view,new Rect(514,Math.Round(mid-height.Value*.5),Wide,OptionsTall));
-                });
-                SavePng(frame,Path.Combine(frames,i.ToString("000")+".png"));
-            }
+            shield=null;current.Close();
+            WriteTour(rootPath);
+            WriteMusic(rootPath);
         }
     }
 }

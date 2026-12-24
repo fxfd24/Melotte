@@ -56,10 +56,13 @@ namespace Orbit {
             return FreeRam<model.Need+.5?"Освободи ОЗУ":"На процессоре";
         }
         public void Recommend() {
-            // Reserve headroom for the desktop and an active game or browser.
-            var fast=Model.All.Where(m=>OnGPU(m) && m.Need<=VRam*.8 && m.Size/GiB<=16).LastOrDefault();
-            var cpu=Model.All.Where(m=>OnCPU(m) && m.Need<=Math.Min(FreeRam*.8,Threads>=12?4.7:2.2)).LastOrDefault();
-            var choice=fast??cpu??Model.All.FirstOrDefault(Fits);
+            // Prefer a small multilingual instruction model. New, experimental,
+            // code-only or research-only entries must not displace a tested default.
+            string[] keys={"Qwen3.5-9B","Qwen3.5-4B","Qwen3.5-2B","Qwen3-1.7B","Qwen3-0.6B"};
+            var candidates=keys.Select(Model.Find).Where(m=>m!=null && (FreeDisk==0 || m.Size/GiB+.25<FreeDisk)).ToArray();
+            var fast=candidates.FirstOrDefault(m=>OnGPU(m) && m.Need<=VRam*.8);
+            var cpu=candidates.FirstOrDefault(m=>OnCPU(m) && m.Need<=Math.Min(FreeRam*.8,Threads>=12?4.7:2.2));
+            var choice=fast??cpu??candidates.LastOrDefault(m=>OnCPU(m) && FreeRam>=m.Need+.25);
             Recommended=choice==null?"":choice.key;
         }
         public static bool PreferLight(double ram,int threads) {return threads<=2 || ram>0 && ram<6;}
@@ -67,17 +70,18 @@ namespace Orbit {
             var mem=new MemoryStatus {Length=(uint)Marshal.SizeOf(typeof(MemoryStatus))};
             return PreferLight(GlobalMemoryStatusEx(ref mem)?mem.Total/GiB:0,Environment.ProcessorCount);
         }
+        public void RefreshMemory() {
+            var mem=new MemoryStatus {Length=(uint)Marshal.SizeOf(typeof(MemoryStatus))};
+            if(GlobalMemoryStatusEx(ref mem)) {
+                Ram=mem.Total/GiB;FreeRam=mem.Available/GiB;
+            }
+            try {FreeDisk=new DriveInfo(Path.GetPathRoot(Preferences.PathName)).AvailableFreeSpace/GiB;}
+            catch(Exception) {}
+            Recommend();
+        }
         public static Hardware Detect() {
             var h=new Hardware {GPU="Встроенная графика",Threads=Environment.ProcessorCount};
-            var mem=new MemoryStatus {Length=(uint)Marshal.SizeOf(typeof(MemoryStatus))};
-            if (GlobalMemoryStatusEx(ref mem)) {
-                h.Ram=mem.Total/GiB;
-                h.FreeRam=mem.Available/GiB;
-            }
-            try {
-                var disk=new DriveInfo(Path.GetPathRoot(Preferences.PathName));
-                h.FreeDisk=disk.AvailableFreeSpace/GiB;
-            } catch (Exception) {}
+            h.RefreshMemory();
             try {
                 h.ReadAdapters();
                 h.Vulkan=File.Exists(Path.Combine(Environment.SystemDirectory,"vulkan-1.dll"));

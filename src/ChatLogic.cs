@@ -1,0 +1,229 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace Orbit {
+    partial class Island {
+        // Only locally constructed choices can run code. A choice is bound to
+        // the current turn. It isn't serialized or parsed from model output.
+        sealed class Choice {
+            public string Label;
+            public Action Run;
+            public bool Keep,CanAnswer,AcceptYes;
+        }
+        readonly List<Choice> choices=new List<Choice>();
+        bool pendingCity;
+        int turn;
+        void ClearChoices() {
+            turn++;choices.Clear();pendingCity=false;
+            CancelChatCity();
+        }
+        Choice Pick(string label,Action action,bool keep=false,bool canAnswer=false,bool acceptYes=false) {
+            return new Choice {Label=label,Run=action,Keep=keep,CanAnswer=canAnswer,AcceptYes=acceptYes};
+        }
+        Choice NextChoice(string label,Action action) {return Pick(label,action,true,true);}
+        Choice SectionButton(string label,Section choice) {
+            return NextChoice(label,delegate {OpenCenter(choice);});
+        }
+        void PaintChoices() {
+            foreach(var option in choices) {
+                var cell=UI.Box(null,0,0,348,47);
+                var color=option==choices[0]?Accent:sideInk;
+                var face=UI.Box(null,0,0,346,42);face.IsHitTestVisible=false;
+                UI.Text(face,option.Label,15,10,298,14.4,color,true);
+                UI.Put(face,UI.Icon("arrow",17,color),312,12);
+                UI.Button(cell,0,0,346,42,face,option.Label,delegate {Choose(option);},UI.Soft,14);
+                conversation.Children.Add(cell);
+            }
+        }
+        void Choose(Choice option) {
+            if(option==null || !choices.Contains(option) || chatGeneration!=null || ai!=null || speech.Busy || historyOpen) return;
+            EndTour();
+            // The navigation choices remain usable on returning from a section.
+            if(!option.Keep) {ClearChoices();ChatPaint();}
+            option.Run();
+        }
+        void Say(string text,params Choice[] buttons) {
+            var d=ChatBook.Current;
+            ChatBook.Touch(d);
+            d.Add(new Message(false,text,"Orbit Mini","guide"));
+            ClearChoices();choices.AddRange(buttons);
+            ChatPaint();SaveDialogues();
+        }
+        void Ask(string text) {
+            var d=ChatBook.Current;
+            ChatBook.Touch(d);
+            d.Add(new Message(true,text));
+            ClearChoices();phraseBox.Clear();
+        }
+        void Request(string text) {
+            if(chatGeneration!=null || speech.Busy || ai!=null || historyOpen) return;
+            EndTour();
+            string keep=phraseBox.Text;
+            phraseBox.Text=text;actionMode=false;SendChat();
+            if(keep.Length!=0 && phraseBox.Text.Length==0) phraseBox.Text=keep;
+        }
+        void ToggleActions() {
+            if(chatGeneration!=null || speech.Busy || ai!=null) return;
+            EndTour();actionMode=!actionMode;
+            if(actionMode && !Model.PC(BrainKey)) {
+                actionMode=false;OfferActions(phraseBox.Text.Trim());return;
+            }
+            AssistantStatus(actionMode?(Model.Neural(BrainKey)?
+                "Для задачи Орби увидит список программ и выбранное окно. Действия требуют подтверждения.":
+                "Команды Windows. Например, «Открой Калькулятор»."):"Снова в чате. Орби не видит окна.");
+            phraseBox.Focus();
+        }
+        void OfferActions(string prompt) {
+            actionMode=false;
+            if(Model.Neural(BrainKey)) {
+                Say("Это похоже на задачу для ПК. В режиме «Действия» я смогу изучить список программ и выбранное окно. Ты проверишь каждый шаг.",
+                    Pick("Подготовить задачу",delegate {PrepareTask(prompt);}),
+                    Pick("Только обсудить",delegate {if(prompt.Length>0) Reply(prompt);}));
+            } else {
+                Say((BrainKey=="rules"?"Такая команда не входит в базовый набор. ":"")+
+                    "Что нужно делать? Открывать программы и переключать окна я умею без загрузок. Для работы внутри приложений понадобится модель.",
+                    Pick("Команды Windows",delegate {
+                        if(BrainKey!="rules") SelectBrain("rules",true);
+                        actionMode=true;phraseBox.Text=prompt;
+                        AssistantStatus("Включил команды Windows. Проверь фразу и нажми Enter.");phraseBox.Focus();
+                    }),Pick("Подобрать модель для ПК",delegate {SuggestModel("");}),
+                    Pick("Как это работает?",delegate{StartTour(false);},true));
+            }
+        }
+        void PrepareTask(string prompt) {
+            actionMode=true;phraseBox.Text=prompt;
+            AssistantStatus("Проверь задачу. По Enter Орби начнёт выбирать программу.");phraseBox.Focus();
+        }
+        static readonly Regex TaskStart=new Regex(@"^(?:орби )?(?:пожалуйста )?(?:открой|запусти|включи программу|переключись|сверни|разверни|отправь|напиши (?:в|через|[^ ]+ (?:в|через))|заполни|перейди в|найди (?:в|на пк)|нажми|вставь)\b");
+        void SendChat() {
+            if(chatGeneration!=null) {StopReply();return;}
+            if(speech.Busy) {Talk();return;}
+            if(ai!=null || historyOpen || reviewPage.Visibility==Visibility.Visible) return;
+            EndTour();
+            string input=phraseBox.Text.Trim();
+            if(input.Length==0) {AssistantStatus("Напиши сообщение или нажми микрофон.");phraseBox.Focus();return;}
+            if(actionMode) {Plan(input,true);return;}
+            string clean=Mini.Clean(input);
+            if(choices.Count!=0 || pendingCity) {
+                if(AnswerChoice(clean)) return;
+            }
+            if(pendingCity && input.Length<=70 && City.ValidQuery(input)) {
+                Ask(input);ChatFindCity(input);return;
+            }
+            if(Book.Lookup(input)!=null) {Plan(input,false);return;}
+            if(Guide(input,clean)) return;
+            string intent=Mini.Intent(input);
+            if(intent!=null && ClassicIntent(intent) &&
+                (!Model.Neural(BrainKey) || (clean.Split(' ').Length<7 && ShortCommand(clean)))) {
+                Plan(input,false);return;
+            }
+            if(input.Length<=900 && TaskStart.IsMatch(clean) && !clean.StartsWith("напиши код")) {
+                if(BrainKey=="rules" && DesktopActions.Describe(input,commandTarget)!=null) Plan(input,false);
+                else OfferActions(input);
+                return;
+            }
+            Ask(input);
+            if(!Model.Neural(BrainKey)) {SuggestModel(input);return;}
+            Reply(input);
+        }
+        void SuggestModel(string prompt) {
+            if(Lite) {
+                Say("В Lite я настраиваю Orbit и понимаю короткие команды. Для свободного разговора нужна обычная версия и локальная модель.",
+                    SectionButton("Режим работы",Section.Performance),Pick("Настроить Orbit",SetupHome,true));
+                return;
+            }
+            var store=Models;
+            var hw=store.Machine;
+            var suggested=Model.Find(hw.Recommended);
+            var ready=Model.All.Where(m=>hw.Fits(m) && store.Ready(m)).OrderByDescending(m=>m==suggested).FirstOrDefault();
+            var m1=ready??suggested;
+            var options=new List<Choice>();
+            string intro=prompt.Length==0?"Для длинных задач и общения нужна локальная модель.":
+                "Я пока работаю на Orbit Mini. Для свободного разговора подключи локальную модель.";
+            if(m1!=null) {
+                intro+="\n\n"+(ready!=null?"Уже установлена ": "Для этого ПК подойдёт ")+m1.name+
+                    ". "+hw.Fit(m1)+" · около "+Hardware.Format(m1.Need)+" памяти. Модель может ошибаться.";
+                if(ready!=null || store.Space(m1)) options.Add(ChatModelButton(m1,prompt));
+                else intro+=" На диске мало места.";
+                var small=Model.Find("Qwen3-0.6B");
+                if(ready==null && small!=null && small!=m1 && small.Size<m1.Size && hw.Fits(small) && store.Space(small))
+                    options.Add(ChatModelButton(small,prompt));
+            } else intro+=" Сейчас мало свободной памяти. Сначала закрой тяжёлые программы.";
+            options.Add(SectionButton("Все модели  ·  "+Model.All.Length,Section.Models));
+            Say(intro,options.ToArray());
+        }
+        Choice ChatModelButton(Model model,string prompt) {
+            bool installed=Models.Ready(model);
+            return Pick(installed?"Включить "+model.name:model.name+"  ·  "+Hardware.Bytes(Models.Missing(model)),
+                delegate {
+                    if(installed) {
+                        SelectBrain(model.key,true);
+                        if(prompt.Length==0) Say("Выбрана "+model.name+". Что обсудим?");
+                        else Reply(prompt);
+                    } else BeginChatDownload(model,prompt);
+                },true);
+        }
+        void StopReply() {
+            if(chatGeneration==null) return;
+            chatGeneration.Cancel();
+            streamHint="Останавливаю…";AssistantStatus(null);
+        }
+        void RepeatLast() {
+            var list=ChatBook.Current.Messages;
+            if(chatGeneration!=null || ai!=null || speech.Busy || !Model.Neural(BrainKey) || list.Count<2 ||
+                list.Last().Card!="model" || !list[list.Count-2].User) return;
+            list.RemoveAt(list.Count-1);
+            Reply(list.Last().Text);
+        }
+        async void Reply(string prompt) {
+            if(!Model.Neural(BrainKey) || chatGeneration!=null || speech.Busy || ai!=null || checking) return;
+            ClearChoices();
+            var d=ChatBook.Current;
+            if(d.Messages.Count==0 || !d.Messages.Last().User || d.Messages.Last().Text!=prompt) Ask(prompt);
+            var payload=d.Context(prompt);
+            string key=BrainKey;
+            var cts=chatGeneration=new CancellationTokenSource();
+            var answer=new Message(false,"…",Model.Display(key),"model") {Complete=false};
+            d.Add(answer);
+            streamHint="Подключаю модель на этом ПК…";ChatPaint();
+            var status=new Progress<string>(text=>{
+                if(chatGeneration!=cts || cts.IsCancellationRequested) return;
+                streamHint=text;ChatStatus(null);
+            });
+            var stream=new Progress<string>(text=>{
+                if(chatGeneration!=cts || cts.IsCancellationRequested) return;
+                answer.Text=text;
+                if(liveReply!=null) {liveReply.Text=text;if(following) ScrollChat();}
+                if(streamHint!=null) {streamHint=null;ChatStatus(null);}
+            });
+            try {
+                answer.Text=await Brain.Chat(key,payload,status,stream,cts.Token);
+                cts.Token.ThrowIfCancellationRequested();
+            } catch(Exception e) {
+                answer.Card="interrupted";
+                if(cts.IsCancellationRequested) answer.Text=(answer.Text=="…"?"":answer.Text+"\n\n")+"Ответ остановлен.";
+                else {
+                    answer.Text=e is InvalidDataException?e.Message:e is OperationCanceledException?
+                        "Модель долго не отвечает. Попробуй более лёгкую.":
+                        "Не удалось запустить ответ. Проверь память и выбранную модель.";
+                    if(d==ChatBook.Current && key==BrainKey) {
+                        choices.Add(Pick("Повторить запрос",delegate{Reply(prompt);}));
+                        choices.Add(SectionButton("Выбрать модель",Section.Models));
+                    }
+                }
+            } finally {
+                answer.Complete=true;
+                chatGeneration=null;cts.Dispose();streamHint=null;
+                if(d==ChatBook.Current) {ChatPaint(following);SaveDialogues();}
+                if(expanded && page==Page.Agent && IsActive && !historyOpen) phraseBox.Focus();
+            }
+        }
+    }
+}

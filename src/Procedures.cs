@@ -91,9 +91,6 @@ namespace Orbit {
             string command=Skill.AppCommand(skill.Steps[0]);
             if (command!=null && DesktopActions.Describe(command,commandTarget)==null) return false;
             description="Навык «"+skill.Name+"»\n"+String.Join("\n",skill.Steps.Select((s,i)=>(i+1)+". "+Skill.Label(s)));
-            SheetJob task;Plot chart;
-            if(Skill.TableStep(skill.Code,out task,out chart))
-                description+="\n\nВыберу задачу и вид графика. Проверь книгу и диапазон перед расчётом.";
             if(skill.Code.Contains("timer:") && countdown.Active) description+="\nТекущий таймер сбросится.";
             localAction=delegate {
                 if(!skill.Enabled || !Book.Items.Contains(skill) || skill.PC && !Model.PC(BrainKey)) return;
@@ -102,8 +99,7 @@ namespace Orbit {
                 playingSkill=true;
                 try {
                     foreach(var step in skill.Steps) {
-                        if(Skill.TableStep(step,out task,out chart)) OpenTables(task,chart);
-                        else if(step.StartsWith("open:")) {
+                        if(step.StartsWith("open:")) {
                             if(DesktopActions.Execute(command,commandTarget)!="Запускаю приложение.") throw new InvalidOperationException();
                         } else if(step.StartsWith("timer:")) StartMinutes(Int32.Parse(step.Substring(6)));
                         else if(step.StartsWith("volume:")) VolumeTo(Int32.Parse(step.Substring(7)));
@@ -147,10 +143,6 @@ namespace Orbit {
                 case "skills":description="Открыть список навыков";localAction=delegate{OpenCenter(Section.Skills);};break;
                 case "models":description="Выбрать локальную модель";localAction=delegate{OpenCenter(Section.Models);};break;
                 case "updates":description="Открыть обновления Orbit";localAction=delegate{OpenCenter(Section.Updates);};break;
-                case "tables":description="Открыть таблицы и выбрать книгу .xlsx";localAction=delegate{OpenTables(null);};break;
-                case "grades":description="Таблицы   ·   Суммы и средние баллы";localAction=delegate{OpenTables(SheetJob.Grades);};break;
-                case "invoice":description="Таблицы   ·   Стоимость по количеству и цене";localAction=delegate{OpenTables(SheetJob.Invoice);};break;
-                case "readings":description="Таблицы   ·   Обработка замеров с графиком";localAction=delegate{OpenTables(SheetJob.Readings);};break;
             }
         }
     }

@@ -14,6 +14,8 @@ using System.Windows.Media.Imaging;
 
 [assembly: AssemblyTitle("Orbit — установка и удаление")]
 [assembly: AssemblyProduct("Orbit")]
+[assembly: AssemblyCompany("fxfd24")]
+[assembly: AssemblyCopyright("© 2026 fxfd24 · Orbit")]
 
 namespace Orbit
 {
@@ -91,8 +93,8 @@ namespace Orbit
             shell.Children.Add(page);
             Heading(remove ? "Удалить Orbit?" : update ? "Обновление Orbit" : "Установка Orbit",
                 remove ? "Приложение и его ярлыки будут удалены. Ваши настройки и файлы сохранятся."
-                : update ? "Мы заменим файлы приложения и сохраним ваши настройки."
-                : "Ярлык появится в меню «Пуск». Приложение будет доступно только вам.");
+                : update ? "Настройки сохранятся. Нажмите на планету после обновления, чтобы открыть чат с Орби."
+                : "Orbit Mini уже внутри. Голос и другие модели можно добавить позже. Ярлык появится в меню «Пуск».");
 
             var rows = new StackPanel();
             page.Children.Add(new Border {
@@ -192,7 +194,7 @@ namespace Orbit
                 Margin = new Thickness(27, 0, 0, 2), IsHitTestVisible = false
             };
             var brand = new StackPanel { Orientation = Orientation.Horizontal };
-            brand.Children.Add(new Image { Width = 46, Height = 46, Source = Artwork.Logo(138, false) });
+            brand.Children.Add(new Orbi(true) { VerticalAlignment=VerticalAlignment.Center });
             var name = Text("Orbit", 34, "#FFFFFF", true);
             name.Margin = new Thickness(8, -2, 0, 2);
             brand.Children.Add(name);
@@ -201,7 +203,7 @@ namespace Orbit
             version.Margin = new Thickness(9, 10, 0, 0);
             brand.Children.Add(version);
             mark.Children.Add(brand);
-            var tagline = Text("Островок для Windows", 15, "#E4F6FF");
+            var tagline = Text("Орби рядом. Один клик до чата.", 15, "#E4F6FF");
             tagline.Margin = new Thickness(2, 5, 0, 0);
             mark.Children.Add(tagline);
             hero.Children.Add(mark);
@@ -333,7 +335,7 @@ namespace Orbit
             Heading(remove ? "Orbit удалён" : "Orbit установлен",
                 remove ? "Ваши настройки сохранены на этом компьютере."
                 : launchFailed ? "Автоматический запуск не удался. Откройте Orbit через меню «Пуск»."
-                : "Откройте Orbit через меню «Пуск». Нажмите на островок, чтобы увидеть все инструменты.");
+                : "Откройте Orbit через меню «Пуск». Нажмите на планету и скажите Орби «Настрой всё под меня».");
             var done = ButtonFor("Готово", true, false, delegate { Close(); });
             done.IsDefault = true;
             page.Children.Add(done);

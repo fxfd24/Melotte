@@ -8,7 +8,9 @@ using System.Windows.Media.Imaging;
 using System.Windows.Controls;
 
 [assembly: AssemblyTitle("Orbit")]
-[assembly: AssemblyDescription("Островок для Windows")]
+[assembly: AssemblyDescription("Чат с Орби и виджеты для Windows")]
+[assembly: AssemblyCompany("fxfd24")]
+[assembly: AssemblyCopyright("© 2026 fxfd24 · Orbit")]
 [assembly: AssemblyProduct("Orbit")]
 
 namespace Orbit {
@@ -20,9 +22,7 @@ namespace Orbit {
                 if (check) {
                     var test=new Island(true,false);
                     test.Check();
-#if TABLE_GALLERY
-                    test.TablesGallery();
-#elif GALLERY
+#if GALLERY
                     test.Gallery();
 #endif
                     return 0;
@@ -57,14 +57,14 @@ namespace Orbit {
         }
         void Snapshot(string name) {
             Settle();
-            var size=new Size(Wide,OptionsTall);
+            var size=new Size(Wide,AssistantTall);
             root.Measure(size);
             root.Arrange(new Rect(size));
             root.UpdateLayout();
-            var bmp=new RenderTargetBitmap((int)Wide*2,(int)OptionsTall*2,192,192,PixelFormats.Pbgra32);
+            var bmp=new RenderTargetBitmap((int)Wide*2,(int)AssistantTall*2,192,192,PixelFormats.Pbgra32);
             bmp.Render(root);
             int w=(int)width.Value,h=(int)height.Value;
-            var region=new Int32Rect((int)Wide-w,0,w*2,h*2);
+            var region=new Int32Rect((int)Math.Round(Canvas.GetLeft(surface)*2),(int)Math.Round(Canvas.GetTop(surface)*2),w*2,h*2);
             var enc=new PngBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(new CroppedBitmap(bmp,region)));
             using (var file=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name+".png"))) enc.Save(file);
@@ -80,7 +80,7 @@ namespace Orbit {
             for (int i=0;i<80;i++) spring.Step(.016,true);
             Assert(spring.Value==42,"Spring reversal");
             Snapshot("compact");
-            Assert(!clip.FillContains(new Point(0,0)) && clip.FillContains(new Point(70,20)),"Pill hit area");
+            Assert(!clip.FillContains(new Point(0,0)) && clip.FillContains(new Point(30,20)),"Pill hit area");
             OpenPanel(Page.Time);
             volume.Value=.62;volume.Opacity=1;volume.IsEnabled=mute.IsEnabled=true;volumeNumber.Text="62%";
             Snapshot("timer");
@@ -101,7 +101,7 @@ namespace Orbit {
             Assert(ramValue.Text.Contains("%"),"Memory usage");
             Snapshot("stats");
             hotKey=true;MakeOptions();Switch(Page.Options);Snapshot("options");
-            voiceKey=true;agentShortcut.Text="Ctrl + Alt + Пробел";Switch(Page.Agent);
+            voiceKey=true;ShowVoiceKey();Switch(Page.Agent);
             Assert(LocalCommands.Minutes("поставь таймер на двадцать пять минут")==25,"Spoken timer");
             Assert(LocalCommands.Minutes("таймер на 20 минут")==20,"Numeric timer");
             Assert(LocalCommands.Minutes("таймер на 500 минут")==0,"Timer range");
@@ -119,9 +119,9 @@ namespace Orbit {
             Snapshot("notice");
             alarm=true;Banner("timer","Время вышло","Нажми, чтобы закрыть",0);
             DeviceChanged();Assert(bannerTitle.Text=="Время вышло","Alarm precedence");ClearAlarm();
-            CheckRelease();CheckAgent();
+            CheckRelease();CheckAgent();CheckOrbit2();
             File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"check.log"),
-                "OK "+ModeLabel+" | timer, spring, shelf, privacy, alarm, commands, scoped window actions, Mini, models, skills, signed releases, spreadsheets, WPF renders");
+                "OK "+ModeLabel+" | timer, spring, shelf, privacy, alarm, commands, scoped window actions, Mini, models, skills, signed releases, local chat, model search, weather, agent tour, adaptive player, masked preview, WPF renders");
         }
     }
 }

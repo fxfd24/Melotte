@@ -13,7 +13,7 @@ namespace Orbit {
         TextBlock hint;
         void MakeOptions() {
             options.Children.Clear();
-            UI.Symbol(options,0,0,32,"back","Назад",delegate{Switch(lastPage);});
+            UI.Symbol(options,0,0,32,"back","Назад",delegate{OpenAssistant(false);});
             UI.Text(options,"Настройки",40,1,135,20,UI.White,true);
             UI.Button(options,150,1,67,30,Lite?"Lite":"Режим","Режим работы",delegate{OpenCenter(Section.Performance);},UI.Soft).Foreground=Lite?Accent:UI.Grey;
             for (int i=0;i<4;i++) {
@@ -63,7 +63,7 @@ namespace Orbit {
                 });
             privacy.Foreground=UI.Grey;
             hint=UI.Text(options,hotKey?"Ctrl + Alt + O    ·    Открыть Orbit":"Orbit   ·   Ctrl + Alt + O занято",6,401,334,13,UI.Grey);
-            UI.Button(options,0,360,90,34,"Таблицы","Таблицы Excel",delegate{OpenCenter(Section.Tables);},UI.Soft).Foreground=Accent;
+            UI.Button(options,0,360,90,34,"Вид","Внешний вид и погода",delegate{OpenCenter(Section.Appearance);},UI.Soft).Foreground=Accent;
             UI.Button(options,96,360,83,34,"Модели","Модели и навыки",delegate{OpenCenter(Section.Models);},UI.Well);
             UI.Button(options,185,360,104,34,"Обновления","Проверить обновления",delegate{OpenCenter(Section.Updates);},UI.Well);
             UI.Button(options,295,360,65,34,"Выйти","Завершить Orbit",Close,UI.Soft);
@@ -83,7 +83,7 @@ namespace Orbit {
         }
         void Rebuild() {
             Save();
-            Place();
+            if(!checking) Place();
             MakeContent();
             Retarget();
             RefreshClock();

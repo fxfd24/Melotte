@@ -63,7 +63,7 @@ namespace Orbit
                     link.TargetPath = Exe;
                     link.WorkingDirectory = Folder;
                     link.IconLocation = Exe + ",0";
-                    link.Description = "Orbit — островок для Windows";
+                    link.Description = "Orbit — чат с Орби и виджеты Windows";
                     link.Save();
                     return true;
                 }
@@ -134,7 +134,8 @@ namespace Orbit
                         key.SetValue("InstallLocation", Folder);
                         key.SetValue("UninstallString", UninstallCommand);
                         key.SetValue("DisplayIcon", "\"" + Exe + "\",0");
-                        key.SetValue("Publisher", "Orbit");
+                        key.SetValue("Publisher", "fxfd24");
+                        key.SetValue("URLInfoAbout", "https://fxfd24.github.io/Orbit/");
                         key.SetValue("NoModify", 1);
                         key.SetValue("NoRepair", 1);
                         key.SetValue("EstimatedSize", (int)((new FileInfo(Exe).Length + new FileInfo(Remover).Length + 1023) / 1024));

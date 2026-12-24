@@ -18,7 +18,6 @@ GIT = "https://github.com/fxfd24/Orbit"
 SETUP = GIT + "/releases/latest/download/Orbit-Setup.exe"
 EXE = GIT + "/releases/latest/download/Orbit.exe"
 LITE = GIT + "/releases/latest/download/Orbit-Lite.exe"
-SAMPLES = ("Orbit-Examples.xlsx", "Orbit-Results.xlsx", "Orbit-Surface.xlsx")
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 MONTHS = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
 escape = html.escape
@@ -42,7 +41,11 @@ def validate(item, sizes):
 
 
 def read_post(path):
-    post = json.loads(path.read_text(encoding="utf-8-sig"))
+    # A short archive entry can retire a removed feature without rewriting
+    # a signed release record. GitHub retains the original release and tag.
+    archive = ROOT / "site" / ("archive-" + path.stem + ".json")
+    source = archive if archive.is_file() and path.stem != VERSION else path
+    post = json.loads(source.read_text(encoding="utf-8-sig"))
     assert path.stem == post["version"]
     number(path.stem)
     dt.date.fromisoformat(post["date"])
@@ -107,7 +110,7 @@ def write(url, title, description, main, page_class=""):
 <meta property="og:type" content="{"article" if page_class=="story" else "website"}">
 <meta property="og:url" content="{BASE}{url}">
 <meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(description)}">
-<meta property="og:image" content="{BASE}assets/orbit.gif">
+<meta property="og:image" content="{BASE}assets/hero-2.png">
 <link rel="icon" href="{base}assets/logo.png">
 <link rel="alternate" type="application/atom+xml" title="Блог Orbit" href="{base}feed.xml">
 <link rel="stylesheet" href="{base}assets/site.css">
@@ -115,11 +118,11 @@ def write(url, title, description, main, page_class=""):
 </head><body class="{page_class}">
 <a href="#main" class="skip">Перейти к содержанию</a>
 <header><nav class="wrap">{brand}
-<div class="links"><a href="{base}#features">Возможности</a><a href="{base}#excel">Excel</a><a href="{base}blog/">Блог</a><a href="{GIT}">GitHub</a></div>
+<div class="links"><a href="{base}#features">Возможности</a><a href="{base}#models">Модели</a><a href="{base}blog/">Блог</a><a href="{GIT}">GitHub</a></div>
 <a class="small-cta" href="{SETUP}">Скачать</a></nav></header>
 <main id="main">{main}</main>
 <footer class="wrap">{brand}<span>Для Windows 10 и 11 · x64</span><div class="links">
-<a href="{base}blog/">Обновления</a><a href="{base}feed.xml">Atom</a><a href="{GIT}/issues">Помощь</a><a href="{GIT}">GitHub</a></div></footer>
+<a href="{base}blog/">Обновления</a><a href="{base}feed.xml">Atom</a><a href="{GIT}/blob/main/THIRD_PARTY.md">Лицензии</a><a href="{GIT}/issues">Помощь</a><a href="{GIT}">GitHub</a></div></footer>
 </body></html>'''
     name.write_text(content, encoding="utf-8")
 
@@ -128,16 +131,20 @@ def homepage(posts):
     template = (ROOT / "site" / "home.html").read_text(encoding="utf-8")
     page = (template.replace("@DOWNLOAD@", download()).replace("@SETUP@", SETUP).replace("@EXE@", EXE)
             .replace("@GIT@", GIT).replace("@LITE@", LITE).replace("@VERSION@", VERSION).replace("@ARTICLE@", article(posts[0]))
-            .replace("@RECENT@", post_links(posts[:2], "")))
-    write("", "Orbit — островок для Windows", "Управляй музыкой, файлами и таймером. Заполняй таблицы Excel с Орби. Бесплатно для Windows 10 и 11, есть лёгкая версия Lite.", page, "home")
+            .replace("@RECENT@", post_links(posts[:1], "")).replace("@COUNT@", str(len(json.loads((ROOT / "models" / "catalog.json").read_text(encoding="utf-8"))))))
+    write("", "Orbit — Орби для Windows", "Общайся с Орби, подбери локальную модель и поручай задачи в приложениях Windows. Бесплатно для Windows 10 и 11, есть лёгкая версия Lite.", page, "home")
 
 
 def blog(posts):
     title = "Блог Orbit"
+    roadmap = (ROOT / "site" / "roadmap.html").read_text(encoding="utf-8")
+    write("blog/smart-mode/", "Вечерние подсказки — в планах Orbit",
+          "Как Орби сможет предлагать навыки для повторяющихся действий. Это идея для будущего релиза.", roadmap, "story")
     write("blog/", title + " — новые версии для Windows", "Новые возможности, примеры команд и изменения в каждом выпуске Orbit.",
           f'''<div class="wrap reading"><div class="eyebrow">Журнал обновлений</div><h1>{title}</h1>
           <p class="lead">Что нового в островке и как это попробовать.</p>
-          <div class="posts">{post_links(posts, "../")}</div></div>''', "blog")
+          <a class="roadmap" href="smart-mode/"><span>В планах · Будущий релиз</span><strong>Что Орби предложит в конце дня →</strong></a>
+        <div class="posts">{post_links(posts, "../")}</div></div>''', "blog")
     for idx, post in enumerate(posts):
         story = f'''<article class="wrap reading">
         <div class="meta"><a href="../">Блог</a><i></i>Orbit {post["version"]}<i></i>{stamp(post)}</div>
@@ -146,10 +153,6 @@ def blog(posts):
             story += f'''<section class="feature"><div class="post-image"><a href="../../assets/{feature["media"]}" aria-label="Увеличить изображение">{picture(feature, "../../")}</a></div>
             <div><h2>{escape(feature["title"])}</h2><p>{escape(feature["body"])}</p>
             <blockquote>{escape(feature["example"])}</blockquote></div></section>'''
-        if post["version"] == "1.2.0":
-            story += '''<div class="work-files"><a class="underline" href="../../assets/Orbit-Examples.xlsx" download>Скачать пример .xlsx</a>
-            <a class="underline" href="../../assets/Orbit-Results.xlsx" download>Скачать результат .xlsx</a>
-            <a class="underline" href="../../assets/Orbit-Surface.xlsx" download>Пример с 3D-графиком .xlsx</a></div>'''
         if post["fixes"]:
             story += '<section class="fixes"><h2>Ещё в этом выпуске</h2><ul>' + "".join(
                 f"<li>{escape(text)}</li>" for text in post["fixes"]) + "</ul></section>"
@@ -170,6 +173,12 @@ def feed(posts):
     ET.SubElement(atom, "link", href=BASE + "blog/")
     ET.SubElement(ET.SubElement(atom, "author"), "name").text = "Orbit"
     ET.SubElement(atom, "updated").text = posts[0]["date"] + "T00:00:00Z"
+    idea = ET.SubElement(atom, "entry")
+    ET.SubElement(idea, "title").text = "В планах · Что Орби предложит в конце дня"
+    ET.SubElement(idea, "id").text = BASE + "blog/smart-mode/"
+    ET.SubElement(idea, "link", href=BASE + "blog/smart-mode/")
+    ET.SubElement(idea, "updated").text = "2026-12-24T00:00:00Z"
+    ET.SubElement(idea, "summary").text = "Вечерние предложения пока в планах. В Orbit 2.0 этой функции нет."
     for post in posts:
         entry = ET.SubElement(atom, "entry")
         ET.SubElement(entry, "title").text = "Orbit " + post["version"] + ". " + post["title"]
@@ -185,8 +194,6 @@ def markdown(post):
     lite = f' · [Lite для слабых ПК]({url}/Orbit-Lite.exe)' if number(post["version"]) >= (1, 2, 0) else ''
     body = [f'## {post["title"]}', post["summary"],
             f'[Скачать для Windows x64]({url}/Orbit-Setup.exe){lite} · [Без установки]({url}/Orbit.exe) · [Подробности в блоге]({BASE}{article(post)})']
-    if post["version"] == "1.2.0":
-        body.append(f'[Скачать пример .xlsx]({BASE}assets/Orbit-Examples.xlsx) · [Скачать готовую книгу .xlsx]({BASE}assets/Orbit-Results.xlsx)')
     for part in post["highlights"]:
         src = f'https://raw.githubusercontent.com/fxfd24/Orbit/v{post["version"]}/docs/{part["media"]}'
         body.extend([f'### {part["title"]}', part["body"], '> ' + part["example"],
@@ -227,10 +234,16 @@ def build():
         raise ValueError("VERSION must match the newest release article")
     OUT.mkdir(exist_ok=True)
     ASSETS.mkdir(exist_ok=True)
-    for book in SAMPLES:
-        shutil.copyfile(ROOT / "assets" / book, ASSETS / book)
+    published_assets = {"hero-2.png"}
+    for post in posts:
+        for part in post["highlights"]:
+            published_assets.update([part["media"], part["media"] + ".png"])
+    html_source = (ROOT / "site" / "home.html").read_text(encoding="utf-8")
+    published_assets.update(re.findall(r'assets/([a-z0-9._-]+)', html_source))
     for folder in (ROOT / "site" / "static", ROOT / "docs"):
         for path in folder.iterdir():
+            if folder.name == "docs" and path.name not in published_assets:
+                continue
             if path.suffix in {".png", ".gif", ".webp", ".svg", ".js", ".css"}:
                 shutil.copyfile(path, ASSETS / path.name)
     homepage(posts)

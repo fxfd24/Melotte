@@ -47,7 +47,20 @@ namespace Orbit {
         }
 
         static readonly Dictionary<string,string> Paths=new Dictionary<string,string> {
-            {"grid","M4,3 H20 Q22,3 22,5 V19 Q22,21 20,21 H4 Q2,21 2,19 V5 Q2,3 4,3Z M2,9 H22 M2,15 H22 M9,9 V21 M16,9 V21"},
+            {"grid","M4,3 H9 V9 H3 V4 Q3,3 4,3 M15,3 H20 Q21,3 21,4 V9 H15 Z M3,15 H9 V21 H4 Q3,21 3,20 Z M15,15 H21 V20 Q21,21 20,21 H15 Z"},
+            {"send","M12 20 V4 M5 11 L12 4 19 11"},
+            {"history","M3 9 A9 9 0 1 1 3.8 16 M3 3 V9 H9 M12 7 V12 L15 14"},
+            {"chat","M7 4 H17 Q21 4 21 8 V14 Q21 18 17 18 H11 L6 21 V18 Q3 18 3 14 V8 Q3 4 7 4 Z"},
+            {"cube","M12 2 L21 7 21 17 12 22 3 17 3 7 Z M3 7 L12 12 21 7 M12 12 V22"},
+            {"pc","M5 4 H19 Q21 4 21 6 V15 Q21 17 19 17 H5 Q3 17 3 15 V6 Q3 4 5 4 M8 21 H16 M12 17 V21"},
+            {"info","M12 2 A10 10 0 1 1 11.99 2 Z M12 11 V17 M12 7 V7.5"},
+            {"shield","M12 2 Q17 5 21 5 V11 Q21 18 12 22 Q3 18 3 11 V5 Q7 5 12 2 Z M8 12 L11 15 16 9"},
+            {"arrow","M6 17 L17 6 M7 6 H17 V16"},
+            {"pointer","M4 3 L21 12 14 14 11 21 Z"},
+            {"copy","M9 8 H20 V21 H9 Z M5 16 H4 V3 H15 V4"},
+            {"stop","M6 6 H18 V18 H6 Z"},
+            {"search","M17 10 A7 7 0 1 1 3 10 A7 7 0 1 1 17 10 M15 15 L21 21"},
+            {"cloud","M6 18 A4 4 0 0 1 6 10 A6 6 0 0 1 18 10 A4 4 0 0 1 18 18 Z"},
             {"spark","M11,2 C12,9 13,10 20,11 C13,12 12,13 11,21 C10,13 9,12 2,11 C9,10 10,9 11,2Z M20,2 V7 M17.5,4.5 H22.5"},
             {"play","M6,4 Q6,2 8,3 L21,11 Q22.5,12 21,13 L8,21 Q6,22 6,20Z"},
             {"pause","M5,4 Q5,3 6,3 H9 Q10,3 10,4 V20 Q10,21 9,21 H6 Q5,21 5,20Z M14,4 Q14,3 15,3 H18 Q19,3 19,4 V20 Q19,21 18,21 H15 Q14,21 14,20Z"},
@@ -101,7 +114,7 @@ namespace Orbit {
               <ControlTemplate.Triggers>
                 <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='hit' Property='Background' Value='#19FFFFFF'/></Trigger>
                 <Trigger Property='IsPressed' Value='True'><Setter TargetName='hit' Property='Background' Value='#34000000'/>
-                <Setter TargetName='baseGrid' Property='RenderTransform'><Setter.Value><ScaleTransform ScaleX='0.94' ScaleY='0.94'/></Setter.Value></Setter></Trigger>
+                <Setter TargetName='baseGrid' Property='RenderTransform'><Setter.Value><ScaleTransform ScaleX='0.96' ScaleY='0.96'/></Setter.Value></Setter></Trigger>
                 <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='hit' Property='BorderBrush' Value='#BBFFFFFF'/></Trigger>
                 <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='0.38'/></Trigger>
               </ControlTemplate.Triggers></ControlTemplate>");

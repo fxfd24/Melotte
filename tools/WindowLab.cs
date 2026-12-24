@@ -44,6 +44,12 @@ namespace Orbit {
             } catch(Exception error){Console.Error.WriteLine(error);return 1;}
         }
         static void Exercise(DeskApp app,string title,CancellationToken cancel) {
+            var source=CaptureSource.Windows(false).SingleOrDefault(w=>w.Name.EndsWith("   ·   "+title,StringComparison.Ordinal));
+            if(source==null || !source.Valid()) throw new Exception("Test capture source not found");
+            using(var target=new System.Drawing.Bitmap(source.Width,source.Height,System.Drawing.Imaging.PixelFormat.Format32bppArgb)) {
+                source.Capture(target);
+                Console.WriteLine("OK: PrintWindow returned the isolated fixture");
+            }
             var scene=DesktopActions.Observe(app,false,cancel);
             if(scene.Title!=title) throw new Exception("Unexpected title");
             Console.WriteLine("UIA saw "+scene.Controls.Count+" visible controls");

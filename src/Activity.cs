@@ -6,6 +6,8 @@ using System.Windows.Media;
 namespace Orbit {
     partial class Island {
         Canvas compact,banner;
+        Orbi smallPlanet;
+        TextBlock weatherLabel;
         TextBlock compactText,bannerTitle,bannerBody,bannerValue;
         Image smallArt;
         Meter smallMeter;
@@ -17,16 +19,47 @@ namespace Orbit {
         int lastVolume=-1,lastBattery=-1;
         bool lastMuted,lastAC;
         void MakeCompact() {
-            compact=UI.Box(surface,0,0,156,42);
+            compact=UI.Box(surface,0,0,66,48);
             compact.Background=UI.Clear;
             DragHandle(compact,true);
             smallArt=UI.Picture(compact,logo,11,8,26,6);
             compactText=UI.Text(compact,"",40,9,76,16,UI.White,true,TextAlignment.Center);
             smallMeter=UI.Put(compact,new Meter(Accent),120,10);
+            weatherLabel=UI.Text(compact,"",60,26,93,12.5,UI.Grey,true,TextAlignment.Center);
+            UI.Show(weatherLabel,false);
+            smallPlanet=UI.Put(compact,new Orbi(true),4,2);
+            smallPlanet.Set(Model.Neural(BrainKey),Orbi.Mood.Ready,false);
+            UI.Name(compact,"Открыть чат с Орби");
         }
         void CompactClock(string time) {
+            if(ShowRecord()) return;
+            bool classic=prefs.Appearance==2;
+            if(!classic) {
+                bool weather=prefs.Appearance==1;
+                double target=weather?165:68;
+                if(compact.Width!=target || compact.Height!=48) {
+                    compact.Width=target;compact.Height=48;
+                    UI.Show(smallMeter,false);UI.Show(smallArt,false);
+                    UI.Show(smallPlanet,true);UI.Show(compactText,weather);UI.Show(weatherLabel,weather);
+                    if(weather) compact.ToolTip=weatherHint;
+                    Canvas.SetLeft(compactText,60);Canvas.SetTop(compactText,2);
+                    compactText.Width=93;compactText.Foreground=UI.White;compactText.FontSize=17;
+                    if(!expanded && !hasBanner && !alarm) Retarget();
+                }
+                smallPlanet.Set(Model.Neural(BrainKey),chatGeneration==null?Orbi.Mood.Ready:Orbi.Mood.Planning,false);
+                if(weather && compactText.Text!=WeatherShort) compactText.Text=WeatherShort;
+                if(weather) {
+                    var detail=String.IsNullOrEmpty(sky)?"Погода":sky;
+                    if(weatherLabel.Text!=detail) weatherLabel.Text=detail;
+                }
+                return;
+            }
+            if(compact.Height!=42) {
+                UI.Show(weatherLabel,false);UI.Show(smallPlanet,false);UI.Show(smallMeter,true);UI.Show(smallArt,true);UI.Show(compactText,true);
+                Canvas.SetLeft(compactText,40);compact.Height=42;
+            }
             var c=countdown.Active && !countdown.Finished ? countdown:stopwatch.Active?stopwatch:null;
-            bool song=c==null && media.Playing && media.Title.Length!=0;
+            bool song=c==null && prefs.MusicLook!=3 && media.Playing && media.Title.Length!=0;
             double size=song?252:c==null?156:182;
             string value=song?media.Title:c==null?time:Counter.Format(c.Read(Now),c==countdown);
             if (compactText.Text!=value) compactText.Text=value;
@@ -53,7 +86,8 @@ namespace Orbit {
             indicator.IsEnabled=false;indicator.IsHitTestVisible=false;indicator.Focusable=false;
         }
         void Banner(string icon,string title,string body,double seconds) {
-            if (expanded || (alarm && icon!="timer")) return;
+            if (expanded || (alarm && icon!="timer") || quick && (icon=="music" || icon=="volume" || icon=="mute")) return;
+            if(quick) QuickExit(false);
             if (hasBanner && bannerLink.HasValue && !alarm && icon!="spark") return;
             bannerLink=null;
             bool sound=(icon=="volume"||icon=="mute");
@@ -102,15 +136,11 @@ namespace Orbit {
             lastMuted=devices.Muted;lastAC=devices.OnAC;lastBattery=devices.HasBattery?devices.Battery:-1;
         }
         void MediaChanged() {
-            RefreshMusic();RefreshClock();
+            RefreshMusic();
+            SyncQuick(media.Available,media.Playing,media.Cover,media.Title,media.Artist.Length>0?media.Artist:media.SourceName);
             if (trackBanner && media.Cover!=null)
                 bannerIcon.Child=new Image {Source=media.Cover,Stretch=Stretch.UniformToFill,Clip=new RectangleGeometry(new Rect(0,0,40,40),10,10)};
             if (peekDeadline>0 && media.Available) Switch(Page.Music);
-            if (media.Playing && media.Title!=lastTrack && media.Title.Length>0) {
-                if (prefs.ShowTrack) Banner("music",media.Title,media.Artist.Length>0?media.Artist:media.SourceName,3.3);
-                lastTrack=media.Title;
-            }
-            if (!media.Available) lastTrack="";
         }
     }
 }
