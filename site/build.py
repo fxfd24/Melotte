@@ -5,10 +5,13 @@ import json
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from urllib.parse import urlparse
+
+from team import Team, PATH as TEAM_PATH, entries
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "site" / "dist"
@@ -114,15 +117,16 @@ def write(url, title, description, main, page_class=""):
 <link rel="icon" href="{base}assets/logo.png">
 <link rel="alternate" type="application/atom+xml" title="Блог Orbit" href="{base}feed.xml">
 <link rel="stylesheet" href="{base}assets/site.css">
+<link rel="stylesheet" href="{base}assets/team.css">
 <script src="{base}assets/site.js" defer></script>
 </head><body class="{page_class}">
 <a href="#main" class="skip">Перейти к содержанию</a>
 <header><nav class="wrap">{brand}
-<div class="links"><a href="{base}#features">Возможности</a><a href="{base}#models">Модели</a><a href="{base}blog/">Блог</a><a href="{GIT}">GitHub</a></div>
+<div class="links"><a href="{base}#features">Возможности</a><a href="{base}#models">Модели</a><a href="{base}blog/">Блог</a><a class="crew-link" href="{base}{TEAM_PATH}">Команда</a><a href="{GIT}">GitHub</a></div>
 <a class="small-cta" href="{SETUP}">Скачать</a></nav></header>
 <main id="main">{main}</main>
 <footer class="wrap">{brand}<span>Для Windows 10 и 11 · x64</span><div class="links">
-<a href="{base}blog/">Обновления</a><a href="{base}feed.xml">Atom</a><a href="{GIT}/blob/main/THIRD_PARTY.md">Лицензии</a><a href="{GIT}/issues">Помощь</a><a href="{GIT}">GitHub</a></div></footer>
+<a href="{base}blog/">Обновления</a><a href="{base}{TEAM_PATH}">Разработчики</a><a href="{base}feed.xml">Atom</a><a href="{GIT}/blob/main/THIRD_PARTY.md">Лицензии</a><a href="{GIT}/issues">Помощь</a><a href="{GIT}">GitHub</a></div></footer>
 </body></html>'''
     name.write_text(content, encoding="utf-8")
 
@@ -135,7 +139,18 @@ def homepage(posts):
     write("", "Orbit — Орби для Windows", "Общайся с Орби, подбери локальную модель и поручай задачи в приложениях Windows. Бесплатно для Windows 10 и 11, есть лёгкая версия Lite.", page, "home")
 
 
-def blog(posts):
+def developers(team):
+    write(TEAM_PATH, "Кто делает Orbit — команда и история изменений",
+          "Разработчики Orbit, их профили на GitHub и вклад в каждую версию. Планы для Linux и macOS.",
+          team.landing(stamp), "blog crew")
+    for login, person in team.people.items():
+        write(f"{TEAM_PATH}{login}/", f'@{login} — {person["role"]} · Orbit', person["bio"],
+              team.profile(login, stamp), "blog crew")
+    subprocess.run([sys.executable, "-X", "utf8", ROOT / "tools/guides.py", "--bundle",
+                    OUT / TEAM_PATH / "orbit-guides.zip"], check=True)
+
+
+def blog(posts, team):
     title = "Блог Orbit"
     roadmap = (ROOT / "site" / "roadmap.html").read_text(encoding="utf-8")
     write("blog/smart-mode/", "Вечерние подсказки — в планах Orbit",
@@ -143,19 +158,26 @@ def blog(posts):
     write("blog/", title + " — новые версии для Windows", "Новые возможности, примеры команд и изменения в каждом выпуске Orbit.",
           f'''<div class="wrap reading"><div class="eyebrow">Журнал обновлений</div><h1>{title}</h1>
           <p class="lead">Что нового в островке и как это попробовать.</p>
-          <a class="roadmap" href="smart-mode/"><span>В планах · Будущий релиз</span><strong>Что Орби предложит в конце дня →</strong></a>
+          <div class="blog-paths">{team.teaser()}
+          <a class="roadmap" href="smart-mode/"><span>В планах · Будущий релиз</span><strong>Что Орби предложит в конце дня →</strong></a></div>
         <div class="posts">{post_links(posts, "../")}</div></div>''', "blog")
     for idx, post in enumerate(posts):
+        version = post["version"]
+        authors = team.authors(version)
+        multiple = len(authors) > 1
         story = f'''<article class="wrap reading">
         <div class="meta"><a href="../">Блог</a><i></i>Orbit {post["version"]}<i></i>{stamp(post)}</div>
-        <h1>{escape(post["title"])}</h1><p class="lead">{escape(post["summary"])}</p>'''
+        <h1>{escape(post["title"])}</h1><p class="lead">{escape(post["summary"])}</p>
+        <div class="article-makers"><a href="../developers/">Разработка</a>{team.signatures(authors, "../../")}</div>'''
         for feature in post["highlights"]:
             story += f'''<section class="feature" id="{Path(feature["media"]).stem}"><div class="post-image"><a href="../../assets/{feature["media"]}" aria-label="Увеличить изображение">{picture(feature, "../../")}</a></div>
             <div><h2>{escape(feature["title"])}</h2><p>{escape(feature["body"])}</p>
-            <blockquote>{escape(feature["example"])}</blockquote></div></section>'''
+            <blockquote>{escape(feature["example"])}</blockquote>
+            {team.section_credit(version, Path(feature["media"]).stem, multiple)}</div></section>'''
         if post["fixes"]:
             story += '<section class="fixes"><h2>Ещё в этом выпуске</h2><ul>' + "".join(
-                f"<li>{escape(text)}</li>" for text in post["fixes"]) + "</ul></section>"
+                f'<li id="change-{n}">{escape(text)}{team.section_credit(version, f"change-{n}", multiple)}</li>'
+                for n, text in enumerate(post["fixes"], 1)) + "</ul></section>"
         story += f'''<div class="byline">{download("Скачать последнюю версию")}
             <a href="{LITE}">Скачать Lite</a>
             <a href="{GIT}/releases/tag/v{post["version"]}">Файлы версии {post["version"]}</a></div></article>'''
@@ -165,7 +187,7 @@ def blog(posts):
         write(article(post), f'{post["title"]} — Orbit {post["version"]}', post["summary"], story, "story")
 
 
-def feed(posts):
+def feed(posts, team):
     atom = ET.Element("feed", xmlns="http://www.w3.org/2005/Atom")
     ET.SubElement(atom, "title").text = "Блог Orbit"
     ET.SubElement(atom, "id").text = BASE + "blog/"
@@ -186,6 +208,10 @@ def feed(posts):
         ET.SubElement(entry, "link", href=BASE + article(post))
         ET.SubElement(entry, "updated").text = post["date"] + "T00:00:00Z"
         ET.SubElement(entry, "summary").text = post["summary"]
+        for login in team.authors(post["version"]):
+            contributor = ET.SubElement(entry, "contributor")
+            ET.SubElement(contributor, "name").text = login
+            ET.SubElement(contributor, "uri").text = BASE + TEAM_PATH + login + "/"
     ET.ElementTree(atom).write(OUT / "feed.xml", encoding="utf-8", xml_declaration=True)
 
 
@@ -234,7 +260,8 @@ def build():
         raise ValueError("VERSION must match the newest release article")
     OUT.mkdir(exist_ok=True)
     ASSETS.mkdir(exist_ok=True)
-    published_assets = {"hero-22.png", "orbi-gaze-21.png"}
+    team = Team(entries(), posts)
+    published_assets = {"hero-22.png", "orbi-gaze-21.png", "orbi-badge-21.png"}
     for post in posts:
         for part in post["highlights"]:
             published_assets.update([part["media"], part["media"] + ".png"])
@@ -247,8 +274,9 @@ def build():
             if path.suffix in {".png", ".gif", ".webp", ".svg", ".js", ".css"}:
                 shutil.copyfile(path, ASSETS / path.name)
     homepage(posts)
-    blog(posts)
-    feed(posts)
+    blog(posts, team)
+    developers(team)
+    feed(posts, team)
     markdown(posts[0])
     (OUT / ".nojekyll").write_text("", encoding="ascii")
     for path in OUT.rglob("*.html"):

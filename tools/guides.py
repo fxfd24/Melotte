@@ -1,6 +1,9 @@
 """Check Orbit's local instructions offline. Optionally export standalone Git snapshots."""
 import argparse
+import json
+import posixpath
 import re
+import zipfile
 import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -11,6 +14,10 @@ GUIDES = {
     "DESIGN.md": ("Дизайн", "Покажи основной экран, ошибку и состояние без анимации."),
     "SECURITY.md": ("Безопасность", "Назови данные, необходимые разрешения и поведение при отказе."),
 }
+HANDOFF = ("CONCEPT.md", "AGENTS.md", "CLAUDE.md", *GUIDES, "CONTRIBUTING.md",
+           "linux/README.md", "macos/README.md", "shared/README.md", "shared/scenarios.json",
+           "RELEASING.md", "THIRD_PARTY.md", "models/README.md", "models/catalog.json",
+           "models/runtimes.json", "site/team.json")
 LINK = re.compile(r'\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"')
 REFERENCE = re.compile(
     r"`(?:(?:python -X utf8|node --check) )?(?:\.\\)?"
@@ -32,17 +39,59 @@ def read(name):
     return path
 
 
+def scenarios():
+    data = json.loads(read("shared/scenarios.json").read_text("utf-8"))
+    rows = data.get("scenarios")
+    if data.get("schema") != 1 or not isinstance(rows, list) or not rows:
+        raise ValueError("Missing or unsupported cross-platform scenarios")
+    seen = set()
+    for row in rows:
+        name = row["id"]
+        if not re.fullmatch(r"[a-z][a-z0-9-]+", name) or name in seen:
+            raise ValueError(f"Bad or repeated scenario {name}")
+        seen.add(name)
+        if not isinstance(row["expect"], list) or not row["expect"]:
+            raise ValueError(f"Missing expectations for {name}")
+        for value in (row["given"], row["action"], row["cancel"], *row["expect"]):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"Bad scenario description in {name}")
+    return len(seen)
+
+
+def bundle(target, images):
+    """Only distribute the explicitly listed guides and verified local illustrations."""
+    if target.suffix != ".zip" or target.is_symlink():
+        raise ValueError("Expected a regular ZIP destination")
+    files = [*HANDOFF, *sorted(set.union(*images.values()))]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(target, "w") as archive:
+        for name in files:
+            payload = read(name).read_bytes()
+            # Stable entries across Linux and Windows checkouts, no local paths or timestamps.
+            info = zipfile.ZipInfo(name)
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            if name.endswith((".md", ".json")):
+                payload = payload.replace(b"\r\n", b"\n")
+                info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, payload)
+    print(f"Orbit handoff: {len(files)} documents, data files and illustrations")
+
+
 def check():
     if read("CLAUDE.md").read_text("utf-8").strip() != "@AGENTS.md":
         raise ValueError("CLAUDE.md must import the shared AGENTS.md")
     images = {name: set() for name in GUIDES}
-    for name in ("README.md", "AGENTS.md", *GUIDES):
+    local_links = set()
+    for name in ("README.md", *(p for p in HANDOFF if p.endswith(".md") and p != "CLAUDE.md")):
         text = read(name).read_text("utf-8")
-        if name != "README.md" and not (text.startswith("# ") and "\n## " in text):
+        if name not in ("README.md", "models/README.md") and not (text.startswith("# ") and "\n## " in text):
             raise ValueError(f"Missing title or sections in {name}")
         links = {a or b for a, b in LINK.findall(text)}
-        if name in ("README.md", "AGENTS.md"):
-            required = set(GUIDES)
+        if name in ("README.md", "AGENTS.md", "CONCEPT.md"):
+            required = set(GUIDES) | {"CONTRIBUTING.md", "linux/README.md", "macos/README.md", "shared/README.md"}
+            if name != "CONCEPT.md":
+                required.add("CONCEPT.md")
             if name == "README.md":
                 required.add("AGENTS.md")
             if required - links:
@@ -51,7 +100,10 @@ def check():
             url = urlsplit(link)
             if url.scheme or url.netloc or not url.path:
                 continue
-            path = read(url.path)
+            rel = posixpath.normpath(posixpath.join(posixpath.dirname(name), url.path))
+            path = read(rel)
+            if name != "README.md":
+                local_links.add(rel)
             if name in GUIDES:
                 if not re.fullmatch(r"docs/[\w.-]+\.(png|gif)", url.path):
                     raise ValueError(f"Unsupported standalone guide asset: {url.path}")
@@ -65,6 +117,11 @@ def check():
                 read(ref.replace("\\", "/"))
     if not images["DESIGN.md"]:
         raise ValueError("DESIGN.md needs an illustration of the actual UI")
+    unbundled = local_links - set(HANDOFF) - set.union(*images.values())
+    if unbundled:
+        raise ValueError(f"Handoff missing offline references: {sorted(unbundled)}")
+    for item in HANDOFF:
+        read(item)
     return images
 
 
@@ -74,13 +131,13 @@ def git(*args):
 
 def export(folder, images):
     """Write committed bytes to a fresh directory. No cloning, signing or publishing."""
-    inputs = ["tools/guides.py", "CLAUDE.md", *GUIDES, *sorted(set.union(*images.values()))]
+    inputs = ["tools/guides.py", "CLAUDE.md", "AGENTS.md", *GUIDES, *sorted(set.union(*images.values()))]
     if git("status", "--porcelain", "--", *inputs):
         raise ValueError("Commit guide and artwork changes before exporting")
     folder.mkdir(parents=True, exist_ok=False)
     for name, (title, focus) in GUIDES.items():
         assets = [name, "CLAUDE.md", *sorted(images[name])]
-        rev = git("log", "-1", "--format=%H", "--", "tools/guides.py", *assets).decode().strip()
+        rev = git("log", "-1", "--format=%H", "--", "tools/guides.py", "AGENTS.md", *assets).decode().strip()
         origin = "https://github.com/fxfd24/Orbit"
         instructions = f"{origin}/blob/{rev}/AGENTS.md"
         dest = folder / ("Orbit-" + Path(name).stem.title())
@@ -107,10 +164,13 @@ def export(folder, images):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--export", type=Path, metavar="NEW_DIRECTORY")
+    parser.add_argument("--bundle", type=Path, metavar="GUIDES.zip")
     args = parser.parse_args()
     try:
         assets = check()
-        print("Orbit guides OK: instructions, links, source references and artwork")
+        print(f"Orbit guides OK: instructions, links, artwork, {scenarios()} shared scenarios")
+        if args.bundle:
+            bundle(args.bundle, assets)
         if args.export:
             export(args.export, assets)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:

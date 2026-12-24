@@ -1,0 +1,154 @@
+"""Offline checks for attribution, public links and the developer kit. Run after build.py."""
+from copy import deepcopy
+from html.parser import HTMLParser
+import os
+from pathlib import Path
+import subprocess
+import unittest
+from urllib.parse import unquote, urlsplit
+import zipfile
+
+from build import OUT, ROOT, VERSION, number, read_post, stamp
+from team import Team, PATH, entries, unique_keys
+
+POSTS = sorted((read_post(p) for p in (ROOT / "releases").glob("*.json")),
+               key=lambda p: number(p["version"]), reverse=True)
+
+
+class Document(HTMLParser):
+    def __init__(self, path):
+        super().__init__()
+        self.ids = set()
+        self.links = []
+        self.feed(path.read_text(encoding="utf-8"))
+
+    def handle_starttag(self, tag, attrs):
+        attrib = dict(attrs)
+        if "id" in attrib:
+            if attrib["id"] in self.ids:
+                raise ValueError(f"Duplicate id {attrib['id']}")
+            self.ids.add(attrib["id"])
+        if tag == "a":
+            self.links.append(attrib["href"])
+
+
+class AuthorTest(unittest.TestCase):
+    def setUp(self):
+        self.data = entries()
+        self.post = POSTS[0]
+        self.first = self.data["releases"][self.post["version"]][0]
+
+    def test_exact_coverage(self):
+        team = Team(self.data, POSTS)
+        self.assertEqual(len(team.credits), sum(len(p["highlights"]) + len(p["fixes"]) for p in POSTS))
+        for post in POSTS:
+            self.assertTrue(team.authors(post["version"]))
+
+    def test_rejects_bad_links_duplicates_and_missing_credit(self):
+        with self.assertRaises(ValueError):
+            unique_keys([("a", 1), ("a", 2)])
+        for name, value in [("by", []), ("by", ["not-a-team-member"]),
+                            ("by", self.first["by"] * 2), ("kind", "upcoming"),
+                            ("text", " "), ("parts", self.first["parts"] * 2),
+                            ("parts", ["unpublished"]), ("parts", []),
+                            ("commit", "../../"), ("pr", -2)]:
+            data = deepcopy(self.data)
+            data["releases"][self.post["version"]][0][name] = value
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                Team(data, POSTS)
+        for key, value in [("login", "../user"), ("login", "con"), ("id", True), ("id", -1),
+                           ("login", "person/profile"), ("login", "a" * 40)]:
+            data = deepcopy(self.data)
+            data["people"][0][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                Team(data, POSTS)
+        self.data["releases"][self.post["version"]].pop()
+        with self.assertRaises(ValueError):
+            Team(self.data, POSTS)
+
+    def test_future_author_and_coauthors(self):
+        person = {"login": "ExampleAuthor", "role": "Example", "bio": "<example>", "id": 90234567534}
+        self.data["people"].append(person)
+        team = Team(self.data, POSTS)
+        self.assertEqual(list(team.history(person["login"])), [])
+        page = team.profile(person["login"], stamp)
+        self.assertIn("Планы разработки", page)
+        self.assertIn("&lt;example&gt;", page)
+        self.assertNotIn("data-release", page)
+        self.first["by"].append(person["login"])
+        self.first.pop("commit", None)
+        self.first["pr"] = 15
+        team = Team(self.data, POSTS)
+        self.assertEqual(len(list(team.history(person["login"]))), 1)
+        self.assertEqual(team.authors(self.post["version"], self.first["parts"][0]), self.first["by"])
+        profile = team.profile(person["login"], stamp)
+        self.assertIn("/pull/15", profile)
+        self.assertEqual(profile.count("<li data-kind="), 1)
+        self.assertIn(self.first["by"][0], profile)
+        self.assertNotIn("Планы разработки", profile)
+        self.data["people"].append(dict(person, login="exampleauthor", id=90234567535))
+        with self.assertRaises(ValueError):
+            Team(self.data, POSTS)
+
+    def test_public_profiles_and_article_credits(self):
+        team = Team(self.data, POSTS)
+        front = Document(OUT / PATH / "index.html")
+        for login in team.people:
+            profile = OUT / PATH / login / "index.html"
+            self.assertIn(f"{login}/", front.links)
+            self.assertIn(f"https://github.com/{login}", Document(profile).links)
+            self.assertEqual(profile.read_text(encoding="utf-8").count("data-release>"), len(list(team.history(login))))
+        for post in POSTS:
+            version = post["version"]
+            article = Document(OUT / "blog" / version / "index.html")
+            for login in team.people:
+                self.assertEqual(f"../../{PATH}{login}/" in article.links, login in team.authors(version))
+
+    def test_internal_fragments(self):
+        pages = {p.resolve(): Document(p) for p in OUT.rglob("*.html")}
+        for path, doc in pages.items():
+            for href in doc.links:
+                target = urlsplit(href)
+                if target.scheme or not target.fragment:
+                    continue
+                page = (path.parent / unquote(target.path)).resolve() if target.path else path
+                if page.is_dir():
+                    page /= "index.html"
+                self.assertIn(page, pages, (path, href))
+                self.assertIn(unquote(target.fragment), pages[page].ids, (path, href))
+
+    def test_offline_handoff(self):
+        with zipfile.ZipFile(OUT / PATH / "orbit-guides.zip") as kit:
+            self.assertIsNone(kit.testzip())
+            names = kit.namelist()
+            self.assertEqual(names[0], "CONCEPT.md")
+            self.assertEqual(len(names), len(set(names)))
+            for required in ("AGENTS.md", "CLAUDE.md", "SECURITY.md", "DESIGN.md",
+                             "PRODUCT.md", "CONTRIBUTING.md", "shared/scenarios.json",
+                             "linux/README.md", "macos/README.md"):
+                self.assertIn(required, names)
+            for name in names:
+                self.assertFalse(Path(name).is_absolute())
+                self.assertNotIn("..", Path(name).parts)
+                self.assertIn(Path(name).suffix, {".md", ".png", ".gif", ".json"})
+                payload = (ROOT / name).read_bytes()
+                if name.endswith((".md", ".json")):
+                    payload = payload.replace(b"\r\n", b"\n")
+                self.assertEqual(kit.read(name), payload, name)
+
+    @unittest.skipUnless(os.environ.get("ORBIT_VERIFY_HISTORY") == "1", "requires full Git checkout with tags")
+    def test_source_links_belong_to_release(self):
+        def git(*args):
+            return subprocess.run(["git", *args], cwd=ROOT, capture_output=True).returncode
+        for version, changes in self.data["releases"].items():
+            ref = f"refs/tags/v{version}^{{commit}}"
+            if version == VERSION and git("rev-parse", "--verify", ref):
+                ref = "HEAD"  # CI before the next release tag exists
+            for change in changes:
+                if "commit" in change:
+                    self.assertEqual(git("merge-base", "--is-ancestor", change["commit"], ref), 0,
+                                     (version, change["commit"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -40,6 +40,50 @@
     motionControl(image, control, control, image.src + '.png', image.src, 'Смотреть анимацию', !reduce.matches);
   }
 
+  // Article credits and the full timeline are available without scripting.
+  for (const image of document.querySelectorAll('.portrait img')) {
+    const fallback = () => { image.hidden = true; };
+    image.addEventListener('error', fallback, {once:true});
+    if (image.complete && !image.naturalWidth) fallback();
+  }
+  const historyView = $('history');
+  if (historyView && historyView.classList.contains('journal')) {
+    const filters = historyView.querySelector('.journal-switch');
+    const choices = [...filters.querySelectorAll('[data-kind-filter]')];
+    const milestones = [...historyView.querySelectorAll('[data-release]')];
+    const status = historyView.querySelector('[data-result-count]');
+    const empty = historyView.querySelector('.nothing');
+    const updateJournal = () => {
+      let kind = new URL(location.href).searchParams.get('type');
+      if (!choices.some(button => button.dataset.kindFilter === kind)) kind = 'all';
+      let count = 0;
+      for (const button of choices) button.setAttribute('aria-pressed',String(button.dataset.kindFilter === kind));
+      for (const group of milestones) {
+        const before = count;
+        for (const row of group.querySelectorAll('[data-kind]')) {
+          row.hidden = kind !== 'all' && row.dataset.kind !== kind;
+          if (!row.hidden) count++;
+        }
+        group.hidden = before === count;
+      }
+      empty.hidden = count > 0;
+      status.textContent = 'Показано изменений ' + count;
+    };
+    for (const button of choices) button.addEventListener('click', () => {
+      if (button.getAttribute('aria-pressed') === 'true') return;
+      const link = new URL(location.href);
+      const kind = button.dataset.kindFilter;
+      if (kind === 'all') link.searchParams.delete('type');
+      else link.searchParams.set('type', kind);
+      link.hash = 'history';
+      history.pushState(null, '', link);
+      updateJournal();
+    });
+    updateJournal();
+    filters.hidden = false;
+    window.addEventListener('popstate', updateJournal);
+  }
+
   const island = $('island');
   if (!island) return;
   const tabs = [...document.querySelectorAll('[data-tab]')];

@@ -47,6 +47,8 @@ jobs:
           node --check site/static/site.js
           if ($LASTEXITCODE) {throw 'Site JavaScript check failed'}
           python -X utf8 site/build.py
+          if ($LASTEXITCODE) {throw 'Site build failed'}
+          python -X utf8 site/test_team.py
 
       - name: Collect Windows binaries and SHA-256 checksums
         run: |
@@ -71,3 +73,31 @@ jobs:
             dist/Orbit-Lite.exe
             dist/Orbit-News.zip
             dist/SHA256SUMS.txt
+
+  materials:
+    name: Shared checks (${{ matrix.os }})
+    if: github.event.deleted != true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    env:
+      ORBIT_VERIFY_HISTORY: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Validate shared scenarios, guides, model catalog and website
+        run: |
+          set -eu
+          python3 -X utf8 tools/guides.py
+          python3 -X utf8 tools/verify_catalog.py
+          node --check site/static/site.js
+          python3 -X utf8 site/build.py
+          python3 -X utf8 site/test_team.py

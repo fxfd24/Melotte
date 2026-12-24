@@ -31,14 +31,23 @@ jobs:
           test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "v$VERSION"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/v${{ inputs.version }}
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: Build site and check links
+      # Editorial changes ship independently. The product and its release material
+      # must still match the public tag byte for byte, including release artwork.
+      - name: Verify the stable release inputs and build the editorial site
         env:
           VERSION: ${{ inputs.version }}
+          ORBIT_VERIFY_HISTORY: "1"
         run: |
+          set -eu
           test "$(cat VERSION)" = "$VERSION"
-          python3 site/build.py
+          release="refs/tags/v${VERSION}^{commit}"
+          git merge-base --is-ancestor "$release" HEAD
+          git diff --exit-code --quiet "$release" HEAD -- VERSION releases docs models/catalog.json
+          python3 -X utf8 site/build.py
+          python3 -X utf8 site/test_team.py
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site/dist
@@ -48,12 +57,21 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Recheck main and latest release before deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -eu
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "v$VERSION"
       - name: Publish site
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,30 @@
+name: Новая возможность Orbit
+description: Предложить идею для Windows, Linux и macOS
+title: "[Идея] "
+body:
+  - type: textarea
+    id: request
+    attributes:
+      label: Что ты хочешь сделать?
+      description: Приведи короткий пример запроса к Орби без личных данных.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Что должно произойти и как отменить действие?
+    validations:
+      required: true
+  - type: checkboxes
+    id: platforms
+    attributes:
+      label: Где пригодится возможность?
+      options:
+        - label: Windows
+        - label: Linux
+        - label: macOS
+  - type: textarea
+    id: differences
+    attributes:
+      label: Есть ли особенности на твоей системе?
+      description: Версия ОС, окружение и ограничения. Отчёты об уязвимостях отправляй по инструкции в SECURITY.md.

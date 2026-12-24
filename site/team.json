@@ -1,0 +1,163 @@
+{
+  "people": [
+    {
+      "login": "fxfd24",
+      "id": 92445614,
+      "role": "Основной разработчик",
+      "bio": "Создал Orbit для Windows. Развивает локального Орби, интерфейс островка и систему обновлений.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "login": "JohnSili",
+      "id": 104621810,
+      "role": "Разработчик Linux и macOS",
+      "bio": "Отвечает за перенос Orbit на Linux и macOS. Первая среда для проверки островка и чата — Ubuntu.",
+      "platforms": [
+        "linux",
+        "macos"
+      ]
+    }
+  ],
+  "releases": {
+    "2.2.0": [
+      {
+        "by": ["fxfd24"],
+        "kind": "feature",
+        "text": "Орби подсвечивает экран и показывает стрелкой, куда нажмёт.",
+        "parts": ["agent-22"],
+        "commit": "da2ab2fc3b2f154e86cff4e59ac2dd19249acae1"
+      },
+      {
+        "by": ["fxfd24"],
+        "kind": "feature",
+        "text": "Одно разрешение на подготовку черновика и отдельный Enter перед отправкой.",
+        "parts": ["review-22", "change-3", "change-5"],
+        "commit": "da2ab2fc3b2f154e86cff4e59ac2dd19249acae1"
+      },
+      {
+        "by": ["fxfd24"],
+        "kind": "fix",
+        "text": "Стрелка в обзоре перестала прыгать между кнопками при быстром перелистывании.",
+        "parts": ["tour-22"],
+        "commit": "da2ab2fc3b2f154e86cff4e59ac2dd19249acae1"
+      },
+      {
+        "by": ["fxfd24"],
+        "kind": "fix",
+        "text": "Орби открывает нужную строку в длинном списке. Удержание Enter больше не подтверждает следующий шаг.",
+        "parts": ["change-1", "change-2", "change-4"],
+        "commit": "da2ab2fc3b2f154e86cff4e59ac2dd19249acae1"
+      }
+    ],
+    "2.1.0": [
+      {
+        "by": ["fxfd24"],
+        "kind": "feature",
+        "text": "Планета следит за мышью. Островок можно перетащить в любую точку экрана, а чат растянуть.",
+        "parts": ["live-21", "layout-21", "resize-21", "music-21", "change-4"],
+        "commit": "425061a6f5870a0f320336a3ccbfd227b8ffeebe"
+      },
+      {
+        "by": ["fxfd24"],
+        "kind": "feature",
+        "text": "Кольцо превращается в указатель. Вопрос из чата можно перенести в «Действия».",
+        "parts": ["states-21", "change-2"],
+        "commit": "256919478a49038f81ed35c8fcb3ec6cac6c7c01"
+      },
+      {
+        "by": ["fxfd24"],
+        "kind": "fix",
+        "text": "В ответах появились аккуратные списки и заголовки. При изменении размера сохраняется черновик.",
+        "parts": ["format-21", "change-5", "change-6"],
+        "commit": "425061a6f5870a0f320336a3ccbfd227b8ffeebe"
+      },
+      {
+        "by": ["fxfd24"],
+        "kind": "fix",
+        "text": "Смена темы в чате больше не запускает обучение.",
+        "parts": ["change-1"],
+        "commit": "256919478a49038f81ed35c8fcb3ec6cac6c7c01"
+      },
+      {
+        "by": ["fxfd24"],
+        "kind": "fix",
+        "text": "Кнопки плеера не переключают трек при раскрытии под неподвижной мышью.",
+        "parts": ["change-3"],
+        "commit": "425061a6f5870a0f320336a3ccbfd227b8ffeebe"
+      }
+    ],
+    "2.0.0": [
+      {
+        "by": ["fxfd24"],
+        "kind": "feature",
+        "text": "Первый клик по планете открывает локальный чат с подсказками и выбором модели.",
+        "parts": ["tour-2", "catalog-2", "chat-2", "tips-2", "skills-2", "change-2", "change-3"],
+        "commit": "f3dcdcbe6423039f0bad64553fa7dc31d8ad34ed"
+      },
+      {
+        "by": ["fxfd24"],
+        "kind": "feature",
+        "text": "Три варианта мини-плеера и переключение трека без разворачивания окна.",
+        "parts": ["music-2", "looks-2"],
+        "commit": "ea59b69c1d71166ddb78bd92f823342630ebf90e"
+      },
+      {
+        "by": ["fxfd24"],
+        "kind": "feature",
+        "text": "Режим «Только планета» и защищённое окно для трансляций в OBS.",
+        "parts": ["appearance-2", "shield-2"],
+        "commit": "f3dcdcbe6423039f0bad64553fa7dc31d8ad34ed"
+      },
+      {
+        "by": ["fxfd24"],
+        "kind": "fix",
+        "text": "При обновлении сохраняются положение, масштаб и выбор режима обучения. Файлы пользователя остаются на диске.",
+        "parts": ["change-1", "change-4"],
+        "commit": "f3dcdcbe6423039f0bad64553fa7dc31d8ad34ed"
+      }
+    ],
+    "1.2.0": [
+      {
+        "by": ["fxfd24"],
+        "kind": "feature",
+        "text": "Вышел Orbit Lite для учебных компьютеров. Интерфейс обновляется реже, Mini работает без большой модели.",
+        "parts": ["lite"],
+        "commit": "ade97557e3554f5a30d02fbc89d7998bdc1f5898"
+      }
+    ],
+    "1.1.0": [
+      {
+        "by": ["fxfd24"],
+        "kind": "feature",
+        "text": "Встроенный Orbit Mini, подбор модели под компьютер и локальные навыки.",
+        "parts": ["orbi", "models", "skills", "change-2"],
+        "commit": "1e1070ed989f687c20a686bcd9908e75188a4b37"
+      },
+      {
+        "by": ["fxfd24"],
+        "kind": "feature",
+        "text": "Орби научился предлагать действия в окне приложения.",
+        "parts": ["draft"],
+        "commit": "39719bfccb2b2f478901bb8cbb8d5acfb7e166d2"
+      },
+      {
+        "by": ["fxfd24"],
+        "kind": "feature",
+        "text": "Обновления с проверкой подписи и описанием изменений внутри Orbit.",
+        "parts": ["updates", "change-1"],
+        "commit": "1e1070ed989f687c20a686bcd9908e75188a4b37"
+      }
+    ],
+    "1.0.0": [
+      {
+        "by": ["fxfd24"],
+        "kind": "feature",
+        "text": "Первый островок для Windows объединил таймер, управление музыкой и полку для файлов.",
+        "parts": ["focus", "player", "files"],
+        "commit": "279f3975ed351b9a5e4c74a98128e1cc124bd9f8"
+      }
+    ]
+  }
+}

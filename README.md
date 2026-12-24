@@ -202,6 +202,7 @@ python -X utf8 tools/guides.py
 python -X utf8 tools/verify_catalog.py
 node --check site/static/site.js
 python -X utf8 site/build.py
+python -X utf8 site/test_team.py
 ```
 
 Сборка проверяет обе версии и установщик. Roundtrip проверяет установку и удаление в тестовом каталоге. Для обновления галереи понадобится FFmpeg и команда `.\build.ps1 -Gallery`. Иллюстрации и анимации сняты с интерфейса приложения на вымышленных данных.
@@ -212,7 +213,9 @@ python -X utf8 site/build.py
 
 ## Как развивать Orbit
 
-Начни с [инструкции для разработчиков и ИИ-агентов](AGENTS.md). В ней есть карта исходников и команды проверок для каждой части приложения.
+[Кто делает Orbit](https://fxfd24.github.io/Orbit/blog/developers/) · [Концепция за минуту](CONCEPT.md) · [Как предложить изменение](CONTRIBUTING.md)
+
+Начни с [инструкции для разработчиков и ИИ-агентов](AGENTS.md). В ней есть карта исходников и команды проверок для каждой части приложения. Готовые сборки доступны для Windows x64. Для портов на [Linux с Ubuntu](linux/README.md) и [macOS](macos/README.md) подготовлены [общие сценарии](shared/README.md).
 
 | Документ | Что в нём искать |
 | --- | --- |
