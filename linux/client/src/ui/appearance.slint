@@ -1,0 +1,155 @@
+import {Host,Label,Note,Icon,Action,Edit,Rail,Orbi} from "base.slint";
+import {Desk,Heading,Body,Well} from "state.slint";
+import {Wave,Cover} from "widgets.slint";
+import {Disc} from "compact.slint";
+
+component Look inherits Action {
+    in property <string> title;
+    in property <length> baseline: 76px;
+    radius:17px;
+    background:self.hovered ? #233343 : self.current ? #152f39 : #191d25;
+    border-width:self.current ? 1.5px : 1px;
+    border-color:self.current ? Host.accent : #293243;
+    name:title;
+    if root.current: Icon {x:parent.width - 26px;y:9px;width:16px;height:16px;glyph:"check";ink:Host.accent;}
+    Label {x:4px;y:root.baseline;width:parent.width - 8px;height:25px;text:root.title;horizontal-alignment:center;
+        font-size:root.width>160px ? 16px : 15px;font-weight:600;color:root.current ? Host.accent : #f6f8fd;}
+}
+export component Appearance inherits Rectangle {
+    Note {y:0px;x:4px;height:20px;text:"Выбери вид свёрнутого островка. Нажатие на любой из них открывает чат.";font-size:14px;}
+    for item[i] in [
+        {title:"Только Орби",hint:"Без часов и текста",value:0},
+        {title:"Погода",hint:"Город выбираешь ты",value:2},
+        {title:"Классика",hint:"Часы, таймер и трек",value:1}
+    ]: Look {
+        x:i*216px;y:32px;width:208px;height:128px;baseline:70px;
+        title:item.title;current:Host.prefs.view==item.value;
+        clicked=>{if i==1 && Host.prefs.city=="" {city.take-focus();}Host.act("view",item.value);}
+        if i!=0: Rectangle {
+            x:i==1 ? 34px : 26px;y:i==1 ? 16px : 19px;width:i==1 ? 140px : 156px;height:i==1 ? 48px : 42px;
+            border-radius:24px;background:#071018;
+        }
+        if i==1: Rectangle {
+            x:45px;y:20px;width:60px;height:43px;
+            Label {y:0px;height:22px;text:"+18°";font-size:16px;font-weight:600;horizontal-alignment:center;}
+            Note {y:22px;height:17px;text:"Ясно";horizontal-alignment:center;font-size:12px;}
+        }
+        if i==2: Rectangle {
+            x:39px;y:30px;width:85px;height:21px;
+            Icon {x:0px;width:20px;glyph:"pulse";ink:Host.accent;}
+            Label {x:24px;width:62px;text:"15:47";font-size:16px;font-weight:600;horizontal-alignment:center;}
+        }
+        Orbi {x:i==0 ? 74px : i==1 ? 110px : 126px;y:i==2 ? 22px : 18px;width:i==2 ? 50px : 60px;height:i==2 ? 36px : 44px;alive:false;}
+        Note {x:6px;y:98px;width:196px;height:20px;text:item.hint;horizontal-alignment:center;}
+    }
+    Well {
+        y:171px;height:55px;
+        Orbi {x:12px;y:6px;width:60px;height:44px;}
+        Label {x:85px;y:6px;width:355px;height:21px;text:"Движение Орби";font-weight:600;}
+        Note {x:85px;y:28px;width:385px;height:19px;
+            text:Host.prefs.lite ? "В Lite анимации отключены." : !Host.prefs.system-motion ? "Анимации отключены в системе." :
+                !Host.prefs.motion ? "Анимации отключены в настройках." : Host.prefs.face ? "Моргает и следит глазами за мышью." : "Орби остаётся неподвижным.";}
+        Action {x:492px;y:9px;width:135px;height:37px;label:Host.prefs.face ? "Включено" : "Выключено";primary:Host.prefs.face;solid:true;command:"face";radius:12px;}
+    }
+    Well {
+        y:237px;height:258px;
+        Icon {x:19px;y:15px;width:21px;height:21px;glyph:"cloud";ink:Host.accent;}
+        Heading {x:49px;y:11px;width:105px;height:29px;text:"Погода";font-size:16px;}
+        Note {x:156px;y:11px;width:317px;height:29px;text:Host.prefs.city=="" ? "Город не выбран" : Host.prefs.city;}
+        if Host.prefs.city!="": Action {x:482px;y:8px;width:138px;height:34px;label:"Забыть город";solid:true;size:13px;command:"forget";radius:12px;}
+        city := Edit {x:21px;y:55px;width:462px;height:42px;hint:"Название города";value<=>Desk.query;
+            submitted(s)=>{if !Desk.fetching {Host.field("find-city",s);}}}
+        Action {x:494px;y:55px;width:123px;height:42px;label:Desk.fetching ? "Ищу…" : "Найти";primary:true;active:!Desk.fetching;
+            clicked=>{Host.field("find-city",city.value);}}
+        if Desk.matches.length==0: Rectangle {
+            x:23px;y:109px;width:589px;height:132px;
+            Body {x:0px;y:0px;width:parent.width;height:59px;text:"При поиске Open-Meteo получит название города. Выбери результат, чтобы показывать погоду и обновлять её каждые 30 минут по координатам города.";}
+            Body {x:10px;y:65px;width:567px;height:61px;text:Desk.weather-hint=="" ? "Например, введи «Казань». Геолокация не требуется." : Desk.weather-hint;}
+        }
+        list := Flickable {x:20px;y:112px;width:591px;height:132px;viewport-width:self.width;viewport-height:Desk.matches.length*33px;
+            for item[i] in Desk.matches: Action {x:0px;
+                y:i*33px;width:list.width;height:31px;label:item;size:13px;solid:true;start:true;command:"set-city";arg:i;radius:10px;
+            }
+        }
+        Rail {x:617px;y:112px;height:132px;total:list.viewport-height;offset<=>list.viewport-y;}
+    }
+    Action {x:0px;y:509px;width:152px;height:39px;label:"Open-Meteo ↗";solid:true;ink:Host.accent;command:"link";arg:5;radius:12px;}
+    Action {x:164px;y:509px;width:139px;height:39px;label:"GeoNames ↗";solid:true;ink:Host.accent;command:"link";arg:6;radius:12px;}
+    Body {x:315px;y:506px;width:322px;height:56px;font-size:12.5px;text:"Данные по CC BY 4.0, температура округлена. Бесплатный сервис для некоммерческого использования.";}
+}
+component MusicOption inherits Rectangle {
+    in property <string> title;
+    in property <[string]> choices;
+    in property <int> chosen;
+    in property <bool> available:true;
+    in property <string> cmd;
+    height:36px;
+    Label {x:16px;width:218px;text:root.title;font-size:14px;font-weight:600;color:root.available ? #f6f8fd : #abb1bf;}
+    for choice[i] in root.choices: Action {
+        x:238px+i*(388px/root.choices.length);width:388px/root.choices.length - 6px;
+        active:root.available;current:root.chosen==i;label:choice;name:root.title+" · "+choice;command:root.cmd;arg:i;
+        ink:self.current ? Host.accent : #b6bdcc;background:self.hovered && root.available ? #303746 : self.current ? #23434e : #0d1016;
+        size:13px;radius:12px;
+    }
+}
+export component MusicPage inherits Rectangle {
+    Note {y:0px;x:4px;height:20px;text:"Выбери вид островка во время музыки. Пример вверху меняется вместе с настройками.";font-size:14px;}
+    for name[i] in ["Круг","Волна","Строка","Обычный вид"]: Look {
+        x:i*162px;y:32px;width:154px;height:124px;title:name;baseline:86px;
+        current:Host.prefs.look==i;command:"look";arg:i;
+        if i==0: Disc {x:51px;y:25px;width:52px;height:52px;example:true;}
+        if i==1 || i==2: Rectangle {
+            x:9px;y:29px;width:136px;height:42px;background:#080e18;border-radius:22px;
+            Cover {x:5px;y:5px;width:32px;height:32px;example:true;}
+            if i==1: Wave {x:48px;y:13px;width:24px;height:16px;example:true;}
+            if i==2: Rectangle {
+                x:41px;y:6px;width:51px;height:32px;
+                Label {y:0px;height:16px;font-weight:600;text:"Полюс";font-size:12px;}
+                Note {y:16px;height:14px;text:"Пример";font-size:10px;}
+            }
+            Orbi {x:87px;y:4px;width:46px;height:33px;alive:false;}
+        }
+        if i==3: Orbi {x:47px;y:26px;width:60px;height:44px;alive:false;}
+    }
+    Well {
+        y:169px;height:285px;
+        MusicOption {y:12px;title:"Внутри круга";choices:["Обложка","Винил","Орби"];chosen:Host.prefs.cover;cmd:"cover";available:Host.prefs.look==0;}
+        MusicOption {y:57px;title:"Название в начале";choices:["2 с","4 с","6 с","Выкл."];chosen:Host.prefs.track ? Host.prefs.duration : 3;cmd:"duration";available:Host.prefs.look!=2;}
+        MusicOption {y:102px;title:"Кнопки при наведении";choices:["Показывать","Скрыть"];chosen:Host.prefs.quick ? 0 : 1;cmd:"music-quick";}
+        MusicOption {y:147px;title:"Раскрыть плеер";choices:["0,5 с","0,9 с","1,5 с","По клику"];chosen:Host.prefs.dwell;cmd:"dwell";available:Host.prefs.quick;}
+        MusicOption {y:192px;title:"Название при наведении";choices:["Показывать","Скрыть"];chosen:Host.prefs.look==2 || Host.prefs.hover-title ? 0 : 1;cmd:"hover-title";available:Host.prefs.quick && Host.prefs.look!=2;}
+        MusicOption {y:237px;title:"На паузе";choices:["Обычный вид","Оставить плеер"];chosen:Host.prefs.paused ? 1 : 0;cmd:"paused";available:Host.prefs.look!=3;}
+    }
+    Well {
+        y:466px;height:87px;
+        Icon {x:18px;y:17px;width:22px;height:22px;glyph:"pointer";ink:Host.accent;}
+        Body {x:53px;y:13px;width:570px;height:68px;font-size:14.5px;
+            text:!Host.prefs.quick ? "Компактное управление выключено. Щелчок по Орби откроет чат. Плеер доступен через «Виджеты»." :
+                "Наведи мышь для паузы и смены трека. "+(Host.prefs.dwell==3 ? "Нажми на обложку для полного плеера." :
+                "Задержись над обложкой на "+["0,5 с","0,9 с","1,5 с",""][Host.prefs.dwell]+" для полного плеера.")+" Щелчок по планете откроет чат.";}
+    }
+}
+export component PerformancePage inherits Rectangle {
+    Note {y:0px;x:4px;height:20px;font-size:14px;
+        text:Host.prefs.forced-lite ? "В этой сборке включён Lite. Для смены режима запусти обычный Orbit." :
+            "Сейчас работает "+(Host.prefs.lite ? "Orbit Lite" : "обычный Orbit")+". Изменения применяются сразу.";}
+    for item[i] in [
+        {name:"Автоматически",icon:"pulse",info:"Включать Lite, если доступно меньше 6 ГБ оперативной памяти или у процессора не больше двух логических ядер."},
+        {name:"Lite",icon:"bolt",info:"Статичный Орби, меньше обновлений экрана. Встроенный помощник и команды Linux работают без загрузок."},
+        {name:"Обычный",icon:"spark",info:"Плавные переходы, индикатор звука и доступ к каталогу локальных моделей для чата и работы с приложениями."}
+    ]: Well {
+        property <bool> chosen: Host.prefs.forced-lite ? i==1 : Host.prefs.performance==i;
+        y:38px+i*115px;height:105px;background:chosen ? #143238 : #191d25;
+        Icon {x:18px;y:18px;width:22px;height:22px;glyph:item.icon;ink:parent.chosen ? Host.accent : #abb1bf;}
+        Heading {x:53px;y:12px;width:411px;height:26px;text:item.name;font-size:16px;}
+        Body {x:53px;y:42px;width:400px;height:61px;text:item.info;}
+        Action {x:477px;y:32px;width:144px;height:41px;label:parent.chosen ? "Выбран" : "Выбрать";command:"performance";arg:i;
+            active:!parent.chosen && !Host.prefs.forced-lite;primary:!parent.chosen;current:parent.chosen;radius:13px;}
+    }
+    Well {
+        y:400px;height:144px;
+        Heading {x:18px;y:15px;width:603px;height:27px;text:"Работает без видеокарты";font-size:17px;}
+        Body {x:18px;y:49px;width:598px;height:47px;text:"Встроенная Mini подскажет, как начать, и выполнит короткие команды. Для свободного диалога выбери локальную модель.";}
+        Action {x:17px;y:96px;width:206px;height:34px;label:"Выбрать модель";solid:true;ink:Host.accent;command:"center";radius:12px;}
+    }
+}

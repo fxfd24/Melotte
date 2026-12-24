@@ -1,0 +1,270 @@
+// Orbit 2.2.1, from the palette and metrics in src/Widgets.cs.
+export struct Preferences {
+    view:int, accent:int, scale:int, zoom:int, dock:string, bottom:bool, monitor:int, monitors:int,
+    motion:bool, face:bool, system-motion:bool, performance:int, forced-lite:bool, lite:bool,
+    hover:bool, fullscreen:bool, indicator:bool, pin:bool, auto:bool, private-text:bool,
+    notices:bool, history:bool, learn:bool, updates:bool,
+    quick:bool, look:int, cover:int, duration:int, dwell:int, track:bool, paused:bool, hover-title:bool,
+    city:string, model:string, model-key:string, status:string, release:string,
+}
+export struct TrackView {
+    ready:bool, playing:bool, seek:bool, toggle:bool, previous:bool, next:bool, title:string, artist:string,
+    position:string, length-label:string, progress:float, art:image, has-art:bool,
+    output:string, volume:int, muted:bool, sound:bool,
+}
+export struct TimerView {
+    timer:string, watch:string, running:bool, started:bool, finished:bool, minutes:int, progress:float,
+    stopwatch:bool, watch-started:bool, lap:string,
+}
+export struct RowInfo {
+    title:string, detail:string, value:string, badge:string, selected:bool, available:bool, index:int,
+}
+export struct Dialog {
+    title:string, body:string, confirm:string, cancel:string, options:[string],
+    field:string, hint:string, busy:bool, critical:bool, token:int,
+}
+export global Host {
+    in-out property <Preferences> prefs;
+    in-out property <TrackView> media;
+    in-out property <TimerView> timers;
+    in-out property <Dialog> dialog;
+    in-out property <string> time;
+    in-out property <string> date;
+    in-out property <string> battery;
+    in-out property <string> toast;
+    in-out property <float> lift;
+    in-out property <float> look-x;
+    in-out property <float> look-y;
+    in-out property <float> blink: 1;
+    in-out property <float> beat;
+    in-out property <bool> moving;
+    in-out property <bool> animate;
+    in-out property <bool> thinking;
+    in-out property <bool> xwayland;
+    in-out property <bool> centre;
+    in-out property <bool> tray;
+    in-out property <bool> shield-hotkey;
+    in-out property <string> hotkeys;
+    in-out property <string> notice-status;
+    in-out property <string> download;
+    in-out property <float> download-progress;
+    in-out property <bool> downloading;
+    in-out property <bool> voice-ready;
+    out property <bool> modal: dialog.title != "";
+    out property <color> accent: prefs.accent == 1 ? #bea7ff : prefs.accent == 2 ? #8ae7ae : prefs.accent == 3 ? #ffb57c : #72e6eb;
+    pure callback glyph(string) -> image;
+    callback act(string,int);
+    callback field(string,string);
+    callback mask(float,float,float,float);
+    callback enter(bool,bool);
+}
+export component Label inherits Text {
+    color: #f6f8fd; font-size: 15px; vertical-alignment: center; overflow: elide;
+}
+export component Note inherits Label {
+    color: #abb1bf; font-size: 13px;
+}
+export component Icon inherits Image {
+    in property <string> glyph;
+    in property <color> ink: #f6f8fd;
+    source: Host.glyph(glyph); image-fit: contain; colorize: ink;
+}
+export component Action inherits Rectangle {
+    in property <string> label;
+    in property <string> name: label;
+    in property <string> icon;
+    in property <string> command;
+    in property <int> arg;
+    in property <bool> active: true;
+    in property <bool> solid;
+    in property <bool> primary;
+    in property <bool> start;
+    in property <bool> current;
+    in property <length> size: 14px;
+    in property <length> icon-size: 19px;
+    in property <color> ink: primary ? #09131a : current ? Host.accent : solid || label != "" ? #f6f8fd : #abb1bf;
+    in property <color> icon-ink: ink;
+    in property <length> radius: min(16px, self.height / 2);
+    out property <bool> hovered: hit.has-hover;
+    callback clicked;
+    function activate() {
+        if root.active {
+            if command != "" { Host.act(command, arg); }
+            clicked();
+        }
+    }
+    accessible-role: button;
+    accessible-label: name;
+    accessible-enabled: active;
+    accessible-action-default => { root.activate(); }
+    background: primary ? (hit.pressed ? Host.accent.darker(15%) : Host.accent)
+        : active && hit.pressed ? #414c60 : active && hit.has-hover ? #303746 : current ? #24313d : solid ? #252b35 : transparent;
+    border-radius: radius;
+    border-width: keys.has-focus ? 2px : 0px;
+    border-color: primary ? white : Host.accent;
+    opacity: active ? 1 : 0.53;
+    if root.icon != "": Icon {
+        glyph: root.icon; ink: root.icon-ink;
+        x: root.label == "" ? (parent.width - self.width)/2 : root.start ? 12px : max(6px,(parent.width - self.width - caption.preferred-width - 6px)/2);
+        y: (parent.height - self.height)/2; width: root.icon-size; height: self.width;
+    }
+    caption := Label {
+        x: root.icon == "" ? 5px : root.label == "" ? 0px : root.start ? root.icon-size + 23px : max(root.icon-size + 12px,(parent.width - self.preferred-width + root.icon-size + 6px)/2);
+        width: max(0px,parent.width - self.x - 5px); text: root.label;
+        horizontal-alignment: root.start || root.icon != "" ? left : center;
+        font-size: root.size; color: root.ink; font-weight: 600;
+    }
+    keys := FocusScope {
+        enabled: root.active;
+        property <bool> armed;
+        changed has-focus => { if !self.has-focus {self.armed=false;} }
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " {
+                if !e.repeat { self.armed=true; }
+                return accept;
+            }
+            return reject;
+        }
+        key-released(e) => {
+            if e.text == Key.Return || e.text == " " {
+                if self.armed { self.armed=false; root.activate(); }
+                return accept;
+            }
+            return reject;
+        }
+    }
+    hit := TouchArea {
+        mouse-cursor: root.active ? pointer : not-allowed;
+        clicked => { root.activate(); }
+    }
+}
+export component Orbi inherits Rectangle {
+    in property <bool> alive: true;
+    in property <bool> busy: Host.thinking;
+    property <length> side: min(self.width / 1.4,self.height);
+    accessible-role: image; accessible-label: busy ? "Орби думает" : "Орби";
+    body := Rectangle {
+        width: root.side * 1.4; height: root.side;
+        x: (parent.width - self.width)/2;
+        y: (parent.height - self.height)/2 + (root.alive ? Host.lift * min(2px,root.side * 0.018) : 0px);
+        Image {width:100%;height:100%; source: @image-url("body.svg"); image-fit: contain; }
+        for offset in [-14, 7]: Rectangle {
+            property <length> unit: body.height/100;
+            x: body.width / 2 + offset * self.unit - self.width/2 + (root.alive ? Host.look-x * 3 * self.unit : 0px);
+            y: 0.43 * body.height - self.height/2 + (root.alive ? Host.look-y * 2 * self.unit : 0px);
+            width: self.unit * 6.6;
+            height: max(1px, self.unit * (root.busy ? 7 : 12) * (root.alive ? Host.blink : 1));
+            Rectangle {
+                x: -parent.width; y: -parent.height/2; width: parent.width*3; height: parent.height*2;
+                background: @radial-gradient(circle,#62ffffaa 0%, #62ffff00 70%);
+            }
+            Rectangle {
+                border-radius: min(self.width,self.height)/2;
+                background: @linear-gradient(100deg,#74ddff,#faffff,#5ff6ff);
+            }
+        }
+    }
+}
+export component Drag inherits TouchArea {
+    in property <int> handle;
+    mouse-cursor: handle == 0 ? move : handle == 1 ? ew-resize : handle == 2 ? ns-resize : nwse-resize;
+    pointer-event(e) => {
+        if e.button == PointerEventButton.left {
+            if e.kind == PointerEventKind.down { Host.act("grab",root.handle); }
+            if e.kind == PointerEventKind.up { Host.act("release",root.handle); }
+        }
+        if e.kind == PointerEventKind.cancel { Host.act("cancel-grab",0); }
+    }
+    double-clicked => { if root.handle != 0 { Host.act("format",1); } }
+}
+export component Edit inherits Rectangle {
+    in-out property <string> value <=> input.text;
+    in property <string> hint;
+    in property <string> command;
+    callback submitted(string);
+    callback edited(string);
+    public function take-focus(){input.focus();}
+    background: #0d1016;
+    border-width: 1px; border-color: input.has-focus ? Host.accent : #60708a; border-radius: 12px;
+    if root.value == "": Note { x: 13px; width: parent.width - 22px; text: root.hint; font-size: 14px; }
+    input := TextInput {
+        x: 13px; width: parent.width - 26px; vertical-alignment: center;
+        font-size: 15px; color: white; selection-background-color: #395c78; single-line: true;
+        accessible-label: root.hint;
+        edited => {root.edited(self.text);if root.command!="" {Host.field(root.command,self.text);}}
+        accepted => {root.submitted(self.text);}
+    }
+}
+export component Rail inherits Rectangle {
+    in property <length> total;
+    in-out property <length> offset;
+    visible: total > self.height + 1px;
+    width: 7px;
+    Rectangle {
+        width: touch.has-hover ? 6px : 4px; x: (parent.width - self.width)/2;
+        height: min(root.height,max(18px,root.height * (root.height/max(1px,root.total))));
+        y: -root.offset / max(1px,root.total - root.height) * (root.height - self.height);
+        background: touch.has-hover ? #748194 : #465363; border-radius: 3px;
+    }
+    touch := TouchArea {
+        property <length> start;
+        pointer-event(e) => {if e.kind == PointerEventKind.down {self.start=root.offset;}}
+        moved => {if self.pressed {root.offset=clamp(self.start + (self.pressed-y - self.mouse-y) * (root.total/root.height),root.height - root.total,0px);}}
+    }
+}
+export component Confirm inherits FocusScope {
+    enabled: Host.modal;
+    private property <int> token: Host.dialog.token;
+    changed token => { scroll.viewport-y=0px; }
+    capture-key-pressed(e) => {
+        if e.text == Key.Escape {if !e.repeat {Host.act("cancel",0);}return accept;}
+        if e.text == Key.Return && scope.has-focus && !e.modifiers.shift && Host.dialog.hint == "" {
+            Host.enter(true,e.repeat);return accept;
+        }
+        return reject;
+    }
+    capture-key-released(e) => {
+        if e.text == Key.Return && scope.has-focus && Host.dialog.hint == "" {Host.enter(false,e.repeat);return accept;}
+        return reject;
+    }
+    public function take-focus() {if Host.dialog.hint != "" {field.take-focus();}else{scope.focus();}}
+    scope := FocusScope { focus-on-tab-navigation: false; }
+    Rectangle {background: #030712be; border-radius: 24px; TouchArea {} }
+    card := Rectangle {
+        width: min(parent.width - 24px,Host.centre ? 526px : 496px);
+        height: min(parent.height - 30px, max(202px, 123px + content.preferred-height + (Host.dialog.hint == "" ? 0px : 54px)));
+        x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
+        border-width: 1px; border-color: #465474; border-radius: 21px; background: #181d26;
+        Label { x: 18px; y: 14px; width: parent.width - 32px; height: 29px; text: Host.dialog.title; font-size: 18px; font-weight: 600; }
+        scroll := Flickable {
+            x: 18px; y: 51px; width: parent.width - 36px;
+            height: max(52px,parent.height - 118px - (Host.dialog.hint == "" ? 0px : 54px));
+            viewport-width: self.width; viewport-height: max(self.height,content.preferred-height);
+            content := VerticalLayout {
+                spacing: 7px; width: scroll.width - 6px; height: self.preferred-height;
+                Label {text: Host.dialog.body; wrap: word-wrap; overflow: clip; vertical-alignment: top; font-size: 14.5px; color: #dce5f7; }
+                for label[index] in Host.dialog.options: Action {
+                    height: 42px; label: label; solid: true; radius: 12px; command: "dialog-option"; arg: index;
+                }
+            }
+        }
+        Rail {x: parent.width - 16px; y: scroll.y; height: scroll.height; total: scroll.viewport-height; offset <=> scroll.viewport-y;}
+        field := Edit {
+            x: 18px; y: parent.height - 109px; width: parent.width - 36px; height: 41px;
+            visible: Host.dialog.hint != ""; hint: Host.dialog.hint; value: Host.dialog.field;
+            submitted(s)=>{Host.field("confirm-text",s);}
+        }
+        Action {x: 14px; y: parent.height - 55px; width: Host.dialog.confirm == "" ? parent.width - 28px : (parent.width - 38px)*0.4; height: 41px;
+            label: Host.dialog.cancel; solid:true; command:"cancel"; }
+        if Host.dialog.confirm != "": Action {
+            x: 24px+(parent.width - 38px)*0.4; y: parent.height - 55px; width: (parent.width - 38px)*0.6; height: 41px;
+            label: Host.dialog.confirm; primary:true; active:!Host.dialog.busy;
+            clicked => { if Host.dialog.hint != "" { Host.field("confirm-text",field.value); } else { Host.act("confirm",Host.dialog.token); } }
+        }
+    }
+}
+export component Toast inherits Rectangle {
+    height: label.preferred-height + 16px; background: #273346; border-width: 1px; border-color: #536884; border-radius: 15px;
+    label := Label { x: 12px; width: parent.width - 24px; text: Host.toast; font-size: 13px; wrap: word-wrap; overflow: clip; horizontal-alignment: center; }
+    TouchArea { clicked => {Host.act("toast-hide",0);} }
+}

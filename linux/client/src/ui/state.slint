@@ -1,0 +1,41 @@
+import {RowInfo} from "base.slint";
+
+export struct ModelRow {
+    index:int, name:string, detail:string, fit:string, estimate:string, action:string, selected:bool,
+    viable:bool, present:bool, recommended:bool, ready:bool,
+}
+export struct Story {
+    title:string, subtitle:string, headline:string, text:string, example:string, count:int, number:int,
+    date:string, version:string, available:bool, fetched:bool, status:string, channel:string,
+    installed:bool, display:image, art:bool, alt:string, zoom:bool, skipped:bool, animated:bool, paused:bool,
+}
+export struct ShieldView {
+    active:bool, lost:bool, paused:bool, all:bool, output:bool, manual:int,
+    name:string, message:string, valid:bool, masked:image, ratio:float, available:bool,
+}
+export global Desk {
+    in-out property <int> section;
+    in-out property <string> hardware;
+    in-out property <string> space;
+    in-out property <string> search;
+    in-out property <int> filter;
+    in-out property <int> page;
+    in-out property <int> pages;
+    in-out property <int> count;
+    in-out property <[ModelRow]> models;
+    in-out property <string> skill-status;
+    in-out property <[RowInfo]> skills;
+    in-out property <string> weather-hint;
+    in-out property <string> query;
+    in-out property <bool> fetching;
+    in-out property <[string]> matches;
+    in-out property <Story> news;
+    in-out property <ShieldView> shield;
+}
+export component Well inherits Rectangle {background:#191d25;border-radius:17px;}
+export component Heading inherits Text {
+    font-weight:600;font-size:18px;color:#f6f8fd;vertical-alignment:center;overflow:elide;
+}
+export component Body inherits Text {
+    font-size:14px;color:#b1bbcc;vertical-alignment:top;overflow:elide;wrap:word-wrap;
+}

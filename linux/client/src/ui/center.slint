@@ -1,0 +1,70 @@
+import {Updates,About} from "information.slint";
+import {ShieldPage} from "shield.slint";
+import {Appearance,MusicPage,PerformancePage} from "appearance.slint";
+import {Host,Action,Label,Note,Drag,Confirm,Toast} from "base.slint";
+import {Desk,Heading} from "state.slint";
+import {Models,Skills} from "library.slint";
+
+export component Center inherits Window {
+    default-font-family:"Liberation Sans";
+    title:"Orbit — Настройки";no-frame:true;background:transparent;
+    icon:@image-url("../orbi.svg");
+    preferred-width:890px;preferred-height:656px;
+    public function focus-ui(){if Host.modal {review.take-focus();}else{content.focus();}}
+    property <[{title:string,icon:string,top:length}]> nav:[
+        {title:"Модели",icon:"pulse",top:107px},
+        {title:"Навыки",icon:"spark",top:155px},
+        {title:"Защита эфира",icon:"shield",top:203px},
+        {title:"Внешний вид",icon:"grid",top:299px},
+        {title:"Музыка",icon:"music",top:347px},
+        {title:"Режим работы",icon:"bolt",top:395px},
+        {title:"Обновления",icon:"drop",top:443px},
+        {title:"Об Orbit",icon:"info",top:489px}
+    ];
+    Rectangle {
+        background:#11151d;border-radius:23px;border-width:1px;border-color:#4a5266;
+        Rectangle {x:198px;y:7px;width:685px;height:642px;background:#0d1016;border-radius:20px;}
+        content := FocusScope {
+            enabled:!Host.modal;
+            capture-key-pressed(e)=>{
+                if e.text==Key.Escape {if !e.repeat {Host.act("close-center",0);}return accept;}
+                if Desk.section==6 && (e.text==Key.LeftArrow || e.text==Key.RightArrow) {
+                    Host.act("story",e.text==Key.LeftArrow ? -1 : 1);return accept;
+                }
+                return reject;
+            }
+            Image {x:21px;y:19px;width:40px;height:36px;source:@image-url("../orbi.svg");image-fit:contain;}
+            Heading {x:66px;y:20px;width:110px;height:32px;text:"Orbit";font-size:23px;}
+            Note {x:24px;y:82px;width:150px;height:19px;text:"Орби";}
+            Note {x:24px;y:274px;width:151px;height:19px;text:"Островок";}
+            for item[i] in root.nav: Action {
+                x:14px;y:item.top;width:169px;height:44px;
+                label:item.title;icon:item.icon;icon-size:20px;icon-ink:Host.accent;ink:#f6f8fd;current:Desk.section==i;
+                command:"center";arg:i;start:true;radius:13px;
+            }
+            Rectangle {x:21px;y:535px;width:156px;height:1px;background:#293243;}
+            Action {x:15px;y:555px;width:167px;height:42px;solid:true;label:"Чат с Орби";command:"chat";radius:14px;}
+            Note {x:23px;y:607px;width:155px;height:20px;text:(Host.prefs.lite ? "Orbit Lite    " : "Orbit    ")+Host.prefs.release;}
+            Heading {x:220px;y:21px;width:555px;height:37px;text:root.nav[Desk.section].title;font-size:25px;}
+            TouchArea {x:0px;y:0px;
+                width:791px;height:62px;mouse-cursor:move;
+                pointer-event(e)=>{if e.button==PointerEventButton.left && e.kind==PointerEventKind.down {Host.act("move-center",0);}}
+            }
+            Action {x:797px;y:16px;width:36px;height:36px;icon:"minus";name:"Свернуть";command:"min-center";}
+            Action {x:835px;y:16px;width:36px;height:36px;icon:"close";name:"Закрыть";command:"close-center";}
+            Rectangle {
+                x:217px;y:67px;width:640px;height:562px;
+                if Desk.section==0: Models {}
+                if Desk.section==1: Skills {}
+                if Desk.section==2: ShieldPage {}
+                if Desk.section==3: Appearance {}
+                if Desk.section==4: MusicPage {}
+                if Desk.section==5: PerformancePage {}
+                if Desk.section==6: Updates {}
+                if Desk.section==7: About {}
+            }
+        }
+        review := Confirm {visible:Host.modal;}
+        if Host.toast!="": Toast {x:216px;y:parent.height - self.height - 18px;width:637px;}
+    }
+}

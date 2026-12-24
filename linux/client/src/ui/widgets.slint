@@ -1,0 +1,273 @@
+// Panel.cs and Extras.cs. All button commands originate in this file, never in media metadata.
+import {Host,Action,Drag,Label,Note,Icon,Orbi,Rail} from "base.slint";
+
+export global Dash {
+    in-out property <int> tab;
+    in-out property <bool> watch;
+    in-out property <[string]> files;
+    in-out property <string> uptime;
+    in-out property <string> memory;
+    in-out property <string> threads;
+    in-out property <int> cpu;
+    in-out property <int> ram;
+    in-out property <int> kind;
+    in-out property <string> headline;
+    in-out property <string> subtitle;
+    in-out property <string> symbol;
+    in-out property <float> hold;
+    in-out property <bool> allow-quick;
+    in-out property <bool> alarm;
+    in-out property <string> weather;
+    in-out property <string> degrees;
+}
+export component Cover inherits Rectangle {
+    in property <bool> example;
+    border-radius: 12px; clip: true;
+    background: #162238;
+    if root.example: Image {
+        x:-parent.height*172/130;y:0px;width:parent.height*360/130;height:100%;
+        source:@image-url("night.svg");image-fit:contain;
+    }
+    if !root.example && Host.media.has-art: Image {width:100%;height:100%;source:Host.media.art;image-fit:cover;}
+    if !root.example && !Host.media.has-art: Orbi {alive:false;}
+}
+export component Wave inherits Rectangle {
+    in property <bool> example;
+    for bar[i] in [0.52,0.87,0.65,1,0.36]: Rectangle {
+        width:parent.width/8; x: i * (parent.width - self.width)/4;
+        height:max(2px,parent.height * (root.example ? bar : !Host.media.playing ? 0.18 :
+            Host.animate ? 0.62+0.38*sin(360deg*Host.beat+103deg*i) : bar));
+        y:(parent.height - self.height)/2;
+        border-radius:2px;background:Host.accent;
+    }
+}
+export component Gauge inherits Rectangle {
+    in property <float> fraction;
+    in property <length> stroke: 5px;
+    in property <color> ink: Host.accent;
+    in property <color> base: #303541;
+    border-width:stroke;border-color:base;border-radius:self.width/2;
+    if root.fraction>0: Path {
+        x:root.stroke/2;y:root.stroke/2;
+        width:root.width - root.stroke;height:root.height - root.stroke;
+        stroke-width:root.stroke;stroke:root.ink;viewbox-width:100;viewbox-height:100;
+        property <angle> end: min(0.9998,root.fraction)*360deg;
+        MoveTo {x:50;y:0;}
+        ArcTo { radius-x:50;radius-y:50;x:50+50*sin(end);y:50-50*cos(end);large-arc:root.fraction>0.5;sweep:true; }
+    }
+}
+component Level inherits FocusScope {
+    in property <float> fraction;
+    in property <bool> seek;
+    in property <bool> available;
+    private property <float> value: touch.pressed ? clamp(touch.mouse-x/self.width,0,1) : fraction;
+    private property <float> limit: seek ? 10000 : 100;
+    enabled:available;accessible-role:slider;accessible-value-minimum:0;accessible-value-maximum:100;
+    accessible-value:round(value*100);accessible-label:seek ? "Перемотка" : "Громкость";
+    key-pressed(e)=>{
+        if e.text==Key.LeftArrow || e.text==Key.RightArrow {
+            Host.act(root.seek ? "seek" : "volume",round(clamp(root.fraction+(e.text==Key.LeftArrow ? -0.02 : 0.02),0,1)*root.limit));
+            return accept;
+        }
+        return reject;
+    }
+    Rectangle {
+        height:root.has-focus ? 7px : 5px; y:(parent.height - self.height)/2;
+        background:root.seek ? #171a20 : #292d36;border-radius:4px;
+        Rectangle {x:0px;width:parent.width * root.value; border-radius:parent.border-radius;
+            background:root.seek ? #d6dfec86 : Host.accent;}
+        if (!root.seek||touch.has-hover||root.has-focus)&&root.available: Rectangle {
+            x:parent.width * root.value - self.width/2;y:(parent.height - self.height)/2;
+            height: touch.has-hover ? 12px : 9px;width:self.height;border-radius:self.height/2;background:#f6f8fd;
+        }
+    }
+    touch := TouchArea {
+        enabled:root.available; mouse-cursor:pointer;
+        pointer-event(e)=>{
+            if root.seek && e.button==PointerEventButton.left && e.kind==PointerEventKind.down {Host.act("begin-seek",0);}
+            if e.button==PointerEventButton.left && e.kind==PointerEventKind.up {
+                Host.act(root.seek ? "seek" : "volume",round(clamp(self.mouse-x/self.width,0,1)*root.limit));
+            }
+        }
+    }
+}
+component Player inherits Rectangle {
+    Cover {y:0px;x:3px;width:66px;height:66px;border-radius:14px;}
+    Label {x:84px;y:7px;width:231px;height:25px;text:Host.media.title;font-size:18px;font-weight:600;}
+    Note {x:84px;y:34px;width:233px;height:21px;text:Host.media.artist;font-size:14px;}
+    Action {x:319px;y:-2px;width:38px;height:38px;icon:"gear";name:"Музыка в свёрнутом островке";icon-size:17px;command:"center";arg:4;}
+    Wave {x:326px;y:36px;width:25px;height:23px;}
+    Note {x:2px;y:69px;width:45px;height:24px;text:Host.media.position;font-size:11.5px;}
+    Level {x:48px;y:67px;width:263px;height:28px;fraction:Host.media.progress;seek:true;available:Host.media.seek;}
+    Note {x:313px;y:69px;width:45px;height:24px;text:Host.media.length-label;font-size:11.5px;horizontal-alignment:right;}
+    Action {x:81px;y:109px;width:48px;height:48px;icon:"prev";ink:white;icon-size:23px;command:"media";arg:-1;active:Host.media.previous;name:"Предыдущий трек";}
+    Action {x:151px;y:104px;width:58px;height:58px;radius:29px;icon:Host.media.playing ? "pause" : "play";primary:true;icon-size:25px;command:"media";active:Host.media.toggle;name:Host.media.playing ? "Пауза" : "Воспроизвести";}
+    Action {x:231px;y:109px;width:48px;height:48px;icon:"next";ink:white;icon-size:23px;command:"media";arg:1;active:Host.media.next;name:"Следующий трек";}
+}
+component Clocks inherits Rectangle {
+    property <string> readout: Dash.watch ? Host.timers.watch : Host.timers.timer;
+    property <bool> running: Dash.watch ? Host.timers.stopwatch : Host.timers.running;
+    Rectangle {y:0px;
+        height:130px;
+        Rectangle {
+            border-radius:20px;clip:true;
+            Image {width:100%;height:100%;source:@image-url("night.svg");image-fit:cover;}
+        }
+        Action {x:12px;y:12px;width:76px;height:29px;label:"Таймер";solid:!Dash.watch;command:"clock";}
+        Action {x:91px;y:12px;width:104px;height:29px;label:"Секундомер";solid:Dash.watch;command:"clock";arg:1;}
+        Label {x:16px;y:39px;width:253px;height:74px;text:root.readout;font-weight:600;
+            font-size:root.readout.character-count>9 ? 34px : root.readout.character-count>5 ? 43px : 51px;}
+        Action {x:282px;y:48px;width:57px;height:57px;radius:29px;primary:true;icon-size:25px;
+            icon:root.running ? "pause" : "play";name:root.running ? "Пауза" : "Запустить";command:"start-time";}
+        Rectangle {x:20px;y:115px;width:319px;height:2px;background:#f2faff49;
+            if !Dash.watch: Rectangle {x:0px;width:parent.width*Host.timers.progress;background:Host.accent;}
+        }
+    }
+    if !Dash.watch: Rectangle {
+        y:139px;height:32px;
+        Action {x:0px;width:32px;icon:"minus";name:"Убавить минуту";solid:true;command:"adjust";arg:-1;}
+        for minutes[i] in [5,15,25,45]: Action {x:38px+i*62px;width:56px;solid:true;
+            current:Host.timers.minutes==minutes;label:minutes;name:minutes+" мин";command:"preset";arg:minutes;}
+        Action {x:286px;width:32px;icon:"plus";name:"Добавить минуту";solid:true;command:"adjust";arg:1;}
+    }
+    if Dash.watch: Rectangle {y:139px;height:32px;
+        Note {x:5px;width:183px;font-size:14px;text:Host.timers.lap=="" ? "Первый круг" : Host.timers.lap;}
+        Action {x:192px;width:125px;solid:true;active:Host.timers.stopwatch;label:"Круг";command:"lap";}
+    }
+    Action {x:328px;y:139px;width:32px;height:32px;icon:"reset";name:"Сбросить";solid:true;command:"reset-time";}
+}
+component Files inherits Rectangle {
+    if Dash.files.length==0: Rectangle {
+        background:#181b22;border-radius:18px;border-width:1px;border-color:#262c36;
+        Icon {x:164px;y:19px;width:33px;height:33px;glyph:"drop";ink:Host.accent;}
+        Label {y:61px;height:23px;horizontal-alignment:center;text:"Перетащи файлы на островок";font-size:17px;font-weight:600;}
+        Note {y:88px;height:19px;horizontal-alignment:center;text:"На полке останутся только ссылки";}
+        Action {x:97px;y:119px;width:166px;height:38px;primary:true;label:"Выбрать файлы";command:"pick-files";}
+    }
+    if Dash.files.length>0: Rectangle {
+        Label {x:5px;y:3px;width:194px;height:26px;text:"На полке  ·  "+Dash.files.length+" / 30";font-weight:600;}
+        Action {y:0px;x:212px;width:105px;height:32px;label:"Очистить";solid:true;command:"clear-files";}
+        Action {y:0px;x:326px;width:32px;height:32px;icon:"plus";primary:true;name:"Добавить файлы";command:"pick-files";active:Dash.files.length<30;}
+        list := Flickable {y:42px;height:130px;viewport-width:self.width;viewport-height:Dash.files.length*45px - 5px;
+            for file[i] in Dash.files: Rectangle {x:0px;
+                y:i*45px;height:40px;width:list.width - (Dash.files.length>3 ? 10px : 0px);
+                background:hit.has-hover ? #283141 : #181b22;border-radius:12px;
+                Icon {x:11px;y:11px;width:18px;height:18px;glyph:"file";ink:Host.accent;}
+                Label {x:40px;width:parent.width - 80px;text:file;font-size:14px;}
+                keys := FocusScope {x:0px;
+                    width:parent.width - 41px;accessible-role:button;accessible-label:"Показать в папке · "+file;
+                    key-pressed(e)=>{if e.text==Key.Return && !e.repeat {Host.act("reveal",i);return accept;}return reject;}
+                    Rectangle {border-radius:11px;border-color:Host.accent;border-width:keys.has-focus ? 1px : 0px;}
+                }
+                hit := TouchArea {x:0px;width:parent.width - 41px;mouse-cursor:grab;
+                    pointer-event(e)=>{if e.kind==PointerEventKind.down && e.button==PointerEventButton.left {Host.act("drag-file",i);}}
+                }
+                Action {x:parent.width - 40px;y:2px;width:36px;height:36px;icon:"close";name:"Убрать с полки";command:"remove-file";arg:i;}
+            }
+        }
+        Rail {x:353px;y:42px;height:130px;total:list.viewport-height;offset <=> list.viewport-y;}
+    }
+}
+component SystemInfo inherits Rectangle {
+    Rectangle {y:0px;
+        height:94px;background:#181b22;border-radius:20px;
+        Rectangle {x:179px;y:21px;width:1px;height:52px;background:#282c36;}
+        for item[i] in [
+            {name:"Процессор",desc:Dash.threads,value:Dash.cpu,ink:Host.accent},
+            {name:"Память",desc:Dash.memory,value:Dash.ram,ink:#bea7ff}
+        ]: Rectangle {
+            x:i*179px;width:178px;
+            Gauge {x:14px;y:16px;width:62px;height:62px;ink:item.ink;fraction:item.value/100;
+                Label {text:item.value<0 ? "—" : item.value+"%";horizontal-alignment:center;font-weight:600;}
+            }
+            Label {x:85px;y:25px;width:92px;height:22px;text:item.name;font-weight:600;font-size:14px;}
+            Note {x:85px;y:48px;width:92px;height:20px;text:item.desc;font-size:12px;}
+        }
+    }
+    for entry[i] in [{name:"После запуска",icon:"power",value:Dash.uptime},{name:"Вывод звука",icon:"volume",value:Host.media.output}]: Rectangle {
+        y:101px+i*35px;height:33px;
+        Icon {x:6px;y:8px;width:17px;height:17px;glyph:entry.icon;ink:#abb1bf;}
+        Note {x:32px;width:130px;text:entry.name;font-size:14px;}
+        Label {x:163px;width:191px;text:entry.value;horizontal-alignment:right;font-weight:600;font-size:14px;}
+    }
+}
+component Work inherits Rectangle {
+    if Dash.tab==0: Player {y:0px;height:172px;}
+    if Dash.tab==1: Clocks {y:0px;height:172px;}
+    if Dash.tab==2: Files {y:0px;height:172px;}
+    if Dash.tab==3: SystemInfo {y:0px;height:172px;}
+    Action {x:-3px;y:176px;width:36px;height:36px;icon:Host.media.muted ? "mute" : "volume";name:Host.media.muted ? "Включить звук" : "Отключить звук";
+        command:"mute";ink:white;active:Host.media.sound;}
+    Level {x:42px;y:181px;width:264px;height:26px;available:Host.media.sound;fraction:Host.media.volume/100;}
+    Note {x:310px;y:182px;width:46px;height:24px;text:Host.media.sound ? Host.media.volume+"%" : "—";horizontal-alignment:right;font-size:14px;}
+    Rectangle {
+        y:220px;height:43px;background:#181b22;border-radius:21px;
+        for tab[i] in [{name:"Плеер",icon:"music"},{name:"Время",icon:"timer"},{name:"Файлы",icon:"folder"},{name:"Система",icon:"pulse"}]: Action {
+            x:4px+i*86px;y:4px;width:i==3 ? 94px : 86px;height:35px;current:Dash.tab==i;icon-size:16px;size:13px;
+            label:tab.name;icon:tab.icon;ink:self.current ? Host.accent : #abb1bf;command:"widget";arg:i;
+        }
+    }
+}
+component Options inherits Rectangle {
+    Action {x:0px;y:0px;width:32px;height:32px;icon:"back";command:"chat";name:"Назад в чат";}
+    Label {y:0px;x:40px;width:122px;height:32px;font-size:18px;font-weight:600;text:"Настройки";}
+    Action {x:155px;y:1px;width:63px;height:30px;size:13px;label:Host.prefs.lite ? "Lite" : "Режим";solid:true;command:"center";arg:5;}
+    for ink[i] in [#72e6eb,#bea7ff,#8ae7ae,#ffb57c]: Action {
+        x:226px+i*35px;y:1px;width:29px;height:29px;
+        background:ink;icon:Host.prefs.accent==i ? "check" : "";icon-ink:#090f16;
+        name:["Бирюза","Сирень","Мята","Персик"][i];command:"accent";arg:i;
+    }
+    Rectangle {
+        y:43px;height:87px;background:#181b22;border-radius:16px;
+        Label {x:13px;y:8px;width:106px;height:28px;text:"Масштаб";font-size:14px;}
+        for scale[i] in [85,100,115]: Action {x:136px+i*70px;y:7px;width:68px;height:31px;label:scale+"%";
+            current:scale==Host.prefs.scale;command:"scale";arg:scale;}
+        Label {x:13px;y:48px;width:105px;height:30px;text:"Положение";font-size:14px;}
+        Action {x:126px;y:48px;width:107px;height:30px;solid:true;label:Host.prefs.dock;command:"dock";size:13px;}
+        Action {x:238px;y:48px;width:110px;height:30px;solid:true;label:"Экран "+(Host.prefs.monitor+1);command:"monitor";size:13px;}
+    }
+    for item[i] in [
+        {label:"При наведении",on:Host.prefs.hover,cmd:"hover"},
+        {label:"Анимации",on:Host.prefs.motion&&!Host.prefs.lite,cmd:"motion"},
+        {label:"Громкость",on:Host.prefs.indicator,cmd:"show-volume"},
+        {label:"Новый трек",on:Host.prefs.track,cmd:"track"},
+        {label:"Автозапуск",on:Host.prefs.auto,cmd:"auto"},
+        {label:"Скрыть в игре",on:Host.prefs.fullscreen,cmd:"fullscreen"}
+    ]: Action {
+        x:mod(i,2)*183px;y:137px+floor(i/2)*41px;width:177px;height:38px;
+        name:item.label+(item.on ? " · Вкл" : " · Выкл");command:item.cmd;
+        Label {x:6px;width:122px;font-size:13px;text:item.label;}
+        Rectangle {x:130px;y:9px;width:35px;height:20px;border-radius:10px;background:item.on ? Host.accent : #343b48;
+            Rectangle {x:item.on ? 17px : 3px;y:3px;width:14px;height:14px;border-radius:7px;background:item.on ? #0b1017 : white;}
+        }
+    }
+    Rectangle {
+        y:267px;height:84px;background:#181b22;border-radius:16px;
+        Label {x:13px;y:7px;width:178px;height:31px;text:"Уведомления GNOME";font-size:14px;}
+        Action {x:195px;y:7px;width:153px;height:31px;label:Host.notice-status;solid:true;current:Host.prefs.notices;command:"notifications";}
+        Action {x:6px;y:42px;width:348px;height:34px;label:Host.prefs.private-text ? "Текст сообщений скрыт" : "Показывать текст сообщений";ink:#abb1bf;command:"private";}
+    }
+    Action {x:0px;y:360px;width:90px;height:34px;label:"Вид";current:true;command:"center";arg:3;}
+    Action {x:96px;y:360px;width:83px;height:34px;label:"Модели";solid:true;command:"center";}
+    Action {x:185px;y:360px;width:104px;height:34px;label:"Обновления";solid:true;command:"center";arg:6;}
+    Action {x:295px;y:360px;width:65px;height:34px;label:"Выйти";solid:true;command:"quit";}
+    Note {x:6px;y:401px;width:348px;height:20px;text:Host.hotkeys;}
+}
+export component Panel inherits FocusScope {
+    in property <bool> options;
+    public function take-focus(){self.focus();}
+    Rectangle {
+        x:16px;y:11px;width:362px;height:36px;
+        Drag {}
+        Action {x:-3px;y:1px;width:34px;height:34px;icon:Host.prefs.bottom ? "down" : "up";name:"Свернуть · Esc";command:"fold";}
+        Label {x:38px;width:57px;font-size:18px;font-weight:600;text:Host.time;}
+        Note {x:96px;width:81px;text:Host.date;}
+        Label {x:174px;width:52px;font-size:13px;color:Host.accent;horizontal-alignment:right;text:Host.battery;}
+        Action {x:235px;y:1px;width:34px;height:34px;icon:"pin";name:"Закрепить панель";current:Host.prefs.pin;command:"pin";}
+        Action {x:272px;y:1px;width:34px;height:34px;icon:"gear";name:"Настройки";current:root.options;command:"options";}
+        Orbi {x:312px;y:-2px;width:52px;height:40px;}
+        Drag {x:312px;y:-2px;width:52px;height:40px;handle:4;}
+    }
+    if !root.options: Work {x:17px;y:56px;width:360px;height:260px;}
+    if root.options: Options {x:17px;y:54px;width:360px;height:424px;}
+}

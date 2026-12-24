@@ -1,0 +1,45 @@
+import {Output,Glass} from "ui/shield.slint";
+export {Output,Glass}
+import {Desk,ShieldView,Story,ModelRow} from "ui/state.slint";
+import {Center} from "ui/center.slint";
+export {Desk,ShieldView,Story,ModelRow,Center}
+import {Panel,Dash} from "ui/widgets.slint";
+import {Compact} from "ui/compact.slint";
+import {ChatPanel} from "ui/chat.slint";
+import {Talk,MessageView,Paragraph} from "ui/conversation.slint";
+import {Host,Preferences,TrackView,TimerView,RowInfo,Dialog,Confirm,Label,Action,Orbi,Drag,Icon,Toast} from "ui/base.slint";
+export {Dash,Talk,MessageView,Paragraph,Host,Preferences,TrackView,TimerView,RowInfo,Dialog}
+
+export component Orbit inherits Window {
+    default-font-family:"Liberation Sans";
+    title:"Orbit";no-frame:true;always-on-top:true;background:transparent;
+    icon:@image-url("orbi.svg");
+    preferred-width:394px;preferred-height:604px;
+    in property <int> page;
+    public function focus-ui() {
+        if Host.modal {review.take-focus();}
+        else if page==1 {chat.take-focus();}
+        else if page==0 {compact.focus();}
+        else {panel.take-focus();}
+    }
+    public function bottom(){chat.bottom();}
+    public pure function following()->bool{return chat.following();}
+    Rectangle {
+        background:#090a0e;border-color:#393c44;border-width:1px;
+        border-radius:root.page==0 ? self.height/2 : 33px;
+        keymap := FocusScope {
+            enabled:!Host.modal;
+            capture-key-pressed(e)=>{
+                if e.text==Key.Escape {if !e.repeat {Host.act("escape",0);}return accept;}
+                return reject;
+            }
+            compact := Compact {visible:root.page==0;enabled:root.page==0;}
+            chat := ChatPanel {visible:root.page==1;enabled:root.page==1;}
+            panel := Panel {visible:root.page>1;enabled:root.page>1;options:root.page==3;}
+        }
+        review := Confirm {visible:Host.modal;}
+        if Host.toast!="" && root.page!=0: Toast {
+            x:17px;width:parent.width - 34px;y:max(6px,parent.height - self.height - (root.page==1 && !Host.modal ? 145px : 19px));
+        }
+    }
+}

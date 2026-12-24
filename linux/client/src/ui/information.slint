@@ -1,0 +1,82 @@
+import {Host,Label,Note,Icon,Action,Orbi,Rail} from "base.slint";
+import {Desk,Heading,Body,Well} from "state.slint";
+import {Download} from "library.slint";
+
+component Illustration inherits Well {
+    if Desk.news.art: Image {
+        x:6px;y:6px;width:parent.width - 12px;height:parent.height - 12px;
+        source:Desk.news.display;image-fit:contain;accessible-role:image;accessible-label:Desk.news.alt;
+    }
+    if !Desk.news.art: Body {x:23px;y:23px;width:parent.width - 46px;height:parent.height - 46px;text:Desk.news.alt;}
+    TouchArea {mouse-cursor:pointer;clicked=>{Host.act("story-zoom",0);}}
+}
+export component Updates inherits Rectangle {
+    Note {y:0px;x:4px;height:20px;text:Desk.news.channel;font-size:14px;}
+    if !Desk.news.zoom: Rectangle {
+        Well {
+            y:34px;height:78px;
+            Label {x:16px;y:11px;width:397px;height:24px;text:Desk.news.status;font-weight:600;}
+            Note {x:16px;y:36px;width:394px;height:27px;text:Desk.news.available ? "Описание выпуска подписано разработчиком" : "Установку всегда запускаешь ты";}
+            Action {x:419px;y:18px;width:202px;height:41px;label:Desk.news.available ? (Desk.news.fetched ? (Desk.news.installed ? "Установить" : "Сохранить как…") : "Скачать") : "Проверить";
+                command:Desk.news.available ? "update" : "check";primary:true;active:!Host.downloading;radius:13px;}
+        }
+        Heading {x:3px;y:126px;width:516px;height:32px;text:"Orbit "+Desk.news.version+"  /  "+Desk.news.title;font-size:18px;}
+        Note {x:520px;y:126px;width:118px;height:32px;text:Desk.news.date;horizontal-alignment:right;}
+        Illustration {x:0px;y:169px;width:301px;height:225px;}
+        info := Flickable {
+            x:320px;y:167px;width:318px;height:289px;viewport-width:self.width;viewport-height:column.preferred-height;
+            column := VerticalLayout {
+                width:302px;height:self.preferred-height;spacing:10px;
+                Heading {text:Desk.news.headline;wrap:word-wrap;overflow:clip;font-size:17px;}
+                Body {text:Desk.news.text;overflow:clip;}
+                Body {text:Desk.news.example;overflow:clip;color:#98c4da;}
+            }
+        }
+        Rail {x:632px;y:167px;height:289px;total:info.viewport-height;offset<=>info.viewport-y;}
+        Action {x:0px;y:409px;width:42px;height:38px;icon:"back";solid:true;name:"Назад";command:"story";arg:-1;active:Desk.news.count>1;radius:11px;}
+        Label {x:49px;y:409px;width:72px;height:38px;text:(Desk.news.number+1)+" / "+Desk.news.count;horizontal-alignment:center;}
+        Action {x:135px;y:409px;width:166px;height:38px;label:Desk.news.count>1 ? "Дальше" : "Увеличить";
+            command:Desk.news.count>1 ? "story" : "story-zoom";arg:1;solid:true;radius:12px;}
+        if Host.downloading: Download {y:477px;height:43px;}
+        if !Host.downloading: Rectangle {y:479px;height:39px;
+            Action {x:0px;width:208px;label:Host.prefs.updates ? "Автопроверка вкл." : "Автопроверка выкл.";solid:true;current:Host.prefs.updates;command:"auto-updates";radius:12px;}
+            if Desk.news.available: Action {x:219px;width:212px;label:Desk.news.skipped ? "Напоминать снова" : "Пропустить выпуск";solid:true;command:"skip";radius:12px;}
+            Action {x:444px;width:196px;label:"Открыть в блоге";ink:Host.accent;solid:true;command:"blog";radius:12px;}
+        }
+        if Desk.news.available: Action {x:0px;y:526px;width:208px;height:32px;label:"Проверить ещё раз";command:"check";active:!Host.downloading;size:13px;}
+        Note {x:215px;y:525px;width:423px;height:34px;text:Desk.news.installed ? "Установка для этого пользователя" : "Переносная версия   ·   без установки";horizontal-alignment:right;}
+    }
+    if Desk.news.zoom: Rectangle {
+        Illustration {y:31px;height:461px;}
+        Action {x:0px;y:512px;width:42px;height:40px;icon:"back";name:"Назад";solid:true;command:"story";arg:-1;active:Desk.news.count>1;}
+        Action {x:52px;y:512px;width:150px;height:40px;label:"Дальше";solid:true;command:"story";arg:1;active:Desk.news.count>1;}
+        if Desk.news.animated: Action {x:211px;y:512px;width:171px;height:40px;label:Desk.news.paused ? "Продолжить" : "Пауза";command:"story-pause";solid:true;}
+        Action {x:409px;y:512px;width:230px;height:40px;label:"К описанию";primary:true;command:"story-zoom";}
+    }
+}
+export component About inherits Rectangle {
+    Note {y:0px;x:4px;height:20px;text:"© 2026 fxfd24   ·   Orbit "+Host.prefs.release+"   ·   Linux x64";font-size:14px;}
+    Well {
+        y:36px;height:149px;
+        Orbi {x:14px;y:20px;width:65px;height:47px;}
+        Heading {x:92px;y:13px;width:526px;height:28px;text:"Орби на твоём компьютере";}
+        Body {x:92px;y:45px;width:521px;height:49px;text:"Orbit Mini встроена в приложение. Модели для свободного чата и распознавания речи загружаются по твоему выбору.";}
+        Action {x:92px;y:96px;width:189px;height:36px;label:"Сайт и блог";primary:true;command:"link";arg:0;radius:12px;}
+        Action {x:293px;y:96px;width:171px;height:36px;label:"Проект на GitHub";solid:true;command:"link";arg:1;radius:12px;}
+    }
+    Well {
+        y:199px;height:164px;
+        Heading {x:19px;y:14px;width:595px;height:28px;text:"Приватность";}
+        Body {x:19px;y:48px;width:600px;height:62px;text:"Чаты остаются на этом ПК. По умолчанию переписка хранится в памяти до выхода. Для управления программами включи «Действия» и подтверди задачу. Доступ можно остановить в любой момент.";}
+        Action {x:19px;y:113px;width:216px;height:36px;label:"Как защищены данные";solid:true;command:"link";arg:2;radius:12px;}
+        Action {x:246px;y:113px;width:205px;height:36px;label:"Сообщить об уязвимости";solid:true;command:"link";arg:3;radius:12px;size:13px;}
+    }
+    Well {
+        y:377px;height:185px;
+        Heading {x:19px;y:13px;width:585px;height:28px;text:"Компоненты и лицензии";}
+        Body {x:19px;y:47px;width:595px;height:80px;text:"У каждой модели свои условия. Их можно открыть в каталоге перед загрузкой. Клиент Linux использует Rust, Slint, llama.cpp, Vosk и Tesseract. Погода по выбору города использует данные Open-Meteo и GeoNames.";}
+        Action {x:19px;y:135px;width:212px;height:36px;label:"Условия и источники";solid:true;command:"link";arg:4;radius:12px;}
+        Action {x:244px;y:135px;width:153px;height:36px;label:"Open-Meteo";solid:true;command:"link";arg:5;radius:12px;}
+        Action {x:410px;y:135px;width:142px;height:36px;label:"GeoNames";solid:true;command:"link";arg:6;radius:12px;}
+    }
+}

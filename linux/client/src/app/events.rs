@@ -1,0 +1,421 @@
+use super::*;
+use slint::{
+    CloseRequestResponse,
+    winit_030::{
+        EventResult,
+        winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent},
+    },
+};
+use std::{cell::Cell, rc::Weak};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Place {
+    Island,
+    Center,
+    Output,
+}
+#[derive(Debug)]
+pub(super) enum Signal {
+    Act(Place, i32, String, i32),
+    Field(Place, i32, String, String),
+    Enter(Place, i32, bool, bool),
+    Mask(f32, f32, f32, f32),
+    Focus(Place, bool),
+    Close(Place),
+    Mapped(Place),
+    Pointer(bool),
+    Middle,
+    Right,
+    Left,
+    Wheel(i8, bool),
+    Tools,
+    Drop(PathBuf),
+    Dpi(f32),
+}
+#[derive(Clone)]
+pub(super) struct Dispatch {
+    send: mpsc::Sender<Signal>,
+    pending: Rc<Cell<bool>>,
+    state: Rc<RefCell<Weak<RefCell<App>>>>,
+    token: Rc<Cell<i32>>,
+}
+impl Dispatch {
+    pub fn new() -> (Self, mpsc::Receiver<Signal>) {
+        let (send, rx) = mpsc::channel();
+        (
+            Self {
+                send,
+                pending: Rc::default(),
+                state: Rc::default(),
+                token: Rc::default(),
+            },
+            rx,
+        )
+    }
+    pub fn connect(&self, state: Weak<RefCell<App>>) {
+        *self.state.borrow_mut() = state;
+    }
+    pub fn review(&self, token: i32) {
+        self.token.set(token);
+    }
+    pub(super) fn queue(&self, event: Signal) {
+        if self.send.send(event).is_err() || self.pending.replace(true) {
+            return;
+        }
+        let weak = self.state.borrow().clone();
+        let pending = self.pending.clone();
+        // Window callbacks can be nested (e.g. moving or focusing a window).
+        // Drain the queue after Slint has finished dispatching the current input.
+        Timer::single_shot(Duration::ZERO, move || {
+            pending.set(false);
+            if let Some(state) = weak.upgrade() {
+                state.borrow_mut().drain();
+            }
+        });
+    }
+    pub fn bind(&self, h: Host<'_>, place: Place) {
+        let icons = RefCell::new(crate::icons::Icons::default());
+        h.on_glyph(move |key| icons.borrow_mut().glyph(&key));
+        let d = self.clone();
+        h.on_act(move |cmd, arg| d.queue(Signal::Act(place, d.token.get(), cmd.to_string(), arg)));
+        let d = self.clone();
+        h.on_field(move |cmd, text| {
+            d.queue(Signal::Field(
+                place,
+                d.token.get(),
+                cmd.to_string(),
+                text.to_string(),
+            ))
+        });
+        let d = self.clone();
+        h.on_enter(move |down, repeat| d.queue(Signal::Enter(place, d.token.get(), down, repeat)));
+        let d = self.clone();
+        h.on_mask(move |a, b, c, e| d.queue(Signal::Mask(a, b, c, e)));
+    }
+    pub fn native(&self, w: &slint::Window, place: Place) {
+        let d = self.clone();
+        w.on_close_requested(move || {
+            d.queue(Signal::Close(place));
+            CloseRequestResponse::KeepWindowShown
+        });
+        let d = self.clone();
+        let mut ctrl = false;
+        w.on_winit_window_event(move |_, e| {
+            match e {
+                WindowEvent::ModifiersChanged(m) => ctrl = m.state().control_key(),
+                WindowEvent::KeyboardInput { event, .. }
+                    if ctrl
+                        && place == Place::Island
+                        && event.physical_key
+                            == slint::winit_030::winit::keyboard::KeyCode::Comma
+                        && event.state == ElementState::Pressed =>
+                {
+                    if !event.repeat {
+                        d.queue(Signal::Tools);
+                    }
+                    return EventResult::PreventDefault;
+                }
+                WindowEvent::Focused(v) => d.queue(Signal::Focus(place, *v)),
+                WindowEvent::ScaleFactorChanged { scale_factor, .. } if place == Place::Island => {
+                    d.queue(Signal::Dpi(*scale_factor as f32))
+                }
+                WindowEvent::CursorEntered { .. } if place == Place::Island => {
+                    d.queue(Signal::Pointer(true))
+                }
+                WindowEvent::CursorLeft { .. } if place == Place::Island => {
+                    d.queue(Signal::Pointer(false))
+                }
+                WindowEvent::MouseInput {
+                    button: MouseButton::Middle,
+                    state: ElementState::Pressed,
+                    ..
+                } if place == Place::Island => d.queue(Signal::Middle),
+                WindowEvent::MouseInput {
+                    button: MouseButton::Right,
+                    state: ElementState::Released,
+                    ..
+                } if place == Place::Island => d.queue(Signal::Right),
+                WindowEvent::MouseInput {
+                    button: MouseButton::Left,
+                    state: ElementState::Pressed,
+                    ..
+                } if place == Place::Island => d.queue(Signal::Left),
+                WindowEvent::MouseWheel { delta, .. } if place == Place::Island => {
+                    let n = match delta {
+                        MouseScrollDelta::LineDelta(_, y) => *y,
+                        MouseScrollDelta::PixelDelta(p) => p.y as f32,
+                    };
+                    if n != 0. {
+                        d.queue(Signal::Wheel(if n > 0. { 2 } else { -2 }, ctrl));
+                    }
+                    if ctrl {
+                        return EventResult::PreventDefault;
+                    }
+                }
+                WindowEvent::DroppedFile(path) if place == Place::Island => {
+                    d.queue(Signal::Drop(path.clone()))
+                }
+                _ => {}
+            }
+            EventResult::Propagate
+        });
+    }
+    pub fn mapped<C: ComponentHandle + 'static>(&self, component: &C, place: Place) {
+        let weak = component.as_weak();
+        let d = self.clone();
+        let _ = slint::spawn_local(async move {
+            if let Some(c) = weak.upgrade() {
+                if c.window().winit_window().await.is_ok() {
+                    d.queue(Signal::Mapped(place));
+                } else {
+                    d.queue(Signal::Close(place));
+                }
+            }
+        });
+    }
+    pub fn schedule(&self, timer: &Timer, ms: u64) {
+        let weak = self.state.borrow().clone();
+        timer.start(
+            TimerMode::SingleShot,
+            Duration::from_millis(ms),
+            move || {
+                if let Some(state) = weak.upgrade() {
+                    state.borrow_mut().pulse();
+                }
+            },
+        );
+    }
+}
+impl App {
+    fn active(&self, place: Place) -> bool {
+        if self.center.is_some() {
+            place == Place::Center
+        } else {
+            place == Place::Island
+        }
+    }
+    fn drain(&mut self) {
+        self.clock();
+        while let Ok(event) = self.receiver.try_recv() {
+            if self.exiting {
+                return;
+            }
+            self.receive(event);
+            self.changed();
+        }
+    }
+    fn receive(&mut self, event: Signal) {
+        match event {
+            Signal::Close(Place::Center) => self.close_center(),
+            Signal::Close(Place::Output) => self.stop_preview(),
+            Signal::Close(Place::Island) => self.exit(),
+            Signal::Mapped(place) => self.mapped(place),
+            Signal::Dpi(scale) => {
+                self.desktop.scale = scale;
+                self.place(true);
+                self.place_center();
+            }
+            Signal::Focus(place, on) => self.window_focus(place, on),
+            Signal::Pointer(enter) => self.pointer(enter),
+            Signal::Mask(x, y, u, v) if self.review.is_none() => self.mask((x, y), (u, v)),
+            Signal::Tools if self.review.is_none() && self.page == Page::Chat => {
+                self.chat_command("tools", 0)
+            }
+            Signal::Left => {
+                self.hover_open = false;
+                self.blur_at = None;
+            }
+            Signal::Right if self.review.is_none() && self.center.is_none() => {
+                self.cancel_grab();
+                if self.flight.is_some() {
+                    self.stop();
+                } else if self.talk().get_tools() {
+                    self.chat_command("tools", 0);
+                } else if self.page == Page::Options {
+                    self.open_chat();
+                } else {
+                    self.options();
+                }
+            }
+            Signal::Wheel(n, true) if self.page == Page::Chat && self.review.is_none() => {
+                self.preference("zoom", i32::from(n))
+            }
+            Signal::Wheel(n, _)
+                if (self.page == Page::Compact || self.page == Page::Widgets)
+                    && self.review.is_none() =>
+            {
+                self.volume(Volume::By(n), false);
+            }
+            Signal::Middle if self.review.is_none() => self.media(MediaCommand::Toggle),
+            Signal::Drop(path)
+                if self.review.is_none()
+                    && !self.busy()
+                    && self.center.is_none()
+                    && self.dragging_file.is_none() =>
+            {
+                self.add_files(vec![path])
+            }
+            Signal::Enter(place, token, down, repeat) if self.active(place) => {
+                let review = (self.review.is_some() && self.token == token).then_some(token as u64);
+                let focused = self.focused[place as usize];
+                if down {
+                    self.keys.press(review, focused, repeat);
+                } else if self.keys.release(review, focused) {
+                    self.confirm(token, None);
+                }
+            }
+            Signal::Field(place, token, cmd, text) if self.active(place) => {
+                if self.review.is_some() {
+                    if cmd == "confirm-text" && token == self.token {
+                        self.confirm(token, Some(text));
+                    }
+                } else if token == 0 {
+                    match cmd.as_str() {
+                        "submit" | "tip" => self.submit(&text, cmd == "tip"),
+                        "find-city" => self.search_city(&text),
+                        "model-search" => self.model_page(true),
+                        _ => {}
+                    }
+                }
+            }
+            Signal::Act(place, token, cmd, n) if self.active(place) => {
+                if self.review.is_some() {
+                    if token != self.token {
+                        return;
+                    }
+                    match cmd.as_str() {
+                        "cancel" | "escape" => self.cancel_review(),
+                        "dialog-option" => self.option(n as usize),
+                        "confirm" => self.confirm(n, None),
+                        "toast-hide" => self.host().set_toast("".into()),
+                        _ => {}
+                    }
+                } else if token == 0 {
+                    self.act(&cmd, n);
+                }
+            }
+            _ => {}
+        }
+    }
+    fn act(&mut self, cmd: &str, n: i32) {
+        match cmd {
+            "quit" => self.exit(),
+            "escape" => self.escape(),
+            "fold" => self.fold(),
+            "chat" => self.open_chat(),
+            "pin" => {
+                self.pinned = !self.pinned;
+                self.sync_settings();
+            }
+            "grab" => self.grab(n),
+            "release" => self.release(),
+            "cancel-grab" => self.cancel_grab(),
+            "toast-hide" => self.host().set_toast("".into()),
+            "widgets" | "widget" => self.widgets(n, false),
+            "options" => self.options(),
+            "center" | "section" => {
+                if let Some(section) = Section::ALL.get(n as usize) {
+                    self.open_center(*section);
+                }
+            }
+            "min-center" | "move-center" | "close-center" => self.center_window(cmd),
+            "stop" => self.stop(),
+            "models" => self.choose_brain(),
+            "actions" => self.toggle_actions(),
+            "voice" => self.voice(),
+            "tools" | "history" | "edited" | "new-chat" | "thread" | "remove-thread"
+            | "save-chats" | "tour" | "next" | "pause-tour" | "end-tour" | "choice" | "copy"
+            | "handoff" => self.chat_command(cmd, n),
+            "clock" | "start-time" | "reset-time" | "lap" | "adjust" | "preset" | "media"
+            | "quick" | "volume" | "mute" | "begin-seek" | "seek" | "pick-files"
+            | "remove-file" | "clear-files" | "reveal" | "drag-file" => self.widget_command(cmd, n),
+            "accent" | "scale" | "dock" | "monitor" | "hover" | "motion" | "show-volume"
+            | "track" | "auto" | "fullscreen" | "notifications" | "private" | "format" | "zoom"
+            | "view" | "face" | "forget" | "set-city" | "look" | "cover" | "duration"
+            | "music-quick" | "dwell" | "hover-title" | "paused" | "performance" => {
+                self.preference(cmd, n)
+            }
+            "mask-undo" | "mask-all" | "shield-choose" | "shield-example" | "shield-pause"
+            | "shield-stop" | "shield-output" => self.shield_command(cmd),
+            "filter" | "models-page" | "builtin" | "model-info" | "model-action"
+            | "remove-model" | "ollama" | "learn" | "skill-plan" | "rename" | "skill-toggle"
+            | "skill-delete" | "clear-skills" | "link" => self.center_command(cmd, n),
+            "check" | "update" | "auto-updates" | "skip" | "story" | "story-zoom"
+            | "story-pause" | "blog" | "stop-download" => self.release_command(cmd, n),
+            _ => {}
+        }
+    }
+    fn shortcut(&mut self, key: Hotkey) {
+        match key {
+            Hotkey::Shield => self.hide_frame(),
+            Hotkey::Open if self.review.is_some() => self.focus(true),
+            Hotkey::Open => self.open_chat(),
+            Hotkey::Voice if self.review.is_none() && (self.voice.is_some() || !self.busy()) => {
+                self.open_chat();
+                self.voice();
+            }
+            _ => {}
+        }
+    }
+    pub(super) fn pulse(&mut self) {
+        if self.exiting {
+            return;
+        }
+        self.drain();
+        if self.exiting {
+            return;
+        }
+        for key in self.desktop.keys() {
+            self.shortcut(key);
+        }
+        if self.desktop.take_stop() && self.flight.is_some() {
+            self.dismiss();
+            self.stop();
+        }
+        while let Ok(event) = self.tray.recv.try_recv() {
+            self.tray_event(event);
+        }
+        if self.exiting {
+            return;
+        }
+        if self.instance.reopen() {
+            if self.review.is_some() {
+                self.focus(true);
+            } else {
+                self.open_chat();
+            }
+        }
+        let second = self.now / 1000 != self.last_second;
+        if second {
+            self.last_second = self.now / 1000;
+        }
+        self.poll_workers();
+        self.poll_ai();
+        self.poll_task();
+        self.poll_preview();
+        self.poll_widgets(second);
+        self.window_tick(second);
+        self.tour_tick();
+        self.changed();
+        let delay = if self.desktop.dragging() {
+            13
+        } else if self.page == Page::Widgets && self.dash().get_watch() && self.stopwatch.running()
+        {
+            32
+        } else if self.quick.open
+            || self.busy()
+            || self.preview.is_some()
+            || self.hovering
+            || self.review.is_some()
+        {
+            48
+        } else if self.page != Page::Compact || self.center.is_some() {
+            78
+        } else if self.hidden || self.obscured || !self.animate() {
+            195
+        } else {
+            125
+        };
+        self.dispatch.schedule(&self.tick, delay);
+    }
+}

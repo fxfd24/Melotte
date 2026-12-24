@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-70 -50 140 100" width="140" height="100">
+  <!-- Orbit Mini, ready pose. Geometry and palette from src/Orbi.cs. -->
+  <defs>
+    <radialGradient id="sphere" cx=".29" cy=".13" r=".82">
+      <stop stop-color="#f4ffff"/><stop offset=".2" stop-color="#94f7fd"/>
+      <stop offset=".4" stop-color="#42d3f2"/><stop offset=".6" stop-color="#427df4"/>
+      <stop offset=".8" stop-color="#7040df"/><stop offset="1" stop-color="#141c51"/>
+    </radialGradient>
+    <linearGradient id="face" x2="0" y2="1">
+      <stop stop-color="#275080"/><stop offset=".45" stop-color="#0b1736"/><stop offset="1" stop-color="#070d27"/>
+    </linearGradient>
+    <linearGradient id="ring">
+      <stop stop-color="#6eceff"/><stop offset=".25" stop-color="#eaffff"/><stop offset=".63" stop-color="#74ffff"/><stop offset="1" stop-color="#b697ff"/>
+    </linearGradient>
+    <radialGradient id="shine"><stop stop-color="#62ffff" stop-opacity=".85"/><stop offset="1" stop-color="#5edcf8" stop-opacity="0"/></radialGradient>
+    <g id="eye">
+      <ellipse rx="10" ry="13" fill="url(#shine)"/>
+      <rect x="-3.3" y="-6" width="6.6" height="12" rx="3.3" fill="url(#ring)"/>
+      <circle cx="-1" cy="-3" r="1.5" fill="white"/>
+    </g>
+  </defs>
+  <g transform="rotate(-15)" fill="none">
+    <ellipse rx="64" ry="14" stroke="#5791ff" stroke-opacity=".3" stroke-width="6"/>
+    <ellipse rx="64" ry="14" stroke="#91b6ff" stroke-width="3"/>
+  </g>
+  <circle r="42.5" fill="url(#sphere)" stroke="#b3daff"/>
+  <path d="M-39-11Q-18-43 18-34Q-12-48-31-28Q-37-20-39-11" fill="#ddfdff" opacity=".3"/>
+  <path d="M-25-29Q-17-36-7-37" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M1 39Q27 37 38 13" fill="none" stroke="#bf93ff" opacity=".4" stroke-width="1.7"/>
+  <rect x="-31" y="-22" rx="16" width="60" height="33" fill="url(#face)" stroke="#6eceff"/>
+  <use href="#eye" x="-14" y="-7"/><use href="#eye" x="7" y="-7"/>
+  <ellipse cx="-23" cy="1" rx="4" ry="1.7" fill="#ff9ccc"/>
+  <ellipse cx="16" cy="1" rx="4" ry="1.7" fill="#ff9ccc"/>
+  <path d="M-7 0q3.5 6 7 0" fill="none" stroke="#cdffff" stroke-width="2.1" stroke-linecap="round"/>
+  <g transform="rotate(-15)" fill="none">
+    <path d="M-64 0A64 14 0 0 0 64 0" stroke="#301b9c" stroke-opacity=".4" stroke-width="7"/>
+    <path d="M-64 0A64 14 0 0 0 64 0" stroke="url(#ring)" stroke-width="3.5"/>
+    <circle cx="-54" cy="7.5" r="2.6" fill="white"/>
+  </g>
+</svg>

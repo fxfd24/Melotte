@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="130" viewBox="0 0 360 130">
+  <!-- src/Artwork.cs, Night. -->
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#081429"/><stop offset=".29" stop-color="#16325f"/>
+      <stop offset=".65" stop-color="#58b8d7"/><stop offset="1" stop-color="#3876ab"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1"><stop stop-color="#5593ba"/><stop offset="1" stop-color="#112950"/></linearGradient>
+    <linearGradient id="shade"><stop stop-color="#091427" stop-opacity=".95"/><stop offset=".36" stop-color="#091429" stop-opacity=".74"/><stop offset=".64" stop-color="#091b32" stop-opacity=".03"/><stop offset="1" stop-color="#091a31" stop-opacity="0"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#c9fffa" stop-opacity=".64"/><stop offset="1" stop-color="#a2fbff" stop-opacity="0"/></radialGradient>
+    <pattern id="stars" width="73" height="33" patternUnits="userSpaceOnUse">
+      <path d="M2 5h1M13 25h1M43 14h1M58 31h1M35 3h1M21 20h1M47 6h1" stroke="#e7fdff" opacity=".66"/>
+    </pattern>
+  </defs>
+  <rect width="360" height="130" fill="url(#sky)"/>
+  <rect width="360" height="68" fill="url(#stars)"/>
+  <path d="M250 4L210 24" stroke="#cceeff" opacity=".58"/>
+  <circle cx="237" cy="51" r="60" fill="url(#light)"/><circle cx="237" cy="51" r="21" fill="#cbfbff"/>
+  <path fill="#37759c" d="M0 70L112 39 150 66 172 56 186 63 200 59 206 62 224 54 237 62 244 60 256 64 277 52 288 54 323 34 360 44V101H0Z"/>
+  <path fill="#31567a" d="M0 75L102 52 141 69 168 48 183 56 190 56 212 70 219 68 247 83 293 70 333 53 360 64V100H0Z"/>
+  <path fill="#a1deeb" opacity=".45" d="M151 61L168 48 189 59 173 54 175 58 166 53Z"/>
+  <path fill="#1e3960" d="M0 63L108 38 135 59 149 65 153 64 188 78 205 79 224 88 261 88 275 80 291 78 325 53 343 59 360 50V100H0Z"/>
+  <path fill="url(#water)" d="M0 91H360V130H0Z"/>
+  <path stroke="#acf3f9" opacity=".5" stroke-width=".6" d="M226 93h21M234 95h10M231 98h20M226 101h7M241 102h10M232 104h14M247 107h8M218 108h14M234 110h12M222 113h12M228 116h28M237 119h6M225 122h15"/>
+  <path fill="#0b203e" d="M0 69L90 52 138 77 165 82 182 91 205 96 215 100 0 111Z M360 59L306 73 286 89 265 94 360 101Z"/>
+  <path fill="#081327" d="M0 65L91 61 113 78 168 100 199 106 233 130H0Z M360 75L309 93 284 106 256 112 239 130H360Z"/>
+  <rect width="360" height="130" fill="url(#shade)"/>
+</svg>
