@@ -46,6 +46,21 @@ namespace Orbit {
             var grid=book.Load(index,CT);
             return SheetTeam.Calculate(book,grid,task,range??grid.Range,dest,value,type,CT);
         }
+        // Compare package contents, ignoring ZIP entry timestamps set when each copy is generated.
+        static void SameSample(string file,string label) {
+            string sample="assets/Orbit-"+label+".xlsx";
+            using(var src=new ZipArchive(File.OpenRead(file),ZipArchiveMode.Read,false))
+            using(var dst=new ZipArchive(File.OpenRead(sample),ZipArchiveMode.Read,false))
+            using(var hash=System.Security.Cryptography.SHA256.Create()) {
+                Check(src.Entries.Count==dst.Entries.Count,sample+": part count");
+                foreach(var e in src.Entries) {
+                    var other=dst.GetEntry(e.FullName);
+                    Check(other!=null && other.Length==e.Length,sample+": size of "+e.FullName);
+                    using(var a=e.Open()) using(var b=other.Open())
+                        Check(hash.ComputeHash(a).SequenceEqual(hash.ComputeHash(b)),sample+": stale "+e.FullName);
+                }
+            }
+        }
         static void TestExamples(bool lite) {
             var book=WorkbookSource.Open(null,lite);
             Check(book.Sheets.Count==3,"Demo worksheets");
@@ -53,6 +68,7 @@ namespace Orbit {
             Check(group.Reports.Count==3 && group.Skipped.Count==0 && group.Cells==84 && group.Problems==0,"Batch analysis");
             string all=PathFor(lite?"lite-Batch":"Batch");
             book.Save(group.Reports.ToArray(),all,CT);
+            SameSample(all,"Results");
             var joined=WorkbookSource.Open(all,lite);
             Check(Enumerable.Range(0,3).All(i=>joined.Load(i,CT).HasChart) && joined.Load(1,CT).Get(14,4).Value==16215.5,"Batch charts and totals");
             Invalid(()=>SheetBatch.Calculate(joined,CT),"Batch never treats generated results as fresh inputs");
@@ -62,6 +78,7 @@ namespace Orbit {
             var surface=Run(book,0,SheetJob.Grades,"B2:D13","","",Plot.Surface);
             string relief=PathFor(lite?"lite-Surface":"Surface");
             book.Save(surface,relief,CT);
+            SameSample(relief,"Surface");
             var surfaceXml=XDocument.Parse(Part(relief,"xl/charts/chart1.xml"));
             XNamespace c="http://schemas.openxmlformats.org/drawingml/2006/chart";
             Check(surfaceXml.Descendants(c+"surface3DChart").Elements(c+"ser").Count()==3 &&
@@ -230,12 +247,14 @@ namespace Orbit {
             var copy=WorkbookSource.Open(PathFor("bench-"+count),lite).Load(0,CT);
             Check(copy.Get(count+1,6).Numeric && copy.HasResults && copy.LastRow==count+2,"Reopen generated file at the row limit");
         }
-        static int Main(string[] args) {
+        [STAThread] static int Main(string[] args) {
             Console.OutputEncoding=Encoding.UTF8;
             try {
                 Directory.CreateDirectory(Root);Console.WriteLine(Root);
-                if(args.Length>0) {Benchmark(int.Parse(args[0],CultureInfo.InvariantCulture));return 0;}
+                bool excel=args.Length==1 && args[0]=="--excel";
+                if(args.Length>0 && !excel) {Benchmark(int.Parse(args[0],CultureInfo.InvariantCulture));return 0;}
                 TestExamples(false);TestExamples(true);TestGuards();TestSelection();
+                if(excel) ExcelLab.Run(Root);
                 return 0;
             } catch(Exception error){Console.Error.WriteLine(error);return 1;}
         }
