@@ -70,6 +70,7 @@ namespace Orbit {
             options=UI.Box(dashboard,17,54,360,OptionsTall-66);
             MakeOptions();
             MakeAssistant();
+            MakeProgress();
             SelectPage();
             previousDate=null;
             previousStart=previousPlay=previousMute=-1;
@@ -92,7 +93,9 @@ namespace Orbit {
         void SelectPage() {
             UI.Show(options,page==Page.Options);
             UI.Show(work,page!=Page.Options && page!=Page.Agent);
-            UI.Show(assistant,page==Page.Agent);
+            UI.Show(assistant,page==Page.Agent && !Observing);
+            UI.Show(working,Observing);
+            AnimateAgent();
             UI.Show(timerPage,page==Page.Time);
             UI.Show(musicPage,page==Page.Music);
             UI.Show(filePage,page==Page.Files);

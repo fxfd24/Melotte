@@ -90,7 +90,9 @@ namespace Orbit {
         }
         IntPtr HandleMessage(IntPtr handle,int msg,IntPtr wp,IntPtr lp,ref bool handled) {
             if (msg==0x06 && (wp.ToInt64()&65535)!=0 && lp!=IntPtr.Zero && lp!=hwnd) previousApp=lp;
-            if (msg==0x312 && wp.ToInt32()==100) {
+            if (msg==0x312 && wp.ToInt32()==101 && flight!=null) {
+                handled=true;EditCommand();
+            } else if (msg==0x312 && wp.ToInt32()==100) {
                 handled=true;
                 OpenAssistant(true);
             } else if (msg==0x312 && wp.ToInt32()==99) {
@@ -107,7 +109,7 @@ namespace Orbit {
             return IntPtr.Zero;
         }
         void CheckFullscreen() {
-            if (hidden) return;
+            if (hidden || flight!=null) return;
             bool next=false;
             IntPtr fg=GetForegroundWindow();
             RECT r;

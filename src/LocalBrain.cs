@@ -15,7 +15,8 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
 namespace Orbit {
-    // All model requests run serially and locally. No screen captures, history, file paths or tools.
+    // All model requests run serially on loopback. The server has no tools.
+    // Only an explicit desktop task includes a window observation.
     sealed class LocalBrain : IDisposable {
         readonly ModelStore store;
         readonly SemaphoreSlim mutex=new SemaphoreSlim(1,1);
@@ -120,7 +121,7 @@ namespace Orbit {
             }
             active=model.key;
         }
-        public Task<string> Ask(string key,string prompt,string text,string field,IProgress<string> progress,CancellationToken cancel) {
+        public Task<string> Ask(string key,string prompt,string text,string field,IProgress<string> progress,CancellationToken cancel,string[] choices=null) {
             return Task.Run(async delegate {
                 using(var ct=CancellationTokenSource.CreateLinkedTokenSource(cancel,lifetime.Token)) {
                     var current=ct.Token;
@@ -140,8 +141,8 @@ namespace Orbit {
                         progress.Report("Думаю на этом ПК…");
                         var serializer=new JavaScriptSerializer {MaxJsonLength=65536};
                         var properties=new Dictionary<string,object>{{field,new {type="string"}}};
-                        if(field=="command") {
-                            properties[field]=new {type="string",@enum=LocalCommands.Actions};
+                        if(field=="command" || choices!=null) {
+                            properties[field]=new {type="string",@enum=choices??LocalCommands.Actions};
                             properties["argument"]=new {type="string"};
                         }
                         var schema=new {type="object",properties=properties,required=properties.Keys.ToArray(),additionalProperties=false};
@@ -164,6 +165,12 @@ namespace Orbit {
                             string value;
                             if(obj==null || !obj.TryGetValue(field,out value) || String.IsNullOrWhiteSpace(value)
                                 || value.Length>900 || Regex.IsMatch(value,@"[\p{C}\u2028\u2029]")) return "";
+                            if(choices!=null) {
+                                string arg;
+                                if(!choices.Contains(value) || !obj.TryGetValue("argument",out arg) || arg==null ||
+                                    arg.Length>900 || Regex.IsMatch(arg,@"[\p{Cc}\p{Cf}\u2028\u2029]")) return "";
+                                return value+"\n"+arg.Trim();
+                            }
                             if(field=="command") {
                                 string arg;
                                 return obj.TryGetValue("argument",out arg)?LocalCommands.Compose(value,arg):"";

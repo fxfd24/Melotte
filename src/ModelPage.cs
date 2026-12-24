@@ -51,9 +51,10 @@ namespace Orbit {
                 modelsList.ScrollToVerticalOffset(y);
             }
             void Pick(string key) {
-                if(key!="mini" && !Model.PC(host.prefs.Brain) && !Confirm(
-                    "Режим ПК позволит открывать приложения, управлять окнами и готовить черновики Telegram. Orbit покажет план перед выполнением. Отправка сообщений остаётся за тобой.",
-                    "Включить режим ПК?")) return;
+                if(Model.Neural(key) && !Model.Neural(host.prefs.Brain) && !Confirm(
+                    "Орби сможет читать видимые элементы выбранного окна и управлять программами. Задачи выполняются локально. Проверяй нажатия и отправку данных. Кнопка «Стоп» прервёт работу.",
+                    "Открыть Вселенную?")) return;
+                if(key=="rules" && !Model.PC(host.prefs.Brain) && !Confirm("Разрешить открывать программы и управлять окнами после подтверждения?","Команды Windows")) return;
                 host.SelectBrain(key);
                 host.modelStatus="Выбрано   ·   "+Model.Display(key);
                 RefreshModels();
@@ -82,12 +83,12 @@ namespace Orbit {
                 var hw=store.Machine;
                 Heading("Модели","Выбери, чем управляет помощник. Для простых команд интернет не нужен.");
                 CompactMode("Orbit Mini","Только островок   ·   встроена","mini",0);
-                CompactMode("Команды Windows","Программы и Telegram   ·   без загрузки","rules",325);
-                UI.Text(body,"Локальные модели для ПК",3,123,340,19,UI.White,true);
+                CompactMode("Команды Windows","Одно действие   ·   без загрузки","rules",325);
+                UI.Text(body,"Вселенная   ·   агенты для ПК",3,123,340,19,UI.White,true);
                 UI.Text(body,Hardware.Format(hw.FreeDisk)+" свободно",357,128,280,14,UI.Grey,false,TextAlignment.Right);
                 var gpu=hw.VRam>0?hw.GPU.Replace("NVIDIA GeForce ","").Replace(" Laptop GPU","")+"  ·  "+Hardware.Format(hw.VRam):"Без выделенной видеопамяти";
                 UI.Text(body,gpu+(hw.VRam>0?" VRAM":"")+"   /   "+Hardware.Format(hw.Ram)+" ОЗУ   /   "+hw.Threads+" потоков",4,156,635,14,UI.Grey);
-                UI.Text(body,"Загрузка и память указаны для GGUF Q4_K_M. Оценка для контекста 4096.",4,179,635,13,UI.Dim);
+                UI.Text(body,"Для задач в несколько шагов начни с 4B. Маленькие модели чаще ошибаются.",4,179,635,13,UI.Dim);
                 var stack=new StackPanel();
                 foreach(var m in Model.All.OrderByDescending(m=>m.key==host.prefs.Brain).ThenByDescending(m=>m.key==hw.Recommended)) {
                     var model=m;

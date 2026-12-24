@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace Orbit {
+    internal static partial class DesktopActions {
+        static readonly Regex Restricted=new Regex(@"(?:^|[\s._\\!-])(?:cmd|conhost|powershell\w*|pwsh|terminal|windowsterminal|bash|sh|wsl|python\w*|node|wt|regedit|mmc|mstsc|runas|explorer|rundll32|taskmgr|mshta|cscript|wscript|msiexec|regsvr32|credential|password|keepass\w*|1password|bitwarden|терминал|пароли|удал[а-я]*|unins\w*|install\w*|setup|cleanup|repair|update\w*|orbit\w*)(?:$|[\s._\\!-])",RegexOptions.IgnoreCase);
+        static bool Usable(string label) {
+            return !String.IsNullOrWhiteSpace(label) && label.Length<=105 && !Restricted.IsMatch(label)
+                && !Regex.IsMatch(label,@"[\p{Cf}\p{Cc}]");
+        }
+        // Search ranking is language-based. No app is selected by a keyword or a rules table.
+        static string Latin(string value) {
+            const string letters="абвгдежзийклмнопрстуфхцчшщъыьэюя";
+            string[] roman={"a","b","v","g","d","e","zh","z","i","i","k","l","m","n","o","p","r","s","t","u","f","h","ts","ch","sh","sh","","y","","e","yu","ya"};
+            var s=new StringBuilder();
+            foreach(char c in Mini.Clean(value)) {
+                int i=letters.IndexOf(c);
+                s.Append(i<0?c.ToString():roman[i]);
+            }
+            return s.ToString();
+        }
+        static DeskApp Bound(Plan p,IntPtr current) {
+            return new DeskApp {Name=p.App,Window=p.Window,Pid=p.ProcessId,Started=p.Started,Process=p.App,Current=p.Window==current};
+        }
+        static void ReadPackages(List<DeskApp> apps,CancellationToken cancel) {
+            object shell=null,root=null,items=null;
+            try {
+                shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
+                root=((dynamic)shell).NameSpace("shell:AppsFolder");
+                items=((dynamic)root).Items();
+                int count=Math.Min((int)((dynamic)items).Count,800);
+                for(int i=0;i<count;i++) {
+                    cancel.ThrowIfCancellationRequested();
+                    object item=null;
+                    try {
+                        item=((dynamic)items).Item(i);
+                        string id=((dynamic)item).Path;
+                        if(String.IsNullOrWhiteSpace(id) || id.Length>210 || Restricted.IsMatch(id) ||
+                            !Regex.IsMatch(id,@"\A[\w.-]+_[a-z0-9]{13}![\w.-]+\z",RegexOptions.IgnoreCase)) continue;
+                        string name=((dynamic)item).Name;
+                        if(Usable(name)) apps.Add(new DeskApp {Name=name,Package=id});
+                    } catch(COMException) {} finally {ReleaseObject(item);}
+                }
+            } catch(OperationCanceledException){throw;} catch(Exception) {}
+            finally {ReleaseObject(items);ReleaseObject(root);ReleaseObject(shell);}
+        }
+        static void ReleaseObject(object item) {
+            if(item!=null && Marshal.IsComObject(item)) Marshal.ReleaseComObject(item);
+        }
+        public static DeskApp[] Discover(string goal,IntPtr current,CancellationToken cancel) {
+            var apps=new List<DeskApp>();
+            EnumWindows(delegate(IntPtr window,IntPtr unused) {
+                if(cancel.IsCancellationRequested) return false;
+                var info=Inspect(window);
+                if(info!=null && Usable(info.App) && !Cloaked(window)) apps.Add(Bound(info,current));
+                return apps.Count<160;
+            },IntPtr.Zero);
+            cancel.ThrowIfCancellationRequested();
+            ReadPackages(apps,cancel);
+            foreach(var folder in new[]{Environment.SpecialFolder.Programs,Environment.SpecialFolder.CommonPrograms}) {
+                string root=Environment.GetFolderPath(folder);
+                if(String.IsNullOrEmpty(root) || root.StartsWith(@"\\")) continue;
+                foreach(string link in Links(root,null,5).Take(350)) {
+                    cancel.ThrowIfCancellationRequested();
+                    string label=Path.GetFileNameWithoutExtension(link);
+                    if(!Usable(label)) continue;
+                    string path=LinkTarget(link);
+                    if(path==null || !Usable(Path.GetFileNameWithoutExtension(path)) || Restricted.IsMatch(path)) continue;
+                    apps.Add(new DeskApp {Name=label,Path=path});
+                }
+            }
+            foreach(string program in new[]{"notepad","calc"}) {
+                string file=KnownApp(program);
+                if(File.Exists(file)) apps.Add(new DeskApp {Name=program,Path=file});
+            }
+            var latin=Latin(goal);
+            return apps.OrderByDescending(a=>AgentPlan.Score(Latin(a.Name),latin)).ThenByDescending(a=>a.Current)
+                .ThenByDescending(a=>a.Window!=IntPtr.Zero).ThenBy(a=>a.Name)
+                .GroupBy(a=>a.Name,StringComparer.OrdinalIgnoreCase).Select(g=>g.First()).ToArray();
+        }
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr window,int attribute,out int value,int size);
+        static bool Cloaked(IntPtr window) {
+            int value;
+            return DwmGetWindowAttribute(window,14,out value,4)==0 && value!=0;
+        }
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode)] static extern int GetApplicationUserModelId(IntPtr handle,ref uint length,StringBuilder id);
+        static bool Matches(DeskApp app,Plan p,uint opened) {
+            if(p==null || !Usable(p.App) || Cloaked(p.Window)) return false;
+            if(app.Window!=IntPtr.Zero) return p.Window==app.Window && p.ProcessId==app.Pid && p.Started==app.Started && p.App==app.Process;
+            try {
+                using(var process=Process.GetProcessById((int)p.ProcessId)) {
+                    if(app.Package!=null) {
+                        var id=new StringBuilder(512);uint length=512;
+                        return GetApplicationUserModelId(process.Handle,ref length,id)==0 && id.ToString()==app.Package;
+                    }
+                    return String.Equals(process.MainModule.FileName,app.Path,StringComparison.OrdinalIgnoreCase);
+                }
+            } catch(Exception){return false;}
+        }
+        public static bool OurWindow(IntPtr window) {
+            uint id;
+            return GetWindowThreadProcessId(window,out id)!=0 && id==ownId;
+        }
+        static bool ApprovedFront(DeskApp app) {
+            return GetForegroundWindow()==app.Window && !IsIconic(app.Window) && Matches(app,Inspect(app.Window),0);
+        }
+        public static bool Restore(DeskApp app,CancellationToken cancel) {
+            cancel.ThrowIfCancellationRequested();
+            if(ApprovedFront(app)) return true;
+            if(!OurWindow(GetForegroundWindow()) || !Matches(app,Inspect(app.Window),0)) return false;
+            if(IsIconic(app.Window)) ShowWindowAsync(app.Window,9);
+            SetForegroundWindow(app.Window);
+            for(int i=0;i<16;i++) {
+                if(cancel.WaitHandle.WaitOne(35)) cancel.ThrowIfCancellationRequested();
+                if(ApprovedFront(app)) return true;
+            }
+            return false;
+        }
+        public static void StartSelected(DeskApp app,CancellationToken cancel) {
+            cancel.ThrowIfCancellationRequested();
+            if(!Usable(app.Name)) throw new InvalidOperationException();
+            if(app.Window!=IntPtr.Zero) {
+                if(!Restore(app,cancel)) throw new InvalidDataException("Проверь, что выбрано нужное окно, и попробуй ещё раз.");
+                return;
+            }
+            if(!OurWindow(GetForegroundWindow())) throw new InvalidDataException("Активное окно изменилось. Повтори команду.");
+            uint pid=0;
+            if(app.Package!=null) {
+                var manager=(IAppActivation)new AppActivation();
+                try {
+                    cancel.ThrowIfCancellationRequested();
+                    if(manager.ActivateApplication(app.Package,null,2,out pid)<0) throw new InvalidDataException("Windows не открыла приложение.");
+                } finally {ReleaseObject(manager);}
+            } else {
+                if(app.Path==null || !File.Exists(app.Path) || Restricted.IsMatch(app.Path)) throw new InvalidDataException("Приложение недоступно.");
+                cancel.ThrowIfCancellationRequested();
+                using(var process=Process.Start(new ProcessStartInfo(app.Path) {UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(app.Path)}))
+                    if(process!=null) pid=(uint)process.Id;
+            }
+            for(int i=0;i<100;i++) {
+                if(cancel.WaitHandle.WaitOne(120)) cancel.ThrowIfCancellationRequested();
+                var candidate=Inspect(GetForegroundWindow());
+                if(Matches(app,candidate,pid)) {
+                    app.Window=candidate.Window;app.Started=candidate.Started;app.Pid=candidate.ProcessId;app.Process=candidate.App;
+                    return;
+                }
+            }
+            throw new InvalidDataException("Не получилось проверить открытое окно. Открой программу и повтори просьбу.");
+        }
+    }
+}

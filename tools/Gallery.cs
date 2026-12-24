@@ -118,13 +118,32 @@ namespace Orbit {
                     dc.DrawImage(shot,new Rect(32,32,Wide,OptionsTall));
                 }),Path.Combine(docs,names[i]+".png"));
             }
-            prefs.Brain="rules";AssistantStatus(null);
+            prefs.Brain="Qwen3.5-4B";AssistantStatus(null);
             GalleryState(Page.Agent);
-            phraseBox.Text="Открой Telegram, чат с Романом и напиши ему привет как дела";
+            phraseBox.Text="Открой Telegram и отправь Роману «Привет, как дела?»";
+            var mascotFrames=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"orbi");
+            Directory.CreateDirectory(mascotFrames);
+            var halo=Paint(680,384,1,delegate(DrawingContext dc){Backdrop(dc,680,384,2);});
+            for(int f=0;f<120;f++) {
+                bool full=f>=48;
+                var art=new Orbi();
+                art.Set(full,f<32?Orbi.Mood.Ready:f<48?Orbi.Mood.Listening:f<98?Orbi.Mood.Planning:Orbi.Mood.Done,false);
+                art.Frame(f/20.0);
+                art.Measure(new Size(360,121));art.Arrange(new Rect(0,0,360,121));art.UpdateLayout();
+                var frame=new RenderTargetBitmap(720,242,192,192,PixelFormats.Pbgra32);
+                frame.Render(art);
+                SavePng(Paint(680,384,1,delegate(DrawingContext dc) {
+                    dc.DrawImage(halo,new Rect(0,0,680,384));
+                    Label(dc,"Орби",33,20,23,"#F5F8FF",true);
+                    Label(dc,full?"ВСЕЛЕННАЯ":"ОСТРОВОК",520,29,15,full?"#DACBFF":"#93F6FF",true);
+                    dc.DrawImage(frame,new Rect(13,65,654,220));
+                    Label(dc,full?"Задачи в приложениях":"Команды островка",35,275,32,"#FFFFFF",true);
+                    Label(dc,full?"Выбери модель под свой компьютер":"Orbit Mini уже внутри",36,327,19,"#C5E7FF",false);
+                }),Path.Combine(mascotFrames,f.ToString("D3")+".png"));
+            }
             for(int i=0;i<2;i++) {
                 if (i==1) {
-                    Plan(phraseBox.Text,false);
-                    contactBox.Text="@example_user";
+                    CheckWindowPlan();
                 }
                 var shot=View(2);
                 SavePng(Paint(458,544,2,delegate(DrawingContext dc) {

@@ -103,20 +103,12 @@ namespace Orbit {
             Assert(LocalCommands.Minutes("поставь таймер на двадцать пять минут")==25,"Spoken timer");
             Assert(LocalCommands.Minutes("таймер на 20 минут")==20,"Numeric timer");
             Assert(LocalCommands.Minutes("таймер на 500 минут")==0,"Timer range");
-            Assert(!ChatDraft.Valid("@name&evil=1") && !ChatDraft.Valid("Роман"),"Address validation");
-            Assert(ChatDraft.Link("@example_user","Новая & идея").Contains("%26"),"Encode draft");
-            phraseBox.Text="Открой телеграм переписку с Романом напиши ему привет как дела";
+            phraseBox.Text="Открой Telegram и отправь Роману «Привет, как дела?»";
             Plan(phraseBox.Text,false);
-            Assert(draft==null && reviewPage.Visibility!=Visibility.Visible,"Mini isolation");
-            prefs.Brain="rules";AssistantStatus(null);
-            Snapshot("agent"); Plan(phraseBox.Text,false);
-            Assert(draft!=null && draft.Name=="Романом" && draft.Message=="Привет, как дела?","Spoken draft");
-            Assert(!applyPlan.IsEnabled,"No ambiguous contact");
-            contactBox.Text="@example_user";
-            Assert(applyPlan.IsEnabled,"Draft ready");
+            Assert(reviewPage.Visibility!=Visibility.Visible,"Mini isolation");
+            prefs.Brain="Qwen3.5-4B";AssistantStatus(null);
+            Snapshot("agent");CheckWindowPlan();
             Snapshot("draft");EditCommand();
-            Assert(ChatDraft.Parse("напиши Роману: привет как дела").Message=="Привет, как дела?","Draft shorthand");
-            Assert(ChatDraft.Parse("открой телеграм")==null,"No message");
             Assert(DesktopActions.Describe("запусти cmd.exe /c",IntPtr.Zero)==null,"No shell");
             ClosePanel();
             Banner("volume","","",1);Snapshot("volume");
@@ -127,7 +119,7 @@ namespace Orbit {
             DeviceChanged();Assert(bannerTitle.Text=="Время вышло","Alarm precedence");ClearAlarm();
             CheckRelease();CheckAgent();
             File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"check.log"),
-                "OK: timer, spring, shelf, privacy, alarm, commands, draft safety, Mini, models, skills, signed releases, WPF renders");
+                "OK: timer, spring, shelf, privacy, alarm, commands, scoped window actions, Mini, models, skills, signed releases, WPF renders");
         }
     }
 }

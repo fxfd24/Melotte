@@ -98,8 +98,9 @@ namespace Orbit {
                 if (e.Key==Key.Escape) {ClosePanel();e.Handled=true;}
             };
             Deactivated+=delegate {
-                if (expanded && !pinned && !dialog && !draggingOut && !menuOpen) ClosePanel();
+                if (expanded && !pinned && !dialog && !draggingOut && !menuOpen && flight==null) ClosePanel();
             };
+            IsVisibleChanged+=delegate{if(!IsVisible && flight!=null) EditCommand();AnimateAgent();};
             pulse.Interval=TimeSpan.FromMilliseconds(200);
             pulse.Tick+=delegate {Tick();};
             meterTick.Interval=TimeSpan.FromMilliseconds(48);
@@ -146,6 +147,7 @@ namespace Orbit {
             Tick();
         }
         void Stop() {
+            StopFlight();
             speech.Dispose();
             if (downloading!=null) downloading.Cancel();
             if (ai!=null) ai.Cancel();
@@ -191,7 +193,7 @@ namespace Orbit {
         }
         void Retarget() {
             width.Target=expanded?Wide:alarm||hasBanner?banner.Width:compact.Width;
-            height.Target=expanded?(page==Page.Options?OptionsTall:page==Page.Agent?AssistantTall:Tall):alarm||hasBanner?banner.Height:42;
+            height.Target=expanded?(page==Page.Options?OptionsTall:page==Page.Agent?(Observing?136:AssistantTall):Tall):alarm||hasBanner?banner.Height:42;
             openness.Target=expanded?1:0;
             if (checking || !Motion) {Settle();return;}
             if (!animating) {

@@ -40,6 +40,29 @@ namespace Orbit {
                 Assert(rejected,"Reject changed release");
             }
         }
+        void CheckWindowPlan() {
+            Assert(checking,"Window tests require offline mode");
+            string task=phraseBox.Text;
+            var app=new DeskApp {Name="Telegram Desktop"};
+            var view=new Scene {App=app,Title="Роман"};
+            var button=new ControlView {Enabled=true,Clickable=true,Name="Отправить",Kind="Кнопка",Key="1"};
+            view.Controls.Add(button);
+            view.Controls.Add(new ControlView {Selected=true,Name="Роман",Kind="Элемент списка",Key="2"});
+            view.Controls.Add(new ControlView {Edit=true,Enabled=true,Name="Сообщение",Kind="Поле",Value="Привет, как дела?",Key="3"});
+            var agent=new AgentPlan(task,new string[0],new[]{app},view);
+            Assert(agent.Decode("OPEN32\n")==null && !agent.Options.Any(a=>a.Op==Operation.Type),"Existing content protected");
+            var action=agent.Options.Single(a=>a.Op==Operation.Click);
+            Assert(action.Review(task) && agent.Options.Single(a=>a.Op==Operation.Enter).Review(task),"Submission requires approval");
+            bool denied=false;
+            try {DesktopActions.Act(action,false,task,System.Threading.CancellationToken.None);} catch(InvalidOperationException){denied=true;}
+            Assert(denied,"Cannot run without approval");
+            var other=new Scene {App=app,Title="Другое окно",Controls=view.Controls};
+            denied=false;
+            try{DesktopActions.Validate(action,other);}catch(InvalidDataException){denied=true;}
+            Assert(denied && DesktopActions.Validate(action,view)==button,"Window identity");
+            Review("Шаг 4   ·   "+action.Text,ApprovalBody(action,task,"","Привет, как дела?"),ApprovalNote(action),AuthorizeLabel(action),Orbi.Mood.Review);
+            returnButton.Content="Стоп";
+        }
         void CheckAgent() {
             var samples=new[]{"засеки 12 минут","посмотри какая загрузка процессора","сколько у нас сейчас времени","следующую песню пожалуйста","давай чуть потише",
                 "поставь громкость на двадцать пять процентов","открой полку файлов","покажи мои навыки","хочу поменять нейросеть","что изменилось","поставь пожалуйста музыку на паузу"};
@@ -87,7 +110,7 @@ namespace Orbit {
             Book.Clear();prefs.LearnSkills=false;
             OpenPanel(Page.Agent);EditCommand();
             phraseBox.Text="Засеки 12 минут";Plan(phraseBox.Text,false);
-            Assert(description=="Таймер на 12 мин" && localAction!=null && draft==null,"Mini preview");
+            Assert(description=="Таймер на 12 мин" && localAction!=null && flight==null,"Mini preview");
             Snapshot("mini");ClosePanel();
         }
     }

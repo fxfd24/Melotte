@@ -1,0 +1,76 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Windows;
+using Windows.Graphics.Imaging;
+using Windows.Media.Ocr;
+using Windows.Storage.Streams;
+
+namespace Orbit {
+    internal static partial class DesktopActions {
+        [StructLayout(LayoutKind.Sequential)] struct Frame {public int Left,Top,Right,Bottom;}
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Frame frame);
+        [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr window,IntPtr dc,uint flags);
+        // Only after an explicit scan approval. The image never leaves this process, even for Ollama.
+        static void AddScreenLabels(Scene scene,CancellationToken cancel) {
+            Frame frame;
+            if(!GetWindowRect(scene.App.Window,out frame)) throw new InvalidDataException(Stale);
+            int w=frame.Right-frame.Left,h=frame.Bottom-frame.Top;
+            if(w<60 || h<60 || w>4096 || h>4096 || w*h>9000000) throw new InvalidDataException("Сделай окно поменьше.");
+            using(var image=new Bitmap(w,h,PixelFormat.Format32bppArgb)) {
+                using(var g=Graphics.FromImage(image)) {
+                    var dc=g.GetHdc();
+                    try {
+                        CheckFront(scene.App,cancel);
+                        if(!PrintWindow(scene.App.Window,dc,2)) throw new InvalidDataException("Приложение не даёт прочитать изображение.");
+                    } finally {g.ReleaseHdc(dc);}
+                }
+                CheckFront(scene.App,cancel);
+                ReadLabels(image,frame.Left,frame.Top,scene,cancel);
+            }
+        }
+        internal static void ReadLabels(Bitmap image,int x,int y,Scene scene,CancellationToken cancel) {
+            string unavailable="Нужен установленный в Windows язык распознавания текста.";
+            OcrEngine engine;
+            try {
+                var russian=OcrEngine.AvailableRecognizerLanguages.FirstOrDefault(l=>l.LanguageTag.StartsWith("ru"));
+                engine=russian!=null?OcrEngine.TryCreateFromLanguage(russian):OcrEngine.TryCreateFromUserProfileLanguages();
+            } catch(Exception) {throw new InvalidDataException(unavailable);}
+            if(engine==null) throw new InvalidDataException(unavailable);
+            int w=image.Width,h=image.Height;
+            if(w>OcrEngine.MaxImageDimension || h>OcrEngine.MaxImageDimension) throw new InvalidDataException("Уменьши размер окна.");
+            using(var bitmap=new SoftwareBitmap(BitmapPixelFormat.Bgra8,w,h,BitmapAlphaMode.Ignore)) {
+                var data=image.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
+                try {
+                    byte[] pixels=new byte[w*h*4];
+                    Marshal.Copy(data.Scan0,pixels,0,pixels.Length);
+                    using(var writer=new DataWriter()) {
+                        writer.WriteBytes(pixels);
+                        bitmap.CopyFromBuffer(writer.DetachBuffer());
+                    }
+                    Array.Clear(pixels,0,pixels.Length);
+                } finally {image.UnlockBits(data);}
+                cancel.ThrowIfCancellationRequested();
+                var result=WinRT.WinTask(engine.RecognizeAsync(bitmap)).GetAwaiter().GetResult();
+                int count=0;
+                foreach(var line in result.Lines) {
+                    cancel.ThrowIfCancellationRequested();
+                    if(line.Words.Count==0 || String.IsNullOrWhiteSpace(line.Text)) continue;
+                    if(PrivateField.IsMatch(line.Text)) throw new InvalidDataException("В окне есть защищённые данные. Продолжи вручную.");
+                    double left=line.Words.Min(v=>v.BoundingRect.X),top=line.Words.Min(v=>v.BoundingRect.Y);
+                    double right=line.Words.Max(v=>v.BoundingRect.X+v.BoundingRect.Width),bottom=line.Words.Max(v=>v.BoundingRect.Y+v.BoundingRect.Height);
+                    var box=new Rect(x+left,y+top,right-left,bottom-top);
+                    string name=AgentPlan.Short(line.Text,110);
+                    if(scene.Controls.Any(a=>a.Name==name && a.Box.IntersectsWith(box))) continue;
+                    scene.Controls.Add(new ControlView {Key="ocr"+(++count),Name=name,Box=box,Kind="Надпись",Enabled=true,
+                        Visual=true,Clickable=right-left<Math.Min(w*.75,430) && bottom-top<95});
+                    if(count>=120) break;
+                }
+            }
+        }
+    }
+}

@@ -11,9 +11,9 @@ namespace Orbit
 {
     // Called on the assistant's UI thread. A preview binds one confirmation to one
     // target. No speech fragment is ever used as a command line or executable path.
-    internal static class DesktopActions
+    internal static partial class DesktopActions
     {
-        enum Kind { Open, TelegramStore, Switch, Search, Minimize, Maximize, Restore, NewTab, NextTab, PrevTab, Back, Forward, Type }
+        enum Kind { Open, Switch, Search, Minimize, Maximize, Restore, NewTab, NextTab, PrevTab, Back, Forward, Type }
 
         sealed class Plan
         {
@@ -66,18 +66,6 @@ namespace Orbit
                         UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(p.Payload)
                     });
                     return "Запускаю приложение.";
-                }
-                if (p.Action == Kind.TelegramStore)
-                {
-                    var manager = (IAppActivation)new AppActivation();
-                    try
-                    {
-                        uint pid;
-                        const string id = "TelegramMessengerLLP.TelegramDesktop_t4vj0pshhgkwm!Telegram.TelegramDesktop.Store";
-                        return manager.ActivateApplication(id, null, 2, out pid) >= 0
-                            ? "Открываю Telegram." : "Telegram Desktop не найден.";
-                    }
-                    finally { Marshal.ReleaseComObject(manager); }
                 }
                 if (p.Action == Kind.Search)
                 {
@@ -175,7 +163,7 @@ namespace Orbit
             switch (name.ToLowerInvariant())
             {
                 case "notepad": case "notepad++": case "wordpad": case "winword":
-                case "telegram": case "slack": case "discord": case "whatsapp": return true;
+                case "slack": case "discord": case "whatsapp": return true;
                 default: return Browser(name);
             }
         }
@@ -191,7 +179,6 @@ namespace Orbit
                 case "эдж": case "edge": case "microsoft edge": return "msedge";
                 case "мозилу": case "мазилу": case "фаерфокс": case "файрфокс": case "mozilla firefox": return "firefox";
                 case "яндекс браузер": case "яндекс": case "yandex browser": return "browser";
-                case "телеграм": case "телеграмм": case "telegram desktop": return "telegram";
                 case "ворд": case "microsoft word": case "word": return "winword";
                 case "эксель": case "microsoft excel": return "excel";
                 case "спотифай": return "spotify";
@@ -217,9 +204,7 @@ namespace Orbit
             if (!activate && path != null)
                 return new Plan { Action = Kind.Open, App = name, Payload = path,
                     Preview = "Запустить «" + name + "» · " + Path.GetFileName(path) };
-            if (!activate)
-                return id == "telegram" ? new Plan { Action = Kind.TelegramStore,
-                    Preview = "Запустить Telegram Desktop из Microsoft Store" } : null;
+            if (!activate) return null;
 
             Plan found = null;
             EnumWindows(delegate(IntPtr window, IntPtr unused) {
@@ -247,7 +232,6 @@ namespace Orbit
                 case "msedge": return Installed(@"Microsoft\Edge\Application\msedge.exe");
                 case "firefox": return Installed(@"Mozilla Firefox\firefox.exe");
                 case "browser": return Installed(@"Yandex\YandexBrowser\Application\browser.exe");
-                case "telegram": return Installed(@"Telegram Desktop\Telegram.exe");
                 case "winword": return Installed(@"Microsoft Office\root\Office16\WINWORD.EXE");
                 case "excel": return Installed(@"Microsoft Office\root\Office16\EXCEL.EXE");
                 case "spotify": return Installed(@"Spotify\Spotify.exe");
@@ -300,7 +284,7 @@ namespace Orbit
             catch (IOException) { yield break; }
             catch (UnauthorizedAccessException) { yield break; }
             foreach (var link in links)
-                if (String.Equals(link.Name, name + ".lnk", StringComparison.OrdinalIgnoreCase) &&
+                    if ((name == null || String.Equals(link.Name, name + ".lnk", StringComparison.OrdinalIgnoreCase)) &&
                     !link.Attributes.HasFlag(FileAttributes.ReparsePoint)) yield return link.FullName;
             if (depth > 0) foreach (var dir in children)
                 foreach (var item in Links(dir.FullName, name, depth - 1)) yield return item;
@@ -451,6 +435,7 @@ namespace Orbit
             [FieldOffset(8)] public ushort Key;
             [FieldOffset(10)] public ushort Scan;
             [FieldOffset(12)] public uint Flags;
+            [FieldOffset(20)] public uint MouseFlags;
         }
 
         delegate bool WindowCallback(IntPtr handle, IntPtr data);
