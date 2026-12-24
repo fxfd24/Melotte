@@ -92,7 +92,9 @@ namespace Orbit {
                     double w=Math.Ceiling(stage.Width*map.Scale),h=Math.Ceiling(stage.Height*map.Scale);
                     if(Width!=w) Width=w;
                     if(Height!=h) Height=h;
-                    if(map.Scale!=old.Scale) stage.RenderTransform=new ScaleTransform(map.Scale,map.Scale);
+                    var scale=stage.RenderTransform as ScaleTransform;
+                    if(scale==null || scale.ScaleX!=map.Scale || scale.ScaleY!=map.Scale)
+                        stage.RenderTransform=new ScaleTransform(map.Scale,map.Scale);
                     double x=WindowMap.Clamp(Math.Round(origin.X),workArea.Left,workArea.Right-w);
                     double y=WindowMap.Clamp(Math.Round(origin.Y),workArea.Top,workArea.Bottom-h);
                     if(Left!=x) Left=x;

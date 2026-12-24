@@ -65,8 +65,10 @@ namespace Orbit {
             Assert(badge.Running,"Visible mascot animates");
             double y=compact.PointToScreen(new Point()).Y;
             LabDrag(compact,0,66,false);
-            Assert(!expanded && prefs.Floating && Math.Abs(compact.PointToScreen(new Point()).Y-y-66)<3,
-                "Vertical drag moves the visible island without opening it");
+            var delta=compact.PointToScreen(new Point()).Y-y;
+            Console.WriteLine("Island drag dy="+delta+" at scale "+map.Scale+" and DPI "+dpi+" area "+workArea);
+            Assert(!expanded && prefs.Floating && Math.Abs(delta-66)<3,
+                "Vertical drag moves the visible island without opening it, measured "+delta);
             OpenPanel(Page.Music);PumpLayout();
             Assert(!badge.Running,"Hidden mascot stops");
             Hit(panelHead,"player title",68,18);
