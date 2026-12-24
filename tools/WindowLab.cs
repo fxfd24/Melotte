@@ -105,6 +105,26 @@ namespace Orbit {
             if(!permit.DraftCleared(scene) || !scene.Controls.Any(c=>c.Name=="Exact"))
                 throw new Exception("Expected exactly one accepted local fixture message");
             Console.WriteLine("OK: preserved U+2764 U+FE0F through SendInput, UI Automation and one reviewed mock submit");
+            // Switch the same disposable editor to an accessible, focused
+            // field without a caption. It must not inherit automatic typing.
+            goal="Открой МР, найди чат «"+title+"» и отправь туда смайлик "+heart;
+            permit=new WindowPermit(app,goal,false);
+            var candidate=permit.EmptyComposer(scene);
+            if(candidate==null || !candidate.Focused || !String.IsNullOrEmpty(candidate.Name))
+                throw new Exception("Expected a focused editor without a label");
+            editor=new AgentPlan(goal,new string[0],new[]{app},scene,permit);
+            write=editor.Decode(editor.Options.Single(x=>x.Op==Operation.Type).Id+"\n<3");
+            blocked=false;
+            try {DesktopActions.Act(write,false,goal,cancel,permit);} catch(InvalidOperationException) {blocked=true;}
+            if(!blocked || !permit.ConfirmField(write)) throw new Exception("Unexpected automatic typing");
+            DesktopActions.Act(write,true,goal,cancel,permit);
+            permit.Record(write);
+            Thread.Sleep(450);
+            scene=DesktopActions.Observe(app,false,cancel);
+            if(permit.CheckedDraft(scene)==null || permit.CheckedDraft(scene).Value!=heart)
+                throw new Exception("Could not verify the reviewed editor");
+            if(!scene.Controls.Any(c=>c.Name=="Exact")) throw new Exception("Extra submit");
+            Console.WriteLine("OK: a compound request keeps the literal, requires a separate unnamed-field review and stops at the draft");
         }
         static int Fixture(string title) {
             var app=new Application();
@@ -123,6 +143,8 @@ namespace Orbit {
                 } else {
                     label.Text=++submitted==1 && field.Text=="\u2764\ufe0f"?"Exact":"Error";
                     field.Clear();
+                    System.Windows.Automation.AutomationProperties.SetName(field,"");
+                    field.Focus();
                 }
             };
             panel.Children.Add(field);panel.Children.Add(button);panel.Children.Add(label);

@@ -61,8 +61,91 @@ namespace Orbit {
             string review=ApprovalBody(submit,goal,"","",permit);
             Assert(submit.Review(goal,permit) && review.Contains("Нико") && review.Contains(heart),"Review the exact recipient and message");
         }
+        void CheckCompoundMessage() {
+            const string goal="Надо открыть мр на моем пк, найти чат с нико и отправить ей смайлик ❤️";
+            const string heart="\u2764\ufe0f";
+            var text=new TaskText(goal);
+            Assert(text.Addressed && text.ExactDraft && text.Send && text.Recipient=="нико" &&
+                text.Payload==heart && text.ApplicationHint=="мр","Compound request with short app name");
+            foreach(string valid in new[]{
+                "Открой МР, найди чат с Нико и отправь ей смайлик ❤️",
+                "Орби, нужно открыть МР на моём ПК, найти чат «Нико» и отправить туда ❤️",
+                "В МР найди чат с Нико и отправь ему ❤️",
+                "Открой приложение МР и найди там чат с Нико, отправь ❤️",
+                "Открой МР и отправь Нико ❤️",
+                "Найди в МР чат «Нико» и отправь ей «❤️»"}) {
+                var t=new TaskText(valid);
+                Assert(t.ExactDraft && t.Send && TaskText.Same(t.Recipient,"Нико") &&
+                    t.Payload==heart && t.ApplicationHint=="МР","Compound message order: "+valid);
+            }
+            foreach(string invalid in new[]{
+                "Открой МР и отправь ей смайлик ❤️", "Найди чат с ней и отправь ей ❤️",
+                "Найди чат с Нико или Левой и отправь ей ❤️", "Открой МР и в Примере найди чат с Нико и отправь ей ❤️",
+                "Не надо открыть МР, найти чат с Нико и отправить ей ❤️",
+                "Открой МР, найди чат с Нико и не отправляй ей ❤️", "Найди чат с Нико, отправь ему ❤️ и ещё раз",
+                "Найди чат с Нико и отправь Роману ❤️","В МР найди чат с Нико и отправь ей ❤️\u202e",
+                "Как открыть МР, найти чат с Нико и отправить ей смайлик ❤️?",
+                "Найди чат с Нико, удали его и отправь ❤️"}) {
+                Assert(!new TaskText(invalid).ExactDraft,"Refuse indirect, negated or ambiguous instructions: "+invalid);
+            }
+            var app=new DeskApp {Name="Meridian Desktop",Window=new IntPtr(430),Pid=11,Started=1000};
+            var apps=Enumerable.Range(1,67).Select(i=>new DeskApp{Name="Example "+i}).Concat(new[]{app}).ToArray();
+            var initial=new AgentPlan(goal,new string[0],apps,null);
+            Assert(initial.Options.First(c=>c.Op==Operation.Open).App==app &&
+                DesktopActions.AppScore("Meridian","мр")>0 &&
+                DesktopActions.AppScore("Meridian","мр")<DesktopActions.AppScore("MR","мр") &&
+                DesktopActions.AppScore("Moon Radar","мр")>0 && DesktopActions.AppScore("Market","хз")==0,
+                "App hint affects suggestions, never the authorization");
+            var view=new Scene {App=app,Title=AgentPlan.Short("\u200eНико @ \u200eПример (121)",220)};
+            var permit=new WindowPermit(app,goal,false);
+            var editor=new ControlView {Key="editor",Kind="edit",Name="",Value="",Edit=true,Enabled=true,Focused=true};
+            Func<AgentPlan> plan=()=>new AgentPlan(goal,new string[0],apps,view,permit);
+            Func<DeskAction,bool> refused=step=>{
+                try {permit.CheckStep(step,goal);return false;}catch(InvalidDataException){return true;}
+            };
+            Assert(permit.Text.AtDestination(view) && permit.ManualReason(view)!=null,
+                "Directional marks in UI labels do not change the addressee; an empty tree is not an editor");
+            view.Controls.Add(editor);
+            var prompt=plan();
+            var type=prompt.Decode(prompt.Options.Single(c=>c.Op==Operation.Type).Id+"\n<3");
+            Assert(type.Argument==heart && type.Review(goal,permit) && permit.ConfirmField(type) &&
+                !refused(type) && permit.ManualReason(view)==null,"Review the single focused unnamed editor");
+            editor.Focused=false;
+            Assert(refused(type) && permit.ManualReason(view)!=null && !plan().Options.Any(c=>c.Op==Operation.Type),
+                "Lost focus revokes an unnamed field");
+            editor.Focused=true;
+            view.Truncated=true;Assert(refused(type),"Incomplete view cannot authorize an unknown field");view.Truncated=false;
+            editor.Value="Чужой черновик";
+            Assert(refused(type) && !permit.ManualReason(view).Contains(editor.Value) && !plan().Options.Any(c=>c.Op==Operation.Type),
+                "Do not replace an existing message or include its text in the handoff");
+            editor.Value="";editor.Visual=true;Assert(refused(type),"Never type in an OCR label");editor.Visual=false;
+            editor.Name="Поиск сообщений";
+            Assert(refused(type) && !TaskText.Composer(editor),"Never use search as an editor");
+            editor.Name="";view.Controls.Add(new ControlView {Key="other",Kind="edit",Name="Комментарий",Value="",Edit=true,Enabled=true});
+            Assert(refused(type) && permit.ManualReason(view)!=null,"Multiple possible editors");
+            view.Controls.RemoveAt(1);
+            view.Title="Николь @ Пример";Assert(refused(type) && !text.AtDestination(view),"No typo expansion for people");
+            view.Title="Нико @ Пример";
+            foreach(string name in new[]{"Написать сообщение…","Поле ввода сообщения","Message input","Type a message…","Write a message"}) {
+                editor.Name=name;
+                Assert(!refused(type) && !type.Review(goal,permit) && !permit.ConfirmField(type),"Recognize a complete message caption");
+            }
+            editor.Name="";
+            permit.Record(type);editor.Value="\ufffc";
+            Assert(permit.CheckedDraft(view)==null && permit.ManualReason(view)==null &&
+                !plan().Options.Any(c=>c.Op==Operation.Enter || c.Op==Operation.Type),
+                "An embedded object is not proof of an exact emoji. Do not retry");
+            editor.Value=heart;
+            var submit=plan().Options.Single(c=>c.Op==Operation.Enter);
+            Assert(submit.Review(goal,permit) && !refused(submit),"Separate confirmation for the checked draft");
+            editor.Name="Новый редактор";Assert(refused(submit),"Same key with a different editor label");editor.Name="";
+            editor.Focused=false;Assert(refused(submit),"Anonymous editor lost focus after typing");editor.Focused=true;
+            view.Title="Нико @ Другой профиль";Assert(refused(submit),"Account changed before submission");
+            view.Title="Нико @ Пример";permit.Record(submit);
+            Assert(refused(submit) && permit.ManualReason(view)==null,"No replay or copy fallback after submit");
+        }
         void CheckPermit() {
-            CheckMessageRequests();
+            CheckMessageRequests();CheckCompoundMessage();
             const string goal="Открой в Примере чат «Роман Север» и отправь сообщение «Встрееча в 12, жду!»";
             const string person="Роман Север",literal="Встрееча в 12, жду!";
             var app=new DeskApp {Name="Пример",Window=new IntPtr(100),Pid=200,Started=1000};

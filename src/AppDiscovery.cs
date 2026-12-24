@@ -38,12 +38,28 @@ namespace Orbit {
             if(a.Substring(k+1)==b.Substring(k+1)) return true;
             return k+1<a.Length && a[k]==b[k+1] && a[k+1]==b[k] && a.Substring(k+2)==b.Substring(k+2);
         }
+        // Short names can be initials or a contraction of the first word.
+        // Tied expansions stay tied. This never selects a process or a chat.
+        static int Abbreviation(string app,string query) {
+            if(query.Length<2 || query.Length>4 || query.Any(c=>c<'a' || c>'z') || app[0]!=query[0]) return 0;
+            string[] words=app.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
+            if(words.Length>=query.Length && String.Concat(words.Take(query.Length).Select(w=>w[0]))==query) return 80;
+            string word=words[0];
+            if(word==query) return 90;
+            if(word.Length<query.Length || word.Length>36) return 0;
+            int k=1;
+            for(int i=1;i<word.Length && k<query.Length;i++)
+                if(word[i]==query[k]) k++;
+            return k==query.Length?40:0;
+        }
         internal static int AppScore(string label,string instruction) {
             string app=Latin(label),query=Latin(instruction);
             if(app.Length<2 || query.Length==0) return 0;
             if(app==query) return 10000;
             var exact=AgentPlan.Score(app,query);
             if(exact>0) return 1000+exact;
+            int abbreviation=Abbreviation(app,query);
+            if(abbreviation!=0) return abbreviation;
             foreach(string word in app.Split(' ').Where(s=>s.Length>=6))
                 foreach(string token in query.Split(' ').Where(s=>s.Length>=6)) {
                     if(OneTypo(word,token)) return word.Length;

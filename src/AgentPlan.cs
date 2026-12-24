@@ -187,13 +187,15 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
                 bool hasEditor=view.Controls.Any(c=>c.Edit && !c.Search && c.Enabled);
                 bool destination=scoped && intent.AtDestination(view);
                 var draft=scoped?permit.CheckedDraft(view):null;
+                var entry=destination?permit.EmptyComposer(view):null;
                 bool canSubmit=destination && intent.Send && draft!=null && !view.Truncated && !ambiguous;
                 canFinish=!scoped && !(records.Any(kv=>kv.Value>0 && kv.Key.Activates && !hasEditor) &&
                     Regex.IsMatch(request,@" (?:открой|открыть|перейди|open) "));
                 if(scoped) {
                     text.AppendLine("Target: "+intent.Recipient+(destination?" [active]":" [not confirmed]"));
                     if(canSubmit) text.AppendLine("The requested text matches the draft exactly. Choose submission for user review.");
-                    else if(destination) text.AppendLine("Use an empty message field. The user's literal text is provided by Orbit.");
+                    else if(entry!=null) text.AppendLine("Use TYPE in the available field. Orbit provides the exact literal. An unnamed focused editor requires user review.");
+                else if(destination) text.AppendLine("The message field is unavailable. Do not select another chat.");
                     else text.AppendLine("Locate the target. A highlighted row alone does not mean the target is open.");
                 }
                 bool standalone=!view.Controls.Any(c=>c.Enabled && (c.Clickable || c.Search)) && view.Controls.Count(c=>c.Edit)==1;
@@ -215,7 +217,7 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
                     bool repeated=past.Any(s=>s.StartsWith("Ввести в «"+c.Label+"»",StringComparison.Ordinal));
                     bool type=c.Enabled && c.Edit && String.IsNullOrEmpty(c.Value) && !repeated;
                     if(scoped) type=type && !permit.HasDraft && (c.Search?!destination && best==0:
-                        destination && TaskText.Composer(c) && view.Controls.Count(TaskText.Composer)==1);
+                        c==entry);
                     if(type && (!ambiguous && !wrongSelection || c.Search)) {Add("TYPE"+n,Operation.Type,c);codes+="TYPE"+n+" ";}
                     if(scoped?canSubmit && c==draft:!ambiguous && (!wrongSelection || c.Search) && c.Enabled && c.Edit &&
                         (!c.Document && !standalone || explicitEnter || c.Search) &&

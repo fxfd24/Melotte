@@ -62,6 +62,13 @@ namespace Orbit {
             try{DesktopActions.Validate(action,other);}catch(InvalidDataException){denied=true;}
             Assert(denied && DesktopActions.Validate(action,view)==button,"Window identity");
             CheckDataChoices();CheckPermit();CheckAgentDisplay();
+            var manual=new TaskText("В Примере отправь в чат «Роман» ❤️");
+            ManualMessage(manual,"Название чата совпало. Приложение не даёт проверить поле сообщения.");
+            Assert(localAction!=null && flight==null && draftBox.Text.Contains("Роман") && draftBox.Text.Contains("❤️") &&
+                !draftBox.Text.Contains("В Примере") && applyPlan.IsEnabled,"Offer just the literal and return to the original task");
+            Snapshot("message-manual");
+            EditCommand();
+            Assert(localAction==null && phraseBox.Text==task,"Cancel cleanup for the manual handoff");
             Review("Шаг 4   ·   "+action.Text,ApprovalBody(action,task,"","Привет, как дела?"),ApprovalNote(action),AuthorizeLabel(action),Orbi.Mood.Review);
             returnButton.Content="Стоп";
         }

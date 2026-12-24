@@ -19,15 +19,16 @@ namespace Orbit {
             if(el.TryGetCurrentPattern(ValuePattern.Pattern,out value)) {
                 var info=((ValuePattern)value).Current;
                 if(info.IsReadOnly) return false;
-                content=info.Value??"";
+                content=info.Value;
+                if(content==null) return false;
                 if(content.Length>901) content=content.Substring(0,901);
                 return true;
             }
             if(el.TryGetCurrentPattern(TextPattern.Pattern,out value)) {
                 var doc=((TextPattern)value).DocumentRange;
                 if(!Object.Equals(doc.GetAttributeValue(TextPattern.IsReadOnlyAttribute),false)) return false;
-                content=doc.GetText(902)??"";
-                return true;
+                content=doc.GetText(902);
+                return content!=null;
             }
             return false;
         }
@@ -47,7 +48,23 @@ namespace Orbit {
             }) cache.Add(p);
             return cache;
         }
-        static ControlView InspectControl(AutomationElement el,DeskApp app,Rect bounds) {
+        // Some providers expose only LabeledBy. Follow the relationship
+        // inside this exact window and ignore labels from outside the viewport.
+        static string VisibleLabel(AutomationElement field,AutomationElement root,DeskApp app,Rect bounds) {
+            var label=field.GetCurrentPropertyValue(AutomationElement.LabeledByProperty,true) as AutomationElement;
+            if(label==null) return "";
+            var info=label.Current;
+            if(info.ProcessId!=app.Pid || info.IsOffscreen || info.IsPassword || info.ControlType!=ControlType.Text ||
+                !VisibleRow(bounds,info.BoundingRectangle)) return "";
+            var parent=label;
+            for(int n=0;n<18 && parent!=null;n++) {
+                if(Automation.Compare(parent,root)) return AgentPlan.Short(info.Name,80);
+                if(parent.Current.ProcessId!=app.Pid) break;
+                parent=TreeWalker.RawViewWalker.GetParent(parent);
+            }
+            return "";
+        }
+        static ControlView InspectControl(AutomationElement el,AutomationElement root,DeskApp app,Rect bounds) {
             var info=el.Cached;
             if(info.ProcessId!=app.Pid || info.IsOffscreen || info.IsPassword) return null;
             var box=info.BoundingRectangle;
@@ -60,7 +77,8 @@ namespace Orbit {
                 type==ControlType.DataItem || type==ControlType.SplitButton;
             string label=type==ControlType.ListItem?ControlView.RowName(info.Name):AgentPlan.Short(info.Name,130);
             if(field && label.Length==0) label=AgentPlan.Short(info.HelpText,80);
-            if(PrivateField.IsMatch(label+" "+info.AutomationId+" "+info.ClassName)) return null;
+            if(field && label.Length==0) label=VisibleLabel(el,root,app,bounds);
+            if(PrivateField.IsMatch(label+" "+info.AutomationId+" "+info.ClassName+(field?" "+info.HelpText:""))) return null;
             bool scroll=(bool)el.GetCachedPropertyValue(AutomationElement.IsScrollPatternAvailableProperty);
             if(!field && !clickable && !scroll && (label.Length==0 || type==ControlType.Pane || type==ControlType.Group)) return null;
             var item=new ControlView {Name=label,Kind=info.LocalizedControlType,Box=box,Focused=info.HasKeyboardFocus,
@@ -149,7 +167,7 @@ namespace Orbit {
                             if(child.Cached.IsPassword || PrivateField.IsMatch(child.Cached.ClassName+" "+child.Cached.AutomationId)) {
                                 sensitive=true;
                             } else {
-                                var item=InspectControl(child,app,bounds);
+                                var item=InspectControl(child,root,app,bounds);
                                 if(item!=null) {
                                     view.Controls.Add(item);
                                     if(map!=null) map[item.Key]=child;
@@ -190,7 +208,10 @@ namespace Orbit {
         }
         static void WriteField(DeskAction action,AutomationElement el,CancellationToken cancel) {
             var app=action.View.App;
-            if(!el.Current.HasKeyboardFocus) el.SetFocus();
+            if(!el.Current.HasKeyboardFocus) {
+                if(String.IsNullOrEmpty(action.Item.Name)) throw new InvalidDataException(Stale);
+                el.SetFocus();
+            }
             for(int i=0;i<12 && !SameField(el);i++) if(cancel.WaitHandle.WaitOne(35)) cancel.ThrowIfCancellationRequested();
             string current;
             if(!SameField(el) || !InputField(el,out current) || current!=action.Item.Value ||

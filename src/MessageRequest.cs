@@ -15,17 +15,24 @@ namespace Orbit {
         const string Action=@"(?:отправь(?:те)?|отправить|отправляй|пошли|вышли|напиши(?:те)?|написать|введи|send|write)\s+";
         const string Message=@"(?:(?:сообщение|текст|эмодзи|смайл(?:ик)?|message)\s*[:—-]?\s*)?"+Literal;
         const string OptionalProgram=@"(?:\s+"+Program+@")?";
-        const string Prefix=@"(?:(?:орби|orbi),?\s+)?(?:пожалуйста,?\s+)?";
+        const string Prefix=@"(?:(?:орби|orbi),?\s+)?(?:пожалуйста,?\s+)?(?:(?:мне\s+)?(?:надо|нужно)\s+)?";
         const string Before=@"(?:"+Program+@",?\s+)?";
+        // Recognize a single sentence, not an instruction queue. The optional
+        // app is a search hint only. The addressee must occur explicitly once.
+        const string Join=@"(?:,\s*|\s+)(?:(?:и|and)\s+)?";
+        const string Launch=@"(?:(?:открой(?:те)?|открыть|запусти(?:ть)?|open)\s+(?:приложение\s+)?"+
+            @"(?!(?:в|чат[еа]?|переписк[уе]|через|мне|на|для|с|in|chat)\b)(?<program>"+Word+@"(?:\s+desktop)?)"+
+            @"(?:\s+на\s+(?:(?:мо[её]м|этом)\s+)?(?:пк|компьютере|компе))?"+Join+@")?";
+        const string Locate=@"(?:(?:открой(?:те)?|открыть|найди(?:те)?|найти|open|find)\s+(?:там\s+)?"+Before+@")?";
+        const string Reference=@"(?:(?:ему|ей|туда|в\s+этот\s+чат)\s+)?";
         // An explicit chat marker or an unquoted symbol can precede a bare name.
         // A quotation can otherwise be mistaken for an address. Multiple-word names
         // must be quoted here. The original, longer quoted task form remains valid.
-        static readonly Regex sentence=new Regex(@"\A"+Prefix+
-            @"(?:(?:открой|open)\s+(?<program>"+Word+@")(?:\s+desktop)?\s+(?:и|and)\s+)?"+Before+
+        static readonly Regex sentence=new Regex(@"\A"+Prefix+Launch+Before+
             @"(?:"+Action+Before+@"(?:"+
                 Message+@"\s+"+Before+@"(?:"+Address+Name+@"|(?<bare>"+Name+@"))"+OptionalProgram+@"|"+
                 Destination+OptionalProgram+@"(?:\s*[:,—]\s*|\s+)"+Message+OptionalProgram+
-            @")|(?:(?:открой|open)\s+"+Before+@")?"+Address+Name+OptionalProgram+@"(?:,\s*|\s+(?:(?:и|and)\s+)?)"+Action+Message+
+            @")|"+Locate+Address+Name+OptionalProgram+Join+Action+Reference+Message+
             @")\s*[.!]?\z",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase,TimeSpan.FromMilliseconds(100));
 
         // Preserve the actual UTF-16 sequence including VS16, paired regional
@@ -33,7 +40,7 @@ namespace Orbit {
         // turn a word into a character. The regular plain-text safety rules stay on.
         const string Symbol=@"(?:[\u2300-\u23ff\u25a0-\u27bf\u2b00-\u2bff]|\ud83c[\udc00-\udfff]|\ud83d[\udc00-\udeff]|\ud83e[\udd00-\udfff])[\ufe0e\ufe0f]?";
         static readonly Regex symbols=new Regex(Symbol+@"(?:[ ]?"+Symbol+@")*");
-        static readonly Regex reserved=new Regex(@"\A(?:мне|ему|ей|им|ее|его|это|их|чат[еа]?|сообщение|текст|эмодзи|смайл(?:ик)?|пожалуйста|для|через|всем|группу|никому|контакту|пользователю|chat|message|him|her|it|them|me|everyone)\z",RegexOptions.IgnoreCase);
+        static readonly Regex reserved=new Regex(@"\A(?:мне|меня|мной|нам|нас|вами|ним|ними|ней|ему|ей|им|ее|её|него|неё|нее|его|это|их|себе|туда|там|чат[еа]?|сообщение|текст|эмодзи|смайл(?:ик)?|пожалуйста|для|через|всем|группу|никому|контакту|пользователю|chat|message|him|her|it|them|me|everyone)\z",RegexOptions.IgnoreCase);
         public readonly string ApplicationHint="";
         public readonly bool Addressed,HasSymbol;
 
