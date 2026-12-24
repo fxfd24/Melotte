@@ -70,11 +70,15 @@ namespace Orbit {
         void CueFrame(double t) {
             var end=new Point(Canvas.GetLeft(actionToggle)+actionToggle.Width*.68,
                 Canvas.GetTop(composer)+Canvas.GetTop(actionToggle)+24);
+            planet.FocusPoint=Orbi.Target(end.X-commandPage.Width*.5,end.Y-130,124);
             tourPointer.Frame(headerPlanet,PlanetCenter,end,Math.Min(1,Math.Min(t/1.03,(1.82-t)/.55)),.85,26.35/.85);
         }
         void EndCue() {
             cueTimer.Stop();
-            if(tourPointer!=null && headerPlanet!=null && !touring) tourPointer.Reset(headerPlanet);
+            if(tourPointer!=null && headerPlanet!=null && !touring) {
+                tourPointer.Reset(headerPlanet);
+                if(planet!=null) planet.FocusPoint=null;
+            }
         }
         Border tourRing;
         Button tourNext,tourPause;

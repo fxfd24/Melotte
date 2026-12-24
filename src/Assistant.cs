@@ -91,7 +91,7 @@ namespace Orbit {
         void AnimateAgent() {
             if(planet==null || approvalPlanet==null) return;
             bool on=FaceMotion && expanded && page==Page.Agent && !Observing && IsVisible;
-            var state=speech.Recording?Orbi.Mood.Listening:chatGeneration!=null?Orbi.Mood.Planning:
+            var state=speech.Recording?Orbi.Mood.Listening:chatGeneration!=null?ReplyExpression:
                 touring || actionMode?Orbi.Mood.Looking:expression;
             bool full=Model.Neural(BrainKey);
             planet.Set(full,state,on && !historyOpen);

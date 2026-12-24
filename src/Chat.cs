@@ -31,6 +31,8 @@ namespace Orbit {
         CancellationTokenSource chatGeneration;
         ReplyView liveReply;
         string streamHint;
+        bool replyStarted;
+        Orbi.Mood ReplyExpression {get{return replyStarted?Orbi.Mood.Writing:Orbi.Mood.Planning;}}
         bool historyOpen,actionMode,following=true;
         static readonly Brush cardGlass=Artwork.Ink("#171B25"),sideInk=Artwork.Ink("#C0C9DE"),
             guideInk=Artwork.Ink("#D6CBFF"),chatEdge=Artwork.Ink("#606D83");
@@ -136,7 +138,7 @@ namespace Orbit {
         double hintUntil;
         void UpdateChatNote() {
             bool tiny=topNote.Width<89;
-            topNote.Text=speech.Recording?(tiny?"Запись":"Идёт запись"):chatGeneration!=null?"Думаю…":
+            topNote.Text=speech.Recording?(tiny?"Запись":"Идёт запись"):chatGeneration!=null?(replyStarted?"Пишу…":"Думаю…"):
                 touring?"Обзор":actionMode?"Действия":shield!=null?(tiny?"Эфир":"Защита эфира"):Lite?"Orbit Lite":tiny?"Локально":"На этом ПК";
         }
         void ChatStatus(string text) {

@@ -8,7 +8,7 @@ namespace Orbit {
     // Each face owns a small, visibility-bound motion clock. Only the smoothed
     // direction survives a frame. There is no global hook or pointer history.
     sealed class Orbi : FrameworkElement {
-        public enum Mood {Ready,Listening,Planning,Review,Done,Looking,Acting,Waiting}
+        public enum Mood {Ready,Listening,Planning,Review,Done,Looking,Acting,Waiting,Writing}
         readonly DispatcherTimer timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(42)};
         static readonly Dictionary<string,Brush> inks=new Dictionary<string,Brush>();
         static readonly Dictionary<string,Geometry> shapes=new Dictionary<string,Geometry>();
@@ -201,6 +201,7 @@ namespace Orbit {
             bool waiting=mood==Mood.Waiting || mood==Mood.Review;
             double dx=lookX,dy=lookY;
             if(thinking) {dx=-.62+.23*Math.Sin(t*2.35);dy=-.61;}
+            else if(mood==Mood.Writing) {dx=.22*dx+.62*Math.Sin(3.2*t);dy=.57+.08*Math.Cos(t*4.1);}
             else if(scanning && !FocusPoint.HasValue) {dx=.33*dx+.64*Math.Sin(2.4*t);dy=.45*dy+.21;}
             else if(doing) {dx=.42*dx+.4;dy=.33*dy+.34;}
             else if(waiting) {dx*=.63;dy=.56*dy-.15;}
@@ -248,7 +249,7 @@ namespace Orbit {
             dc.PushTransform(angle);
             dc.DrawGeometry(null,Line("55350F98",5.2),Path("M-40,13 Q0,20 40,13"));
             dc.DrawGeometry(null,new Pen(ring,3.8),Path("M-64,0 A64,14 0 0 0 64,0"));
-            double roll=t*(doing?4.9:thinking?3.1:scanning?1.84:waiting?.56:.88)+1.08;
+            double roll=t*(doing?4.9:thinking?3.1:mood==Mood.Writing?2.16:scanning?1.84:waiting?.56:.88)+1.08;
             if(Math.Sin(roll)>0 || Math.Abs(Math.Cos(roll))>.67) {
                 var point=new Point(64*Math.Cos(roll),14*Math.Sin(roll));
                 dc.DrawEllipse(Ink("59AAFCFF"),null,point,6,6);

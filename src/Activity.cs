@@ -45,7 +45,7 @@ namespace Orbit {
                     compactText.Width=93;compactText.Foreground=UI.White;compactText.FontSize=17;
                     if(!expanded && !hasBanner && !alarm) Retarget();
                 }
-                smallPlanet.Set(Model.Neural(BrainKey),chatGeneration==null?Orbi.Mood.Ready:Orbi.Mood.Planning,animatingFaces);
+                smallPlanet.Set(Model.Neural(BrainKey),chatGeneration==null?Orbi.Mood.Ready:ReplyExpression,animatingFaces);
                 if(weather && compactText.Text!=WeatherShort) compactText.Text=WeatherShort;
                 if(weather) {
                     var detail=String.IsNullOrEmpty(sky)?"Погода":sky;
@@ -67,7 +67,7 @@ namespace Orbit {
             compactText.Foreground=c==null?UI.White:Accent;
             compactText.FontSize=song?14:16;
             Canvas.SetTop(compactText,song?11:9);
-            smallPlanet.Set(Model.Neural(BrainKey),chatGeneration==null?Orbi.Mood.Ready:Orbi.Mood.Planning,animatingFaces);
+            smallPlanet.Set(Model.Neural(BrainKey),chatGeneration==null?Orbi.Mood.Ready:ReplyExpression,animatingFaces);
             if (compact.Width!=size) {
                 compact.Width=size;
                 compactText.Width=size-94;

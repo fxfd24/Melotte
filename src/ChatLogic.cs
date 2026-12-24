@@ -188,6 +188,10 @@ namespace Orbit {
             list.RemoveAt(list.Count-1);
             Reply(list.Last().Text);
         }
+        void BeginWriting() {
+            if(replyStarted || chatGeneration==null || chatGeneration.IsCancellationRequested) return;
+            replyStarted=true;streamHint=null;AssistantStatus(null);
+        }
         async void Reply(string prompt) {
             if(!Model.Neural(BrainKey) || chatGeneration!=null || speech.Busy || ai!=null || checking) return;
             ClearChoices();
@@ -204,14 +208,14 @@ namespace Orbit {
             d.Add(answer);
             streamHint="Подключаю модель на этом ПК…";ChatPaint();
             var status=new Progress<string>(text=>{
-                if(chatGeneration!=cts || cts.IsCancellationRequested) return;
+                if(chatGeneration!=cts || cts.IsCancellationRequested || replyStarted) return;
                 streamHint=text;ChatStatus(null);
             });
             var stream=new Progress<string>(text=>{
                 if(chatGeneration!=cts || cts.IsCancellationRequested) return;
                 answer.Text=text;
                 if(liveReply!=null) {liveReply.RenderText(text,true);if(following) ScrollChat();}
-                if(streamHint!=null) {streamHint=null;ChatStatus(null);}
+                if(!replyStarted && !String.IsNullOrWhiteSpace(text)) BeginWriting();
             });
             try {
                 answer.Text=await Brain.Chat(key,payload,status,stream,cts.Token);
@@ -231,7 +235,7 @@ namespace Orbit {
                 }
             } finally {
                 answer.Complete=true;
-                chatGeneration=null;cts.Dispose();streamHint=null;
+                chatGeneration=null;replyStarted=false;cts.Dispose();streamHint=null;
                 if(d==ChatBook.Current) {ChatPaint(following);SaveDialogues();}
                 if(expanded && page==Page.Agent && IsActive && !historyOpen) phraseBox.Focus();
             }

@@ -67,6 +67,14 @@ namespace Orbit {
             prefs.Brain=key;NewChat();
         }
         void CheckRing() {
+            using(var reply=new System.Threading.CancellationTokenSource()) {
+                chatGeneration=reply;AssistantStatus(null);
+                Assert(headerPlanet.Expression==Orbi.Mood.Planning && topNote.Text=="Думаю…","Waiting for first token");
+                BeginWriting();Snapshot("writing");
+                Assert(headerPlanet.Expression==Orbi.Mood.Writing && topNote.Text=="Пишу…" &&
+                    headerPlanet.Departure==0 && !touring && !actionMode,"Model stream has a distinct face and keeps the ring");
+                chatGeneration=null;replyStarted=false;AssistantStatus(null);
+            }
             StartTour(false);
             Assert(!tourPointer.IsHitTestVisible && !pointerLabel.IsHitTestVisible && touring && headerPlanet.Expression==Orbi.Mood.Looking,
                 "Passive pointer and facial cue");
@@ -92,7 +100,7 @@ namespace Orbit {
             PrepareTask("Пример");CueFrame(.66);Snapshot("cue");
             Assert(tourPointer.Opacity==1 && actionMode && flight==null && !touring && tourPointer.Shape>0,
                 "Showing an in-app cue cannot start a task");
-            ToggleActions();Assert(tourPointer.Opacity==0 && !cueTimer.IsEnabled && headerPlanet.Departure==0,"Cancel cue");
+            ToggleActions();Assert(tourPointer.Opacity==0 && !planet.FocusPoint.HasValue && !cueTimer.IsEnabled && headerPlanet.Departure==0,"Cancel cue");
             var run=flight=new Flight{Step=2};
             foreach(var state in new[]{Orbi.Mood.Looking,Orbi.Mood.Planning,Orbi.Mood.Acting,Orbi.Mood.Waiting}) {
                 Busy(run,"Проверяю пример…",state);

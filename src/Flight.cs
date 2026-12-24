@@ -160,7 +160,6 @@ namespace Orbit {
             var start=commandTarget;
             run.Step=1;AssistantStatus(null);
             Busy(run,"Ищу приложения…");
-            var log=new Progress<string>(text=>{if(flight==run && run.Compact) progressTitle.Text=text;});
             string result="Достигнут предел шагов. Проверь результат в приложении.";
             bool finished=false;
             try {
@@ -182,6 +181,10 @@ namespace Orbit {
                     token.ThrowIfCancellationRequested();
                     var plan=new AgentPlan(goal,run.Trail,apps,scene);
                     Busy(run,"Выбираю следующий шаг…",Orbi.Mood.Planning);
+                    int step=run.Step;
+                    var log=new Progress<string>(text=>{
+                        if(flight==run && run.Compact && run.Step==step && run.State==Orbi.Mood.Planning) progressTitle.Text=text;
+                    });
                     var action=await plan.Next(Brain,key,log,token);
                     token.ThrowIfCancellationRequested();
                     if(action==null) {result="Модель не выбрала допустимый шаг. Уточни задачу.";break;}
@@ -210,6 +213,7 @@ namespace Orbit {
                     if(action.Op!=Operation.Up && action.Op!=Operation.Down && !performed.Add(mark)) {
                         result="Модель повторила прежний шаг. Остановился, чтобы не выполнить его дважды.";break;
                     }
+                    double began=Now;
                     Busy(run,action.Text,Orbi.Mood.Acting);
                     await Task.Run(delegate {DesktopActions.Act(action,review,goal,token);},token);
                     token.ThrowIfCancellationRequested();
@@ -219,8 +223,13 @@ namespace Orbit {
                     if(action.Op==Operation.Type && !action.Item.Search) run.LastInput=action.Argument;
                     if(action.Op==Operation.Click) run.LastTarget=action.Item.Label;
                     run.Trail.Add(action.Trace);
+                    // Share the existing settling delay with the activity indicator.
+                    // A fast UI Automation call may finish before a single render.
+                    int settle=action.Op==Operation.Open?850:520;
+                    int hold=(int)Math.Max(0,350-(Now-began)*1000);
+                    if(hold>0) await Task.Delay(hold,token);
                     Busy(run,"Проверяю результат…");
-                    await Task.Delay(action.Op==Operation.Open?850:520,token);
+                    await Task.Delay(settle-hold,token);
                 }
             } catch(OperationCanceledException) {result="Задача остановлена.";}
             catch(InvalidDataException ex){result=ex.Message;}
