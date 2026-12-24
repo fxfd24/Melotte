@@ -48,7 +48,9 @@ namespace Orbit {
             bool scroll=(bool)el.GetCurrentPropertyValue(AutomationElement.IsScrollPatternAvailableProperty);
             if(!field && !clickable && !scroll && (label.Length==0 || type==ControlType.Pane || type==ControlType.Group)) return null;
             var item=new ControlView {Name=label,Kind=info.LocalizedControlType,Box=box,Focused=info.HasKeyboardFocus,
-                Enabled=info.IsEnabled,Key=String.Join(".",el.GetRuntimeId()),Value="",Clickable=clickable && label.Length!=0};
+                Enabled=info.IsEnabled,Key=String.Join(".",el.GetRuntimeId()),Value="",Clickable=clickable && label.Length!=0,
+                DataRow=type==ControlType.ListItem || type==ControlType.TreeItem || type==ControlType.DataItem,
+                Document=type==ControlType.Document};
             object pattern;
             if(field && info.IsEnabled && info.IsKeyboardFocusable) {
                 string text;
@@ -202,7 +204,8 @@ namespace Orbit {
             var current=fresh.Controls.Where(c=>c.Signature==pending.Item.Signature && c.Enabled).ToArray();
             if(current.Length!=1 || current[0].Edit!=pending.Item.Edit || current[0].Clickable!=pending.Item.Clickable ||
                 current[0].Scroll!=pending.Item.Scroll || current[0].Visual!=pending.Item.Visual ||
-                current[0].Selectable!=pending.Item.Selectable) throw new InvalidDataException(Stale);
+                current[0].Selectable!=pending.Item.Selectable || current[0].DataRow!=pending.Item.DataRow ||
+                current[0].Document!=pending.Item.Document) throw new InvalidDataException(Stale);
             return current[0];
         }
         public static void Act(DeskAction action,bool approved,string goal,CancellationToken cancel) {

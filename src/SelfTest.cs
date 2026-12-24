@@ -60,8 +60,52 @@ namespace Orbit {
             denied=false;
             try{DesktopActions.Validate(action,other);}catch(InvalidDataException){denied=true;}
             Assert(denied && DesktopActions.Validate(action,view)==button,"Window identity");
+            CheckDataChoices();
             Review("Шаг 4   ·   "+action.Text,ApprovalBody(action,task,"","Привет, как дела?"),ApprovalNote(action),AuthorizeLabel(action),Orbi.Mood.Review);
             returnButton.Content="Стоп";
+        }
+        void CheckDataChoices() {
+            var app=new DeskApp {Name="Практикум"};
+            const string goal="Открой карточку Романа и введи «Готово»";
+            var list=new Scene {App=app,Title=app.Name};
+            var search=new ControlView{Key="1",Kind="Поле",Edit=true,Enabled=true,Name="Поиск"};
+            var row=new ControlView{Key="2",Kind="Список",DataRow=true,Enabled=true,Clickable=true,Selectable=true,Name="Елена"};
+            list.Controls.Add(search);list.Controls.Add(row);
+            Func<string,AgentPlan> plan=text=>new AgentPlan(text,new string[0],new[]{app},list);
+            var first=plan(goal);
+            Assert(!first.Options.Any(a=>a.Op==Operation.Click),"Do not pick an unrelated record");
+            row.Name="Старая карточка";
+            Assert(!plan("Выбери карточку Романа").Options.Any(a=>a.Op==Operation.Click),"Shared category does not identify a record");
+            var enter=first.Options.Single(a=>a.Op==Operation.Type);
+            Assert(first.Decode(enter.Id+"\nЕлена")==null && first.Decode(enter.Id+"\nРоман")!=null,"Search the requested name only");
+            row.Name="Роман";search.Value="Роман";
+            var match=plan(goal);
+            Assert(match.Options.Single(a=>a.Op==Operation.Click).Item==row && !match.Options.Any(a=>a.Op==Operation.Enter),"Matching row, no blind Enter");
+            row.Name="Роман Морозов";
+            list.Controls.Add(new ControlView{Key="3",Kind="Список",DataRow=true,Enabled=true,Clickable=true,Selectable=true,Name="Роман Мельников"});
+            var duplicate=plan(goal);
+            Assert(!duplicate.Options.Any(a=>a.Op==Operation.Click || a.Op==Operation.Enter) && duplicate.Options.Any(a=>a.Op==Operation.Ask),"Ambiguous names");
+            Assert(plan(goal+"\nУточнение: Морозов").Options.Single(a=>a.Op==Operation.Click).Item==row,"Narrow with user clarification");
+            row.Selected=true;
+            var editor=new ControlView{Key="5",Kind="Поле",Edit=true,Enabled=true,Name="Текст",Value=""};
+            list.Controls.Add(editor);
+            Assert(!plan(goal).Options.Any(a=>a.Op==Operation.Click || a.Op==Operation.Type || a.Op==Operation.Enter),"A selection cannot disambiguate two records");
+            row.Name="Пётр";search.Value="";
+            var wrong=plan(goal);
+            Assert(wrong.Options.Single(a=>a.Op==Operation.Type).Item==search &&
+                wrong.Options.Single(a=>a.Op==Operation.Click).Item.Name=="Роман Мельников","Do not write to the previous selection");
+            Assert(plan("Введи «Готово» в текущей карточке").Options.Any(a=>a.Op==Operation.Type && a.Item==editor),"Explicit current selection");
+            list.Controls.Clear();search.Value="";
+            list.Controls.Add(search);
+            var original=new ControlView{Key="4",Kind="Поле",Edit=true,Enabled=true,Name="Содержание",Value="Чужой черновик"};
+            list.Controls.Add(original);
+            Assert(!plan(goal).Options.Any(a=>a.Op==Operation.Enter),"Unrelated draft stays intact");
+            original.Value="Готово";
+            var drafted=plan(goal);
+            Assert(drafted.Decode(drafted.Options.Single(a=>a.Op==Operation.Type).Id+"\nГотово")==null,"Never put completed text in a search field");
+            list.Controls.Remove(search);
+            Assert(!plan("Напечатай Готово").Options.Any(a=>a.Op==Operation.Enter) &&
+                plan("Напечатай Готово и нажми Enter").Options.Single(a=>a.Op==Operation.Enter).Review(goal),"No implicit Enter for an editor");
         }
         void CheckAgent() {
             var samples=new[]{"засеки 12 минут","посмотри какая загрузка процессора","сколько у нас сейчас времени","следующую песню пожалуйста","давай чуть потише",
