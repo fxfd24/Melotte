@@ -4,15 +4,17 @@
 
 ## Своя ветка
 
-При прямом доступе прими приглашение GitHub. Затем выполни команды ниже. Если работаешь через форк, при клонировании подставь адрес своего форка. Изменения в обоих случаях отправляй в `fxfd24/Orbit` через pull request в `main`.
+После приглашения прими доступ в GitHub. Для первого окна на Ubuntu уже есть ветка `linux/first-window`. Клонируй её вместе с настройкой отслеживания. На Mac подставь `macos/first-window`.
 
 ```bash
-git clone https://github.com/fxfd24/Orbit.git
+git clone -b linux/first-window https://github.com/fxfd24/Orbit.git
 cd Orbit
-git switch -c linux/first-window
+git status -sb
 ```
 
-Для macOS подойдёт ветка `macos/first-window`, для общей идеи — `feature/название`. Сохраняй код и тесты Linux в `linux/`, клиента Mac в `macos/`. Подставь нужный каталог в `git add` ниже. Один pull request решает одну проверяемую задачу. Предлагай общие изменения продукта или форматов отдельным небольшим коммитом. Проверь автора коммита и адрес Git, привязанный к твоему GitHub. Можно использовать свой GitHub noreply.
+Если репозиторий уже есть, выполни `git fetch origin`, затем `git switch linux/first-window` или `git switch macos/first-window`. Для новой задачи создай свою ветку от свежей `main`, например `git switch -c feature/quiet-mode origin/main`. Если работаешь через форк, клонируй его и создай ветку у себя. Для всех вариантов отправляй изменения через pull request в `fxfd24/Orbit` на ветку `main`.
+
+Сохраняй код и тесты Linux в `linux/`, клиента Mac в `macos/`. Подставь нужный каталог в `git add` ниже. Один pull request решает одну проверяемую задачу. Предлагай общие изменения продукта или форматов отдельным небольшим коммитом. Проверь автора коммита и адрес Git, привязанный к твоему GitHub. Можно использовать свой GitHub noreply.
 
 ```bash
 git status -sb
