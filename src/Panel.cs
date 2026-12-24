@@ -38,17 +38,17 @@ namespace Orbit {
             var head=panelHead=UI.Box(dashboard,16,11,362,36);
             head.Background=UI.Clear;
             DragHandle(head, false);
-            var avatar=UI.Put(head,new Orbi(true),-6,1);
-            avatar.RenderTransform=new ScaleTransform(.78,.78);
-            avatar.Set(Model.Neural(BrainKey),Orbi.Mood.Ready,false);
-            UI.Button(head,-4,-1,48,38,"","Чат с Орби",delegate{OpenAssistant(false);});
-            clock=UI.Text(head,"",47,5,55,18,UI.White,true);
-            date=UI.Text(head,"",103,9,65,13,UI.Grey);
-            power=UI.Text(head,"",168,9,48,13,Accent,true,TextAlignment.Right);
-            UI.Symbol(head,219,1,34,"spark","Чат с Орби",delegate{OpenAssistant(false);},Accent);
-            pin=UI.Symbol(head,255,1,34,"pin","Закрепить панель",delegate {pinned=!pinned;UpdatePin();});
-            UI.Symbol(head,292,1,34,"gear","Настройки",delegate{Switch(page==Page.Options?lastPage:Page.Options);},UI.Grey);
-            UI.Symbol(head,329,1,34,prefs.Bottom?"down":"up","Свернуть  ·  Esc",ClosePanel,UI.Grey);
+            panelFold=UI.Symbol(head,-3,1,34,prefs.Bottom?"down":"up","Свернуть  ·  Esc",ClosePanel,UI.Grey);
+            clock=UI.Text(head,"",38,5,55,18,UI.White,true);
+            date=UI.Text(head,"",95,9,78,13,UI.Grey);
+            power=UI.Text(head,"",172,9,54,13,Accent,true,TextAlignment.Right);
+            pin=UI.Symbol(head,235,1,34,"pin","Закрепить панель",delegate {pinned=!pinned;UpdatePin();});
+            UI.Symbol(head,272,1,34,"gear","Настройки",delegate{Switch(page==Page.Options?lastPage:Page.Options);},UI.Grey);
+            var shortcut=UI.Box(head,312,-2,52,40);shortcut.Background=UI.Clear;
+            panelPlanet=UI.Put(shortcut,new Orbi(true),-1,1);
+            panelPlanet.RenderTransform=new ScaleTransform(.88,.88);
+            panelPlanet.Set(Model.Neural(BrainKey),Orbi.Mood.Ready,false);
+            PlanetHandle(shortcut,"Открыть чат с Орби");
             UpdatePin();
 
             work=UI.Box(dashboard,17,56,360,260);

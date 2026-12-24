@@ -40,6 +40,7 @@ namespace Orbit {
                     }
                 }
                 Console.WriteLine("OK: verified UI Automation with an isolated native window");
+                Island.CheckNativeLayout();
                 return 0;
             } catch(Exception error){Console.Error.WriteLine(error);return 1;}
         }

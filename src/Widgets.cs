@@ -49,6 +49,7 @@ namespace Orbit {
         static readonly Dictionary<string,string> Paths=new Dictionary<string,string> {
             {"grid","M4,3 H9 V9 H3 V4 Q3,3 4,3 M15,3 H20 Q21,3 21,4 V9 H15 Z M3,15 H9 V21 H4 Q3,21 3,20 Z M15,15 H21 V20 Q21,21 20,21 H15 Z"},
             {"send","M12 20 V4 M5 11 L12 4 19 11"},
+            {"more","M4,12 h1 M11.5,12 h1 M19,12 h1"},
             {"history","M3 9 A9 9 0 1 1 3.8 16 M3 3 V9 H9 M12 7 V12 L15 14"},
             {"chat","M7 4 H17 Q21 4 21 8 V14 Q21 18 17 18 H11 L6 21 V18 Q3 18 3 14 V8 Q3 4 7 4 Z"},
             {"cube","M12 2 L21 7 21 17 12 22 3 17 3 7 Z M3 7 L12 12 21 7 M12 12 V22"},
@@ -97,11 +98,55 @@ namespace Orbit {
                 g=Geometry.Parse(Paths[id]); g.Freeze(); Shapes[id]=g;
             }
             bool solid=id=="play"||id=="pause"||id=="next"||id=="prev"||id=="bolt";
-            var shape = new Path {Data=g,Stroke=solid?null:ink, Fill=solid?ink:null,StrokeThickness=1.85,
+            var shape = new Path {Data=g,Stroke=solid?null:ink, Fill=solid?ink:null,StrokeThickness=id=="more"?3.4:1.85,
                 StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,
                 RenderTransform=new ScaleTransform(size/24,size/24),IsHitTestVisible=false};
             var c=new Canvas {Width=size,Height=size,IsHitTestVisible=false};
             c.Children.Add(shape); return c;
+        }
+        // Use the native ScrollBar and Track so wheel, keyboard, touch and
+        // thumb dragging keep their usual behaviour in a compact dark panel.
+        static readonly Style RailStyle=(Style)XamlReader.Parse(
+            @"<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+               xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ScrollBar'>
+            <Setter Property='Width' Value='10'/>
+            <Setter Property='Template'>
+              <Setter.Value><ControlTemplate TargetType='ScrollBar'>
+                <Grid Background='Transparent'>
+                  <Grid.Resources>
+                    <Style TargetType='RepeatButton'>
+                      <Setter Property='Focusable' Value='False'/>
+                      <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='RepeatButton'>
+                        <Border Background='Transparent'/>
+                      </ControlTemplate></Setter.Value></Setter>
+                    </Style>
+                  </Grid.Resources>
+                  <Track x:Name='PART_Track' IsDirectionReversed='True' Orientation='Vertical'>
+                    <Track.DecreaseRepeatButton><RepeatButton Command='{x:Static ScrollBar.PageUpCommand}'/></Track.DecreaseRepeatButton>
+                    <Track.Thumb><Thumb MinHeight='14'><Thumb.Template>
+                      <ControlTemplate TargetType='Thumb'>
+                        <Grid Background='Transparent'><Border x:Name='handle' Width='3' CornerRadius='3' Background='#68728A'/></Grid>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property='IsMouseOver' Value='True'>
+                            <Setter TargetName='handle' Property='Width' Value='5'/>
+                            <Setter TargetName='handle' Property='Background' Value='#A4AEC3'/>
+                          </Trigger>
+                          <Trigger Property='IsDragging' Value='True'>
+                            <Setter TargetName='handle' Property='Background' Value='#D6E4FC'/>
+                          </Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Thumb.Template></Thumb></Track.Thumb>
+                    <Track.IncreaseRepeatButton><RepeatButton Command='{x:Static ScrollBar.PageDownCommand}'/></Track.IncreaseRepeatButton>
+                  </Track>
+                </Grid>
+              </ControlTemplate></Setter.Value>
+            </Setter></Style>");
+        public static void ScrollRail(ScrollViewer view) {
+            view.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)]=RailStyle;
+            view.Resources[SystemParameters.VerticalScrollBarWidthKey]=10.0;
+            view.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+            view.PanningMode=PanningMode.VerticalOnly;
         }
         static readonly ControlTemplate BtnTemplate=(ControlTemplate)XamlReader.Parse(
             @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'

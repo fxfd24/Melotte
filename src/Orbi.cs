@@ -5,7 +5,8 @@ using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace Orbit {
-    // All coordinates are in DIPs. Nothing is rendered while the assistant is closed.
+    // Each face owns a small, visibility-bound motion clock. Only the smoothed
+    // direction survives a frame. There is no global hook or pointer history.
     sealed class Orbi : FrameworkElement {
         public enum Mood {Ready,Listening,Planning,Review,Done}
         readonly DispatcherTimer timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(42)};
@@ -16,9 +17,16 @@ namespace Orbit {
             if(!inks.TryGetValue(code,out result)) inks[code]=result=Artwork.Ink("#"+code);
             return result;
         }
+        static readonly Dictionary<string,Dictionary<double,Pen>> lines=new Dictionary<string,Dictionary<double,Pen>>();
         static Pen Line(string color,double width) {
-            var p=new Pen(Ink(color),width){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round,LineJoin=PenLineJoin.Round};
-            p.Freeze();return p;
+            Dictionary<double,Pen> sizes;
+            if(!lines.TryGetValue(color,out sizes)) lines[color]=sizes=new Dictionary<double,Pen>();
+            Pen p;
+            if(!sizes.TryGetValue(width,out p)) {
+                p=new Pen(Ink(color),width){StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round,LineJoin=PenLineJoin.Round};
+                p.Freeze();sizes[width]=p;
+            }
+            return p;
         }
         static Geometry Path(string d) {
             Geometry result;
@@ -30,12 +38,14 @@ namespace Orbit {
             for(int i=0;i<colors.Length;i++) b.GradientStops.Add(new GradientStop(Artwork.ColorOf("#"+colors[i]),i/(double)(colors.Length-1)));
             b.Freeze();return b;
         }
-        static readonly Point light=new Point(.29,.12);
-        static readonly Brush planet=Gradient(light,"EDFFFF","94F7FF","44D6FB","597FFF","7936D5","1A2058");
-        static readonly Brush universe=Gradient(light,"FFFFFF","DAD8FF","A18DFF","6266FE","4349B4","172448");
-        static readonly Brush face=Gradient(new Point(.30,0),"34588B","173369","101F47","0D1131");
+        static readonly Point light=new Point(.29,.13);
+        static readonly Brush planet=Gradient(light,"F4FFFF","94F7FD","42D3F2","427DF4","7040DF","141C51");
+        static readonly Brush universe=Gradient(light,"FFFFFF","D6CAFF","A18DFF","5C5EEF","4339B2","15143C");
+        static readonly Brush face=Gradient(new Point(.32,-.06),"275080","153059","0B1736","070D27");
         static readonly Brush glow=Gradient(new Point(.5,.5),"645078FF","2A4D7BFD","005782FF","005782FF","005782FF");
-        static readonly Brush shine=Gradient(new Point(.4,.4),"AA93FAFF","185EDCF8","005EDCF8");
+        static readonly Brush shine=Gradient(new Point(.47,.43),"BA62FFFF","295EDCF8","005EDCF8");
+        static readonly Brush iris=Gradient(new Point(.28,.2),"FFFFFF","CDFFFF","6AFFF9","59DFFF");
+        static readonly Brush blush=Gradient(new Point(.5,.5),"FFF997BC","7EE775B3","00EE84AA");
         static readonly Brush ring=MakeRing();
         static Brush MakeRing() {
             var brush=new LinearGradientBrush(Artwork.ColorOf("#6ECEFF"),Artwork.ColorOf("#B697FF"),0);
@@ -54,20 +64,60 @@ namespace Orbit {
         Mood mood;
         double time,last,jump;
         readonly bool badge;
+        bool motion;
+        double lookX,lookY;
+        internal Func<Orbi,Vector> Look;
+        internal bool Running {get{return timer.IsEnabled;}}
+        internal Vector Direction {get{return new Vector(lookX,lookY);}}
         public Orbi(bool badge=false) {
             this.badge=badge;
             Width=badge?60:360;Height=badge?44:121;IsHitTestVisible=false;
             timer.Tick+=delegate {
+                if(!IsVisible || !IsLoaded) {timer.Stop();return;}
                 double now=System.Diagnostics.Stopwatch.GetTimestamp()/(double)System.Diagnostics.Stopwatch.Frequency;
-                time+=Math.Min(.13,now-last);last=now;
-                InvalidateVisual();
+                double dt=Math.Max(0,Math.Min(.22,now-last));last=now;
+                var target=Look==null?new Vector():Look(this);
+                AdvancePose(dt,target);
+                var idle=badge && mood==Mood.Ready && Math.Abs(lookX-target.X)+Math.Abs(lookY-target.Y)<.025;
+                // Slow down the little face between blinks and mouse movement.
+                double interval=idle && !NearBlink(time)?125:40;
+                if(timer.Interval.TotalMilliseconds!=interval) timer.Interval=TimeSpan.FromMilliseconds(interval);
             };
             Unloaded+=delegate {timer.Stop();};
+            Loaded+=delegate {SyncClock();};
+            IsVisibleChanged+=delegate {SyncClock();};
+        }
+        void SyncClock() {
+            if(motion && IsLoaded && IsVisible) {
+                if(!timer.IsEnabled) {last=System.Diagnostics.Stopwatch.GetTimestamp()/(double)System.Diagnostics.Stopwatch.Frequency;timer.Start();}
+            } else {
+                timer.Stop();
+                if(time!=0 || lookX!=0 || lookY!=0) {time=jump=lookX=lookY=0;InvalidateVisual();}
+            }
         }
         public void Set(bool full,Mood state,bool animate) {
             if(space!=full || mood!=state) {jump=time;space=full;mood=state;InvalidateVisual();}
-            if(animate && !timer.IsEnabled) {last=System.Diagnostics.Stopwatch.GetTimestamp()/(double)System.Diagnostics.Stopwatch.Frequency;timer.Start();}
-            else if(!animate && timer.IsEnabled) {timer.Stop();time=jump=0;InvalidateVisual();}
+            if(motion==animate) return;
+            motion=animate;SyncClock();
+        }
+        internal static Vector Target(double x,double y,double range) {
+            double length=Math.Sqrt(x*x+y*y+range*range);
+            return length>0 && !Double.IsInfinity(length)?new Vector(x/length,y/length):new Vector();
+        }
+        internal void AdvancePose(double dt,Vector target) {
+            time+=dt;
+            double blend=1-Math.Exp(-dt*12.5);
+            lookX+=(target.X-lookX)*blend;lookY+=(target.Y-lookY)*blend;
+            InvalidateVisual();
+        }
+        static double BlinkDistance(double t) {
+            double elapsed=t%13.8;
+            return Math.Min(Math.Abs(elapsed-3.1),Math.Min(Math.Abs(elapsed-7.9),Math.Abs(elapsed-11.4)));
+        }
+        static bool NearBlink(double t) {return BlinkDistance(t)<.33;}
+        internal static double Openness(double t) {
+            double v=Math.Min(1,BlinkDistance(t)/.124);
+            return .09+.91*v*v*(3-2*v);
         }
 #if GALLERY
         public void Frame(double t) {time=t;jump=0;InvalidateVisual();}
@@ -86,7 +136,7 @@ namespace Orbit {
         protected override void OnRender(DrawingContext dc) {
             base.OnRender(dc);
             double t=time,phase=t*1.9;
-            double lift=Math.Sin(phase)*2.8;
+            double lift=Math.Sin(phase)*(badge?1.55:2.35);
             double pulse=Math.Max(0,1-(t-jump)*2.1);
             if(badge) {
                 dc.PushTransform(new TranslateTransform(30,22));
@@ -112,41 +162,60 @@ namespace Orbit {
                 for(int i=0;i<4;i++) Satellite(dc,i,t);
             }
             dc.PushTransform(new TranslateTransform(0,lift));
-            double scale=1+(timer.IsEnabled?pulse*.065:0);
+            double scale=1+(timer.IsEnabled?pulse*(badge?.022:.046):0);
             dc.PushTransform(new ScaleTransform(scale,scale));
-            if(mood==Mood.Listening) {
+            if(!badge && mood==Mood.Listening) {
                 for(int i=0;i<12;i++) {
                     double x=(i<6?-1:1)*(83+i%6*6),v=2.3+Math.Abs(Math.Sin(7*t+i*1.3))*10;
                     dc.DrawLine(Line("89F5F8",2.5),new Point(x,-v),new Point(x,v));
                 }
             }
-            var angle=new RotateTransform(-14+3*Math.Sin(.8*t));
+            var angle=new RotateTransform(-15+2.4*Math.Sin(.8*t)+lookX*1.6);
             dc.PushTransform(angle);
-            dc.DrawEllipse(null,new Pen(Ink("799AFF"),3.2),new Point(),64,14);
+            dc.DrawEllipse(null,Line("4C5791FF",6),new Point(),64,14);
+            dc.DrawEllipse(null,Line("91B6FF",3),new Point(),64,14);
             dc.Pop();
-            dc.DrawEllipse(space?universe:planet,Line("A5F1FCFF",.95),new Point(),42.5,42.5);
-            dc.DrawGeometry(Ink("35F6FFFF"),null,Path("M-39,-11 Q-18,-43 18,-34 Q-12,-48 -31,-28 Q-37,-20 -39,-11Z"));
-            dc.DrawGeometry(Ink("4F3E2AD2"),null,Path("M-30,29 Q9,50 39,12 Q20,59 -30,29Z"));
-            double gaze=mood==Mood.Planning?Math.Sin(t*3)*3:Math.Sin(t*.9)*1.7;
-            dc.PushTransform(new TranslateTransform(gaze,-5+Math.Cos(t*1.2)));
-            dc.DrawRoundedRectangle(face,Line("927AEDFF",1.3),new Rect(-29,-18.5,58,33),16.5,16.5);
-            dc.DrawGeometry(null,Line("624BA6EF",1),Path("M-23,-11 Q-17,-17 -5,-16 H12"));
-            double blink=Math.Max(.09,Math.Min(1,Math.Abs((t+1.6)%4.7-2.35)*11));
-            for(int i=-1;i<=1;i+=2) {
-                double x=i*11+gaze*.6;
-                dc.DrawEllipse(shine,null,new Point(x,-3),9,12*blink);
-                if(mood==Mood.Done || mood==Mood.Review) {
-                    dc.PushTransform(new TranslateTransform(x,-3));dc.DrawGeometry(null,Line("9FFFFB",3),Path("M-4,1 Q0,-6 4,1"));dc.Pop();
-                } else dc.DrawRoundedRectangle(Ink("A8FFFF"),null,new Rect(x-3,-3-6*blink,6,12*blink),3,3);
-                dc.DrawEllipse(Ink("ACF795EC"),null,new Point(i*19,4),2.6,1.2);
+            dc.DrawEllipse(space?universe:planet,Line("B3DAF8FF",1),new Point(),42.5,42.5);
+            dc.DrawGeometry(Ink("4DDDFDFF"),null,Path("M-39,-11 Q-18,-43 18,-34 Q-12,-48 -31,-28 Q-37,-20 -39,-11Z"));
+            dc.DrawGeometry(Ink("43301B9C"),null,Path("M-30,29 Q9,50 39,12 Q20,59 -30,29Z"));
+            dc.DrawGeometry(null,Line("7748DAFC",1.3),Path("M-40,7 Q-37,34 -8,40"));
+            if(!badge) {
+                dc.DrawGeometry(null,Line("B8FFFFFF",2.5),Path("M-25,-29 Q-17,-36 -7,-37"));
+                dc.DrawEllipse(Ink("E5FFFFFF"),null,new Point(-29,-25),1.6,1.3);
+                dc.DrawGeometry(null,Line("52BF93FF",1.7),Path("M1,39 Q27,37 38,13"));
             }
-            if(mood==Mood.Listening) dc.DrawEllipse(Ink("9EFFFE"),null,new Point(0,5),2,2.1+Math.Sin(t*9));
-            else dc.DrawGeometry(null,Line("B4FDFF",1.55),Path("M-3.5,4 Q0,8 3.5,4"));
-            dc.Pop();
+            double gx=lookX*(badge?5.8:5.3),gy=lookY*(badge?3.2:3.5);
+            if(mood==Mood.Planning) gx+=Math.Sin(t*3)*1.5;
+            dc.PushTransform(new TranslateTransform(gx,-5+gy+Math.Sin(t*1.1)*.52));
+            dc.PushTransform(new RotateTransform(lookX*3.1+Math.Sin(t*.9)*1.45));
+            dc.DrawRoundedRectangle(Ink("4C1C236F"),null,new Rect(-30,-18,60,35),17.5,17.5);
+            dc.DrawRoundedRectangle(face,Line("B782EEFF",1.2),new Rect(-29.5,-18.5,59,33),16.5,16.5);
+            dc.DrawGeometry(Ink("1648CFFF"),null,Path("M-26,-8 Q-24,-16 -9,-16 H12 Q25,-16 26,-9 Q-4,-6 -26,-8 Z"));
+            dc.DrawGeometry(null,Line("775AD1FF",1),Path("M-23,-11 Q-17,-17 -5,-16 H9"));
+            double blink=Openness(t);
+            for(int i=-1;i<=1;i+=2) {
+                double x=i*10.4+lookX*3.35,y=-3.6+lookY*2.7;
+                double height=(mood==Mood.Listening?7:6.25)*blink;
+                dc.DrawEllipse(shine,null,new Point(x,y),9.2,12*blink);
+                if(mood==Mood.Done) {
+                    dc.PushTransform(new TranslateTransform(x,y));
+                    dc.DrawGeometry(null,Line("AFFFFB",3),Path("M-4,1 Q0,-6 4,1"));dc.Pop();
+                } else {
+                    double radius=badge?3.65:3.3;
+                    dc.DrawRoundedRectangle(iris,null,new Rect(x-radius,y-height,radius*2,height*2),radius,Math.Min(radius,height));
+                    if(blink>.5) dc.DrawEllipse(Ink("FFFFFF"),null,new Point(x-.85,y-height*.52),1.4,1.6);
+                }
+                dc.DrawEllipse(blush,null,new Point(i*19,4.4),4.4,2.1);
+                dc.DrawEllipse(Ink("DBFFB5D9"),null,new Point(i*19,4.4),2.1,.8);
+            }
+            dc.PushTransform(new TranslateTransform(lookX*1.6,lookY*1.1));
+            if(mood==Mood.Listening) dc.DrawEllipse(Ink("A8FFFC"),null,new Point(0,5),2,2.1+Math.Sin(t*9));
+            else dc.DrawGeometry(null,Line("C2FFFE",1.85),Path(mood==Mood.Review?"M-2.8,5 H2.8":"M-3.8,4 Q0,9 3.8,4"));
+            dc.Pop();dc.Pop();dc.Pop();
             dc.PushTransform(angle);
-            dc.DrawGeometry(null,new Pen(Ink("50431AB8"),5),Path("M-40,13 Q0,20 40,13"));
+            dc.DrawGeometry(null,Line("55350F98",5.2),Path("M-40,13 Q0,20 40,13"));
             dc.DrawGeometry(null,new Pen(ring,3.8),Path("M-64,0 A64,14 0 0 0 64,0"));
-            double roll=t*(mood==Mood.Planning?4.7:1.55)+1.08;
+            double roll=t*(mood==Mood.Planning?3.1:.88)+1.08;
             if(Math.Sin(roll)>0 || Math.Abs(Math.Cos(roll))>.67) {
                 var point=new Point(64*Math.Cos(roll),14*Math.Sin(roll));
                 dc.DrawEllipse(Ink("59AAFCFF"),null,point,6,6);

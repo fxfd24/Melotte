@@ -19,14 +19,28 @@ namespace Orbit {
                 Tip=new Point(x+w*.70,y+h*.68);
             }
         }
-        static readonly Stopover[] tourSteps={
-            new Stopover("С чего начнём?","Напиши, что хочешь сделать. Например, «Оставь только планетку». Я помогу с настройкой.",1,470,358,62),
-            new Stopover("Можно голосом","Нажми на микрофон. При первом запуске предложу скачать распознавание русской речи. Запись останется на ПК.",254,536,41,41),
-            new Stopover("Выбери модель","Orbit Mini уже здесь. Для беседы я подберу модель по памяти твоего компьютера.",9,536,134,41),
-            new Stopover("Работа в приложениях","Дай задачу в режиме «Действия». Объясню следующий шаг и попрошу подтвердить его. Esc останавливает задачу.",148,536,99,41),
-            new Stopover("Повторять стало проще","Если несколько раз сделать одно и то же в Orbit, я предложу навык. Здесь можно его проверить или удалить.",96,429,86,34),
-            new Stopover("Пора в эфир","Покажу, как добавить в OBS отдельное окно с масками. Перед трансляцией обязательно проверь картинку.",189,429,77,34)
-        };
+        Stopover[] tourSteps=new Stopover[6];
+        Canvas tourGuide;
+        void LayoutTour() {
+            if(tourLayer==null) return;
+            double w=commandPage.Width,h=commandPage.Height,cy=Canvas.GetTop(composer);
+            tourLayer.Width=w;tourLayer.Height=h;
+            double scale=Math.Min(1,w/360);
+            tourGuide.RenderTransform=new ScaleTransform(scale,scale);
+            Canvas.SetLeft(tourGuide,(w-360*scale)*.5);
+            Canvas.SetTop(tourGuide,cy-195*scale);
+            double dots=Canvas.GetLeft(chatOptions),button=chatOptions.Width;
+            double keys=cy+Canvas.GetTop(modeButton);
+            tourSteps=new[]{
+                new Stopover("С чего начнём?","Напиши, что хочешь сделать. Например, «Оставь только планетку». Я помогу с настройкой.",1,cy,w-2,keys-cy-4),
+                new Stopover("Можно голосом","Нажми на микрофон. При первом запуске предложу скачать распознавание русской речи. Запись останется на ПК.",w-106,keys,41,41),
+                new Stopover("Выбери модель","Orbit Mini уже здесь. Для беседы я подберу модель по памяти твоего компьютера.",9,keys,modeButton.Width,41),
+                new Stopover("Работа в приложениях","Дай задачу в режиме «Действия». Объясню следующий шаг и попрошу подтвердить его. Esc останавливает задачу.",Canvas.GetLeft(actionToggle),keys,actionToggle.Width,41),
+                new Stopover("Всё под рукой","Нажми на три точки. Здесь собраны виджеты, навыки, защита эфира и этот обзор. Здесь же можно менять размер текста.",dots,10+Canvas.GetTop(chatOptions),button,button),
+                new Stopover("Удобное место","Потяни за шапку, чтобы перенести островок. За угол с точками можно растянуть чат. Ctrl и колесо меняют размер текста.",35,10,Math.Max(76,Canvas.GetLeft(historyButton)-43),43)
+            };
+            if(touring) {tourStep=-1;TourFrame(tourElapsed);}
+        }
         bool touring,tourPaused;
         int tourStep;
         double tourEpoch,tourElapsed;
@@ -43,7 +57,7 @@ namespace Orbit {
             tourLayer=UI.Box(commandPage,0,0,360,600);
             tourRing=UI.Panel(tourLayer,0,0,1,1,16,UI.Clear);
             tourRing.BorderBrush=Accent;tourRing.BorderThickness=new Thickness(2);tourRing.IsHitTestVisible=false;
-            var guide=UI.Box(tourLayer,0,241,360,180);
+            var guide=tourGuide=UI.Box(tourLayer,0,241,360,180);
             var border=UI.Panel(guide,0,0,360,180,22,Artwork.Ink("#161D2C"));
             border.BorderBrush=Artwork.Ink("#465474");border.BorderThickness=new Thickness(1);
             tourIndex=UI.Text(guide,"",17,13,157,12.5,Accent,true);
@@ -72,7 +86,7 @@ namespace Orbit {
         }
         void StartTour(bool automatic) {
             if(page!=Page.Agent || speech.Busy || ai!=null || chatGeneration!=null || downloading!=null || !expanded) return;
-            EndTour();ShowHistory(false);
+            CloseChatMenu(false);EndTour();ShowHistory(false);
             if(!prefs.MetOrbi) {prefs.MetOrbi=true;Save();}
             if(!automatic && !Motion) tourPaused=true;
             else tourPaused=false;
@@ -81,7 +95,7 @@ namespace Orbit {
             tourPause.Content=UI.Icon("pause",18,UI.White);
             UI.Name(tourPause,"Приостановить показ");
             ChatStatus(null);
-            TourFrame(0);
+            UpdateTourBackground();TourFrame(0);
             if(Motion && !checking) tourTimer.Start();
         }
         void PauseTour() {
@@ -112,16 +126,21 @@ namespace Orbit {
             }
             double t=Motion?Math.Min(1,Math.Max(0,(seconds-n*StepSeconds)/.82)):1;
             double f=t*t*(3-2*t);
-            var from=n==0?new Point(190,171):tourSteps[n-1].Tip;
+            var from=n==0?new Point(commandPage.Width*.5,commandPage.Height*.29):tourSteps[n-1].Tip;
             double x=from.X*(1-f)+step.Tip.X*f,y=from.Y*(1-f)+step.Tip.Y*f-38*Math.Sin(Math.PI*f);
             Canvas.SetLeft(tourPointer,x);Canvas.SetTop(tourPointer,y);
-            Canvas.SetLeft((UIElement)tourPointer.Children[2],x>277?-56:16);
-            Canvas.SetTop((UIElement)tourPointer.Children[2],y>550?-14:12);
+            Canvas.SetLeft((UIElement)tourPointer.Children[2],x>commandPage.Width-79?-56:16);
+            Canvas.SetTop((UIElement)tourPointer.Children[2],y>commandPage.Height-54?-14:12);
             tourRing.Opacity=.2+.8*f;
+        }
+        void UpdateTourBackground() {
+            bool intro=touring || (ChatBook.Current.Messages.Count==0 && choices.Count==0);
+            UI.Show(welcome,intro);UI.Show(transcript,!intro);
+            LayoutWelcome(chatArea.Width,chatArea.Height);
         }
         void EndTour() {
             if(!touring) return;
-            touring=false;tourTimer.Stop();UI.Show(tourLayer,false);
+            touring=false;tourTimer.Stop();UI.Show(tourLayer,false);UpdateTourBackground();
         }
     }
 }

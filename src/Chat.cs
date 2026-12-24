@@ -19,10 +19,17 @@ namespace Orbit {
         TextBlock modeLabel,heroNote,topNote;
         Border inputWell;
         Button actionToggle,sendChat,historyButton,createChat,chatWidgets,chatOptions,chatPin;
+        Canvas chatHead,chatFace,modelFace;
+        Button heroButton;
+        TextBlock welcomeTitle;
+        FrameworkElement modelChevron;
+        readonly List<Button> tips=new List<Button>();
+        readonly List<Action<double>> reflow=new List<Action<double>>();
+        readonly List<Action<double>> historyLayout=new List<Action<double>>();
         StackPanel conversation;
         ScrollViewer transcript;
         CancellationTokenSource chatGeneration;
-        TextBox liveReply;
+        ReplyView liveReply;
         string streamHint;
         bool historyOpen,actionMode,following=true;
         static readonly Brush cardGlass=Artwork.Ink("#171B25"),sideInk=Artwork.Ink("#C0C9DE"),
@@ -39,24 +46,26 @@ namespace Orbit {
             if(microphone!=null) microphone.ToolTip=voiceKey?"Голос · Ctrl + Alt + Пробел":"Голос. Сочетание Ctrl + Alt + Пробел уже занято";
         }
         void BuildChat() {
-            var head=UI.Box(commandPage,0,10,360,46);
+            historyOpen=false;menuShown=false;historyLayout.Clear();tips.Clear();
+            var head=chatHead=UI.Box(commandPage,0,10,360,46);
             head.Background=UI.Clear;DragHandle(head,false);
-            var logoSmall=UI.Put(head,new Orbi(true),-8,5);
-            logoSmall.RenderTransform=new ScaleTransform(.80,.80);
-            logoSmall.Set(false,Orbi.Mood.Ready,false);
-            UI.Button(head,-3,1,44,42,"","Показать возможности Орби",delegate{StartTour(false);});
-            UI.Text(head,"Орби",44,-1,96,19.5,UI.White,true);
-            topNote=UI.Text(head,"На этом ПК",45,24,107,12.5,Accent,true);
-            historyButton=UI.Symbol(head,152,3,39,"history","История чатов",delegate{ShowHistory(!historyOpen);},UI.Grey);
-            createChat=UI.Symbol(head,194,3,39,"plus","Новый чат",NewChat,UI.Grey);
-            chatPin=UI.Symbol(head,236,3,39,"pin","Закрепить чат",delegate{pinned=!pinned;UpdatePin();ChatStatus(null);},UI.Grey);
-            chatOptions=UI.Symbol(head,277,3,39,"gear","Настройки Orbit",delegate{Switch(Page.Options);},UI.Grey);
-            UI.Symbol(head,320,3,39,prefs.Bottom?"down":"up","Свернуть  ·  Esc",ClosePanel,UI.Grey);
+            chatFold=UI.Symbol(head,-4,3,39,prefs.Bottom?"down":"up","Свернуть  ·  Esc",ClosePanel,UI.Grey);
+            UI.Text(head,"Орби",40,-1,96,19.5,UI.White,true);
+            topNote=UI.Text(head,"На этом ПК",41,24,107,12.5,Accent,true);
+            historyButton=UI.Symbol(head,135,3,39,"history","История чатов",delegate{ShowHistory(!historyOpen);},UI.Grey);
+            createChat=UI.Symbol(head,177,3,39,"plus","Новый чат",NewChat,UI.Grey);
+            chatPin=UI.Symbol(head,219,3,39,"pin","Закрепить чат",delegate {pinned=!pinned;UpdatePin();ChatStatus(null);},UI.Grey);
+            chatOptions=UI.Symbol(head,261,3,39,"more","Ещё  ·  инструменты и размер чата",ToggleChatMenu,UI.Grey,null,21);
+            chatFace=UI.Box(head,308,0,54,46);chatFace.Background=UI.Clear;
+            headerPlanet=UI.Put(chatFace,new Orbi(true),-1,2);
+            headerPlanet.RenderTransform=new ScaleTransform(.94,.94);
+            headerPlanet.Set(Model.Neural(BrainKey),Orbi.Mood.Ready,false);
+            PlanetHandle(chatFace,"Вернуться к сообщению");
             chatArea=UI.Box(commandPage,0,63,360,365);
             welcome=UI.Box(chatArea,0,0,360,365);
             planet=UI.Put(welcome,new Orbi(),0,-6);
-            UI.Button(welcome,100,2,160,103,"","Орби. Познакомиться с функциями",delegate{StartTour(false);});
-            UI.Text(welcome,"Привет, я Орби",0,108,360,25.5,UI.White,true,TextAlignment.Center);
+            heroButton=UI.Button(welcome,100,2,160,103,"","Орби. Познакомиться с функциями",delegate{StartTour(false);});
+            welcomeTitle=UI.Text(welcome,"Привет, я Орби",0,108,360,25.5,UI.White,true,TextAlignment.Center);
             heroNote=UI.Text(welcome,"",0,147,360,14.5,sideInk,false,TextAlignment.Center);
             HintRow(186,"spark","Настрой всё под меня",Accent,delegate{Request("Настрой всё под меня");});
             HintRow(243,"cube","Хочу сделать 3D-модель",guideInk,delegate{Request("Хочу сделать 3D-модель");});
@@ -66,20 +75,11 @@ namespace Orbit {
                 HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,CanContentScroll=false,Content=conversation,
                 Background=UI.Clear,PanningMode=PanningMode.VerticalOnly},0,0);
             UI.Name(transcript,"Сообщения в чате");
-            var slider=UI.Panel(chatArea,358,0,2.5,32,1,Artwork.Ink("#626B81"));
-            slider.IsHitTestVisible=false;UI.Show(slider,false);
+            UI.ScrollRail(transcript);
             transcript.ScrollChanged+=delegate(object sender,ScrollChangedEventArgs e) {
-                if(e.ExtentHeightChange==0 && e.VerticalChange!=0) following=transcript.ScrollableHeight-transcript.VerticalOffset<18;
-                slider.Height=Math.Min(364,Math.Max(25,364*364/Math.Max(364,transcript.ExtentHeight)));
-                Canvas.SetTop(slider,(364-slider.Height)*transcript.VerticalOffset/Math.Max(1,transcript.ScrollableHeight));
-                UI.Show(slider,transcript.IsVisible && transcript.ScrollableHeight>1);
+                if(e.ExtentHeightChange==0 && e.ViewportHeightChange==0 && e.VerticalChange!=0 && !restoringScroll)
+                    following=transcript.ScrollableHeight-transcript.VerticalOffset<18;
             };
-            var dock=UI.Box(commandPage,0,429,360,38);
-            chatWidgets=UI.Button(dock,0,0,89,34,"Виджеты","Виджеты островка",delegate{Switch(lastPage);},UI.Well);
-            chatWidgets.Foreground=sideInk;
-            UI.Button(dock,96,0,86,34,"Навыки","Посмотреть навыки",delegate{OpenCenter(Section.Skills);},UI.Well).Foreground=sideInk;
-            UI.Button(dock,189,0,77,34,"Эфир","Защита эфира",delegate{Request("Настрой защиту эфира");},UI.Well).Foreground=sideInk;
-            UI.Button(dock,273,0,87,34,"Обзор","Показать возможности",delegate{StartTour(false);},UI.Well).Foreground=Accent;
             composer=UI.Box(commandPage,0,470,360,117);
             inputWell=UI.Panel(composer,0,0,360,117,22,Artwork.Ink("#171A23"));
             inputWell.BorderBrush=chatEdge;inputWell.BorderThickness=new Thickness(1);
@@ -104,34 +104,41 @@ namespace Orbit {
                     if(e.Key==Key.PageUp) transcript.PageUp();else transcript.PageDown();e.Handled=true;
                 }
             };
-            var pick=UI.Box(null,0,0,134,40);pick.IsHitTestVisible=false;
+            var pick=modelFace=UI.Box(null,0,0,134,40);pick.IsHitTestVisible=false;
             UI.Put(pick,UI.Icon("spark",18,Accent),9,11);
             modeLabel=UI.Text(pick,"",30,10,83,13.2,UI.White,true);
-            UI.Put(pick,UI.Icon("down",15,UI.Grey),111,12);
+            modelChevron=UI.Put(pick,UI.Icon("down",15,UI.Grey),111,12);
             modeButton=UI.Button(composer,9,66,134,41,pick,"Выбрать модель",delegate{OpenCenter(Section.Models);},UI.Soft);
             actionToggle=UI.Button(composer,148,66,99,41,"Действия","Переключить чат и работу с ПК",ToggleActions,UI.Soft);
             microphone=UI.Symbol(composer,254,66,41,"mic","Микрофон",Talk,UI.White,UI.Soft);
             sendChat=UI.Symbol(composer,302,63,47,"send","Отправить",SendChat,UI.Dark,Accent,22);
-            // Status replaces the shortcut row while a model is working.
+            // Status borrows space only while there is something to report.
             agentHint=UI.Text(commandPage,"",3,428,354,13,UI.Grey);
             agentHint.TextWrapping=TextWrapping.Wrap;agentHint.Height=39;
             AutomationProperties.SetLiveSetting(agentHint,AutomationLiveSetting.Polite);
-            statusDock=dock;
+
             history=UI.Box(commandPage,0,63,360,522);
             ShowVoiceKey();
+            MakeGrips();
+            MakeChatMenu();
             MakeTour();
+            LayoutChat();
             ChatPaint();
         }
-        Canvas statusDock;
         void HintRow(double y,string icon,string label,Brush colour,Action act) {
             var c=UI.Box(null,0,0,360,50);
             c.IsHitTestVisible=false;
             UI.Put(c,UI.Icon(icon,21,colour),14,14);
             UI.Text(c,label,48,13,270,15.2,UI.White,true);
             UI.Put(c,UI.Icon("arrow",17,UI.Grey),326,16);
-            UI.Button(welcome,0,y,360,50,c,label,act,cardGlass,16);
+            tips.Add(UI.Button(welcome,0,y,360,50,c,label,act,cardGlass,16));
         }
         double hintUntil;
+        void UpdateChatNote() {
+            bool tiny=topNote.Width<89;
+            topNote.Text=speech.Recording?(tiny?"Запись":"Идёт запись"):chatGeneration!=null?(tiny?"Отвечаю":"Отвечаю…"):
+                shield!=null?(tiny?"Эфир":"Защита эфира"):Lite?"Orbit Lite":actionMode?"Действия":tiny?"Локально":"На этом ПК";
+        }
         void ChatStatus(string text) {
             bool streaming=chatGeneration!=null,recording=speech.Recording,voiceBusy=speech.Busy;
             bool available=!streaming && !voiceBusy && ai==null;
@@ -140,9 +147,9 @@ namespace Orbit {
             modeLabel.Text=name=="Команды Windows"?"Windows":name;
             UI.Name(modeButton,"Выбрать модель. Сейчас "+name);
             heroNote.Text=actionMode?"Открывай программы и управляй окнами":Model.Neural(BrainKey)?"Общаемся на твоём компьютере":"Помогу разобраться и настроить Orbit";
-            topNote.Text=recording?"Идёт запись":streaming?"Отвечаю…":shield!=null?"Защита эфира":Lite?"Orbit Lite":actionMode?"Действия":"На этом ПК";
+            UpdateChatNote();
             placeholder.Text=recording?"Говори…":actionMode?"Что сделать на компьютере?":Model.Neural(BrainKey)?"Напиши Орби…":"Спроси или попроси настроить…";
-            actionToggle.Content=actionMode?"✓ Действия":"Действия";
+            UpdateActionLabel();
             actionToggle.Background=actionMode?Artwork.Ink("#40365F"):UI.Soft;
             actionToggle.Foreground=actionMode?guideInk:UI.White;
             UI.Name(actionToggle,actionMode?"Действия включены. Вернуться в чат":"Действия. Дать поручение на ПК");
@@ -164,26 +171,31 @@ namespace Orbit {
             agentHint.Text=text??"";
             agentHint.ToolTip=text;
             hintUntil=has && available && downloading==null?Now+6:0;
-            UI.Show(statusDock,!has && !historyOpen);UI.Show(agentHint,has && !historyOpen);
+            bool resize=(agentHint.Visibility==Visibility.Visible)!=(has && !historyOpen);
+            UI.Show(agentHint,has && !historyOpen);
             UI.Show(composer,!historyOpen);UI.Show(chatArea,!historyOpen);UI.Show(history,historyOpen);
+            if(resize) LayoutChat();
+            if(menuShown) SyncChatMenu();
         }
 
         void ChatPaint(bool toBottom=true) {
             var d=ChatBook.Current;
             bool empty=d.Messages.Count==0 && choices.Count==0;
             UI.Show(welcome,empty);UI.Show(transcript,!empty);
-            conversation.Children.Clear();liveReply=null;
+            conversation.Children.Clear();reflow.Clear();liveReply=null;
+            scrollGeneration++;restoringScroll=false;
             foreach(var msg in d.Messages) {
                 var cell=new StackPanel {Width=348,Margin=new Thickness(0,3,0,8)};
+                TextBlock caption=null;
                 if(!msg.User) {
                     var cap=new DockPanel {LastChildFill=false};
-                    cap.Children.Add(new TextBlock {Text=msg.Source==""?"Орби":"Орби   ·   "+msg.Source,Foreground=Accent,FontSize=12.8,
+                    cap.Children.Add(caption=new TextBlock {Text=msg.Source==""?"Орби":"Орби   ·   "+msg.Source,Foreground=Accent,FontSize=12.8,
                         FontWeight=FontWeights.SemiBold,MaxWidth=274,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(2,7,0,6)});
                     if(msg.Complete && msg.Text.Length>0) {
                         var tools=UI.Box(null,0,0,67,30);
                         DockPanel.SetDock(tools,Dock.Right);cap.Children.Add(tools);
                         UI.Symbol(tools,35,0,30,"copy","Копировать ответ",delegate {
-                            if(!checking) try{Clipboard.SetText(msg.Text);AssistantStatus("Ответ скопирован.");}
+                            if(!checking) try{Clipboard.SetText(ReplyMarkup.Plain(msg.Text));AssistantStatus("Ответ скопирован.");}
                             catch(Exception){AssistantStatus("Буфер обмена занят. Попробуй ещё раз.");}
                         },UI.Grey,null,15);
                         if(msg==d.Messages.Last() && msg.Card=="model" && Model.Neural(BrainKey))
@@ -195,7 +207,9 @@ namespace Orbit {
                     Background=msg.User?Artwork.Ink("#30294A"):UI.Clear,MaxWidth=msg.User?319:345,
                     Padding=msg.User?new Thickness(13,9,13,10):new Thickness(1,2,2,3),
                     HorizontalAlignment=msg.User?HorizontalAlignment.Right:HorizontalAlignment.Left};
-                var output=new TextBox {Foreground=UI.White,Background=UI.Clear,IsReadOnly=true,BorderThickness=new Thickness(0),
+                ReplyView answer=msg.User?null:new ReplyView(msg.Text,!msg.Complete,Accent);
+                Control output=answer;
+                if(msg.User) output=new TextBox {Foreground=UI.White,Background=UI.Clear,IsReadOnly=true,BorderThickness=new Thickness(0),
                     Padding=new Thickness(0),FontSize=15.5,Text=msg.Text,TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,
                     HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,
                     IsReadOnlyCaretVisible=false,IsTabStop=true,MinWidth=10};
@@ -203,11 +217,19 @@ namespace Orbit {
                 output.PreviewMouseWheel+=delegate(object sender,MouseWheelEventArgs e) {
                     e.Handled=true;transcript.ScrollToVerticalOffset(transcript.VerticalOffset-e.Delta*.52);
                 };
-                if(!msg.Complete && !msg.User) liveReply=output;
+                if(!msg.Complete && !msg.User) liveReply=answer;
                 border.Child=output;cell.Children.Add(border);
+                reflow.Add(delegate(double w) {
+                    cell.Width=w-12;
+                    if(caption!=null) caption.MaxWidth=w-86;
+                    border.MaxWidth=msg.User?Math.Min(w-41,w*.89):w-15;
+                    if(answer==null) output.FontSize=MessageSize;
+                    else {answer.Width=border.MaxWidth-3;answer.SizeText(MessageSize);}
+                });
                 conversation.Children.Add(cell);
             }
             if(!empty) PaintChoices();
+            ReflowMessages();
             ChatStatus(null);
             AnimateAgent();
             if(toBottom){following=true;ScrollChat();}
@@ -224,37 +246,51 @@ namespace Orbit {
             StartDialogue(new Dialogue());
         }
         void StartDialogue(Dialogue d) {
-            EndTour();ClearChoices();
+            CloseChatMenu(false);EndTour();ClearChoices();
             ChatBook.Current=d;actionMode=false;
             phraseBox.Text=d.Draft;
             ShowHistory(false);ChatPaint();phraseBox.Focus();
         }
         void ShowHistory(bool show) {
             if(history==null) return;
-            EndTour();historyOpen=show;
+            CloseChatMenu(false);EndTour();historyLayout.Clear();historyOpen=show;
             history.Children.Clear();
             if(show) {
                 UI.Text(history,"История",3,4,192,20,UI.White,true);
-                UI.Button(history,244,0,112,35,"В чат","Вернуться к чату",delegate{ShowHistory(false);},UI.Soft).Foreground=Accent;
-                UI.Text(history,prefs.SaveChats?"Сохранено в этом профиле Windows":"До выхода из Orbit   ·   только на этом ПК",3,43,352,13.5,sideInk);
+                var back=UI.Button(history,244,0,112,35,"В чат","Вернуться к чату",delegate{ShowHistory(false);},UI.Soft);back.Foreground=Accent;
+                var note=UI.Text(history,prefs.SaveChats?"Сохранено в этом профиле Windows":"До выхода из Orbit   ·   только на этом ПК",3,43,352,13.5,sideInk);
                 var list=new StackPanel {Width=348};
                 foreach(var d in ChatBook.Items) {
                     var row=UI.Box(null,0,0,348,54);list.Children.Add(row);
-                    UI.Button(row,0,0,302,48,new TextBlock {Text=d.Title,Width=273,FontSize=14,Foreground=UI.White,TextTrimming=TextTrimming.CharacterEllipsis},d.Title,delegate{StartDialogue(d);},
+                    var open=UI.Button(row,0,0,302,48,new TextBlock {Text=d.Title,Width=273,FontSize=14,Foreground=UI.White,TextTrimming=TextTrimming.CharacterEllipsis},d.Title,delegate{StartDialogue(d);},
                         d==ChatBook.Current?Artwork.Ink("#30294A"):UI.Well,14);
-                    UI.Symbol(row,309,6,36,"close","Удалить чат",delegate {
+                    var remove=UI.Symbol(row,309,6,36,"close","Удалить чат",delegate {
                         if(!AskUser("Удалить выбранный разговор с этого компьютера?","Удалить чат?"))return;
                         bool current=d==ChatBook.Current;
                         ChatBook.Forget(d);
                         if(current) {ClearChoices();phraseBox.Clear();}
                         ChatPaint();ShowHistory(true);SaveDialogues();
                     },UI.Grey,UI.Well,16);
+                    historyLayout.Add(delegate(double w){
+                        row.Width=w-20;open.Width=w-66;
+                        ((TextBlock)open.Content).Width=w-98;Canvas.SetLeft(remove,w-59);
+                    });
                 }
-                if(list.Children.Count==0) UI.Text(history,"Здесь появятся твои разговоры.",0,202,350,15,UI.Grey,false,TextAlignment.Center);
-                UI.Put(history,new ScrollViewer{Width=360,Height=376,Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+                var empty=UI.Text(history,"Здесь появятся твои разговоры.",0,202,350,15,UI.Grey,false,TextAlignment.Center);
+                UI.Show(empty,list.Children.Count==0);
+                var scroll=UI.Put(history,new ScrollViewer{Width=360,Height=376,Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
                     HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Background=UI.Clear},0,76);
-                UI.Button(history,0,466,360,47,prefs.SaveChats?"Выключить и удалить историю с диска":"Сохранять историю на этом ПК",
-                    "Настроить сохранение истории чатов",ToggleChatStorage,UI.Soft).Foreground=Accent;
+                UI.ScrollRail(scroll);
+                var storage=UI.Button(history,0,466,360,47,prefs.SaveChats?"Выключить и удалить историю с диска":"Сохранять историю на этом ПК",
+                    "Настроить сохранение истории чатов",ToggleChatStorage,UI.Soft);
+                storage.Foreground=Accent;
+                historyLayout.Add(delegate(double w){
+                    Canvas.SetLeft(back,w-116);note.Width=w-6;list.Width=w-20;empty.Width=w;
+                    scroll.Width=w;scroll.Height=history.Height-138;
+                    storage.Width=w;Canvas.SetTop(storage,history.Height-47);
+                    Canvas.SetTop(empty,history.Height*.47);
+                });
+                LayoutChat();
             }
             ChatStatus(null);AnimateAgent();
             if(!show && expanded && page==Page.Agent) phraseBox.Focus();

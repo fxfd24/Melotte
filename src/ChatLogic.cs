@@ -36,15 +36,19 @@ namespace Orbit {
                 var cell=UI.Box(null,0,0,348,47);
                 var color=option==choices[0]?Accent:sideInk;
                 var face=UI.Box(null,0,0,346,42);face.IsHitTestVisible=false;
-                UI.Text(face,option.Label,15,10,298,14.4,color,true);
-                UI.Put(face,UI.Icon("arrow",17,color),312,12);
-                UI.Button(cell,0,0,346,42,face,option.Label,delegate {Choose(option);},UI.Soft,14);
+                var text=UI.Text(face,option.Label,15,10,298,14.4,color,true);
+                var arrow=UI.Put(face,UI.Icon("arrow",17,color),312,12);
+                var btn=UI.Button(cell,0,0,346,42,face,option.Label,delegate {Choose(option);},UI.Soft,14);
+                reflow.Add(delegate(double w) {
+                    cell.Width=w-12;face.Width=btn.Width=w-14;text.Width=w-62;
+                    Canvas.SetLeft(arrow,w-48);
+                });
                 conversation.Children.Add(cell);
             }
         }
         void Choose(Choice option) {
             if(option==null || !choices.Contains(option) || chatGeneration!=null || ai!=null || speech.Busy || historyOpen) return;
-            EndTour();
+            CloseChatMenu(false);EndTour();
             // The navigation choices remain usable on returning from a section.
             if(!option.Keep) {ClearChoices();ChatPaint();}
             option.Run();
@@ -200,7 +204,7 @@ namespace Orbit {
             var stream=new Progress<string>(text=>{
                 if(chatGeneration!=cts || cts.IsCancellationRequested) return;
                 answer.Text=text;
-                if(liveReply!=null) {liveReply.Text=text;if(following) ScrollChat();}
+                if(liveReply!=null) {liveReply.RenderText(text,true);if(following) ScrollChat();}
                 if(streamHint!=null) {streamHint=null;ChatStatus(null);}
             });
             try {

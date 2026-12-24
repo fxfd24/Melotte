@@ -35,51 +35,6 @@ namespace Orbit {
                 return screens[prefs.Monitor];
             }
         }
-        void Place() {
-            using (var ctx=Drawing.Graphics.FromHwnd(IntPtr.Zero)) dpi=ctx.DpiX/96.0;
-            var bounds=Display.WorkingArea;
-            double scale=new[]{.85,1.0,1.15}[prefs.Scale];
-            scale=Math.Min(scale,Math.Min((bounds.Width/dpi-12)/Wide,(bounds.Height/dpi-24)/AssistantTall));
-            scale=Math.Max(.35,scale);
-            Width=Math.Ceiling(Wide*scale);Height=Math.Ceiling(AssistantTall*scale);
-            stage.RenderTransform=new ScaleTransform(scale,scale);
-            double center=(bounds.Left+bounds.Width*prefs.Anchor)/dpi;
-            Left=Math.Round(Math.Max(bounds.Left/dpi,Math.Min(bounds.Right/dpi-Width,center-Width/2)));
-            Top=Math.Round(prefs.Bottom?bounds.Bottom/dpi-Height-10:bounds.Top/dpi+10);
-        }
-        void DragHandle(FrameworkElement el,bool click) {
-            el.Cursor=click?Cursors.Hand:Cursors.SizeWE;
-            POINT down=new POINT();double startLeft=0;
-            el.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs e) {
-                if (e.Handled || (!click && e.GetPosition(el).X>217)) return;
-                if (!GetCursorPos(out down)) return;
-                startLeft=Left;
-                movingWindow=false;el.CaptureMouse();e.Handled=true;
-            };
-            el.MouseMove+=delegate(object sender,MouseEventArgs e) {
-                if (!el.IsMouseCaptured || e.LeftButton!=MouseButtonState.Pressed) return;
-                POINT pos;
-                if (!GetCursorPos(out pos) || (!movingWindow && Math.Abs(pos.x-down.x)<5*dpi)) return;
-                movingWindow=true;
-                var area=Display.WorkingArea;
-                double left=startLeft+(pos.x-down.x)/dpi;
-                double middle=(area.Left+area.Width/2.0)/dpi-Width/2;
-                if (Math.Abs(left-middle)<9) left=middle;
-                Left=Math.Max(area.Left/dpi,Math.Min(area.Right/dpi-Width,left));
-                prefs.Anchor=((Left+Width/2)*dpi-area.Left)/area.Width;
-            };
-            el.MouseLeftButtonUp+=delegate(object sender,MouseButtonEventArgs e) {
-                if (!el.IsMouseCaptured) return;
-                bool moved=movingWindow;
-                el.ReleaseMouseCapture();
-                if (moved) Save();
-                else if (click) {
-                    if (alarm) ClearAlarm();else if(bannerLink.HasValue) OpenCenter(bannerLink.Value);else OpenAssistant(false);
-                }
-                e.Handled=true;
-            };
-            el.LostMouseCapture+=delegate {movingWindow=false;};
-        }
         void InitNative() {
             hwnd=new WindowInteropHelper(this).Handle;
             HwndSource.FromHwnd(hwnd).AddHook(HandleMessage);
@@ -101,7 +56,7 @@ namespace Orbit {
                 handled=true;
                 if (!IsVisible || !expanded) BringBack();else ClosePanel();
             } else if (msg==0x7E || (msg==0x1A && wp.ToInt32()==47)) {
-                Dispatcher.BeginInvoke(new Action(Place));
+                Dispatcher.BeginInvoke(new Action(delegate {FinishGesture(false);Place();Retarget();}));
             } else if (msg==0x84 && IsVisible) {
                 // Inactive transparent pixels must not obstruct underlying windows.
                 long v=lp.ToInt64();
@@ -154,7 +109,7 @@ namespace Orbit {
             menu.Items.Add("Обновления  ·  "+ReleaseInfo.Version,null,delegate{OpenCenter(Section.Updates);});
             menu.Items.Add("Настройки",null,delegate{BringBack();Switch(Page.Options);});
             menu.Items.Add("Вернуть в центр",null,delegate{
-                prefs.Monitor=Array.FindIndex(Forms.Screen.AllScreens,s=>s.Primary);prefs.Bottom=false;prefs.Anchor=.5;
+                prefs.Monitor=Array.FindIndex(Forms.Screen.AllScreens,s=>s.Primary);DockAt(.5,false);
                 Rebuild();BringBack();
             });
             hideItem=new Forms.ToolStripMenuItem("Скрыть островок");

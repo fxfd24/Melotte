@@ -18,8 +18,8 @@ namespace Orbit {
                         NextChoice("Модель, голос и навыки",delegate{SettingsList(2);}),
                         NextChoice("Windows, приватность и обновления",delegate{SettingsList(3);}));return;
                 case 1:
-                    Say("Свернём островок до одной планеты или оставим больше информации?",
-                        Menu("Планета, часы или погода","design"),Menu("Место на экране","position"),Menu("Масштаб","scale"),Menu("Цвет","colour"),NextChoice("Музыка",delegate{MusicGuide("");}));return;
+                    Say("Что изменить во внешнем виде? Можешь также попросить «Орби, не следи за курсором».",
+                        Menu("Планета, часы или погода","design"),Menu("Место на экране","position"),Menu("Размер чата и текст","chatSize"),Menu("Масштаб островка","scale"),Menu("Цвет","colour"));return;
                 case 2:
                     Say("Выбери, чему меня научить.",NextChoice("Модель для общения",delegate {SuggestModel("");}),
                         NextChoice("Речь на русском",delegate{Request("Настрой голос");}),Menu("Навыки","skills"),Menu("Сохранение чатов","history"));return;
@@ -40,7 +40,7 @@ namespace Orbit {
                 "Для эфира оставлю маленькую планету внизу справа. Скрою текст уведомлений, отключу показ треков, громкости и открытие по наведению. Масштаб 85%.\n\nЗахват окна включается отдельно.")+
                 "\n\nВыбранная модель и навыки останутся как сейчас. Применить?",
                 Pick("Применить",delegate{
-                    prefs.Scale=0;prefs.Appearance=0;prefs.Bottom=true;prefs.Anchor=1;
+                        prefs.Scale=0;prefs.Appearance=0;DockAt(1,true);
                     prefs.Hover=work;prefs.Private=true;ClearNotice();
                     if(!work) {prefs.ShowVolume=prefs.ShowTrack=prefs.HoverTitle=prefs.KeepPaused=false;prefs.MusicLook=3;ClearBanner();}
                     WeatherChanged();Rebuild();
@@ -58,7 +58,7 @@ namespace Orbit {
             return Pick(text,delegate{save();Changed(result,rebuild);},false,canAnswer);
         }
         static bool? Desired(string clean) {
-            if(Regex.IsMatch(clean,@"\b(отключ\w*|отключи|выключ\w*|убери|убрать|без|не надо|не нужно|не хочу|не показывай|скрой|запрети|открепи\w*|перестань)\b")) return false;
+            if(Regex.IsMatch(clean,@"\b(отключ\w*|отключи|выключ\w*|убери|убрать|без|не надо|не нужно|не хочу|не показывай|скрой|запрети|не двигай|не следи|не смотри|не моргай|открепи\w*|перестань)\b")) return false;
             if(Regex.IsMatch(clean,@"\b(включи\w*|покаж\w*|показывай\w*|закрепи\w*|активируй|хочу|разреши|верни)\b")) return true;
             return null;
         }
@@ -81,6 +81,8 @@ namespace Orbit {
                         ChangeButton("Часы и плеер",delegate{prefs.Appearance=2;WeatherChanged();},"Вернул часы. Вид во время воспроизведения можно выбрать в разделе «Музыка».",true));
                     break;
                 case "weather":WeatherGuide();break;
+                case "chatSize":ChatSizeGuide(clean);break;
+                case "chatZoom":ChatTextGuide(clean);break;
                 case "position":
                     bool left=Regex.IsMatch(clean,"слева|лев");
                     double anchor=left?0:Regex.IsMatch(clean,"справа|прав")?1:.5;
@@ -88,9 +90,11 @@ namespace Orbit {
                         bool bottom=Regex.IsMatch(clean,"вниз|нижн|снизу");
                         Say("Переместить островок "+PositionName(anchor,bottom)+"? Весь чат останется в пределах рабочего стола.",
                             PlaceButton(anchor,bottom),Menu("Другое место","position"));
+                    } else if(Regex.IsMatch(clean,"центр|посередине")) {
+                        Say("Поставить островок в центр рабочего стола? Потом можно перетащить его за шапку чата или планету.",CenterButton(),Menu("Другое место","position"));
                     } else {
-                        Say("Куда поставить островок? За верхнюю часть чата можно перетащить его вдоль края экрана.",
-                            PlaceButton(1,true),PlaceButton(.5,false),PlaceButton(0,true),
+                        Say("Потяни за шапку чата, плеера или за саму планету в любую сторону. Запомню новое место. Чтобы отменить движение, нажми Esc до отпускания мыши.",
+                            PlaceButton(1,true),CenterButton(),PlaceButton(.5,false),PlaceButton(0,true),
                             NextChoice("Остальные позиции",delegate {Say("Выбери место.",PlaceButton(1,false),PlaceButton(.5,true),PlaceButton(0,false),Menu("Сменить монитор","monitor"));}));
                     }
                     break;
@@ -132,7 +136,15 @@ namespace Orbit {
                 case "hover":Tweak("Открытие при наведении","По щелчку чат открывается всегда.",prefs.Hover,v=>prefs.Hover=v,clean);break;
                 case "motion":
                     if(Lite) {Say("Для экономии ресурсов Lite показывает статичные экраны.",Menu("Настроить режим","lite"));break;}
-                    Tweak("Движение Орби","Учитываю также настройку анимаций Windows.",prefs.Animate,delegate(bool v){prefs.Animate=v;AnimateAgent();},clean);break;
+                    Tweak("Движение панелей","Учитываю также настройку анимаций Windows.",prefs.Animate,delegate(bool v){prefs.Animate=v;RefreshFaces();},clean);break;
+                case "face":
+                    if(Lite) {Say("В Lite я остаюсь неподвижным, чтобы беречь ресурсы компьютера.",Menu("Режим работы","lite"));break;}
+                    if(!Motion) {
+                        if(!prefs.Animate) Say("Сейчас все анимации Orbit выключены.",Menu("Настроить анимации","motion"));
+                        else Say("Сейчас в Windows отключены анимации. Буду оставаться неподвижным.");
+                        break;
+                    }
+                    Tweak("Движение Орби","Я моргаю и поворачиваюсь за мышью. Координаты курсора не сохраняются.",prefs.AnimateOrbi,delegate(bool v){prefs.AnimateOrbi=v;RefreshFaces();},clean);break;
                 case "games":Tweak("Скрытие в играх","Это касается и полноэкранного видео.",prefs.FullScreen,v=>prefs.FullScreen=v,clean);break;
                 case "tracks":Tweak("Уведомление о новом треке","Отображает в островке название и исполнителя.",prefs.ShowTrack,v=>prefs.ShowTrack=v,clean);break;
                 case "level":Tweak("Оповещение о громкости","Показывает новое значение, когда меняется громкость.",prefs.ShowVolume,v=>prefs.ShowVolume=v,clean);break;
@@ -176,7 +188,7 @@ namespace Orbit {
         }
         Choice PlaceButton(double anchor,bool bottom) {
             string name=PositionName(anchor,bottom);
-            return ChangeButton("Поставить "+name,delegate{prefs.Anchor=anchor;prefs.Bottom=bottom;},"Теперь я "+name+".",true);
+            return ChangeButton("Поставить "+name,delegate{DockAt(anchor,bottom);},"Теперь я "+name+".",true);
         }
         Choice PerformanceButton(string title,int value) {
             return Pick(title,delegate{ChoosePerformance(value);Say("Настроил режим. Сейчас работает "+ModeLabel+".");});

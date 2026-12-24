@@ -59,9 +59,14 @@ namespace Orbit {
             commandPage=UI.Box(assistant,0,0,360,AssistantTall);
             BuildChat();
             reviewPage=UI.Box(assistant,0,0,360,AssistantTall);
+            var reviewHead=UI.Box(reviewPage,0,9,360,46);
+            reviewHead.Background=UI.Clear;DragHandle(reviewHead,false);
+            reviewBadge=UI.Put(reviewHead,new Orbi(true),307,4);
+            reviewBadge.RenderTransform=new ScaleTransform(.9,.9);
+            reviewBadge.Set(Model.Neural(BrainKey),Orbi.Mood.Review,false);
             UI.Symbol(reviewPage,0,13,38,"back","Вернуться к задаче",EditCommand,UI.Grey);
             UI.Text(reviewPage,"Орби",48,17,146,21,UI.White,true);
-            UI.Symbol(reviewPage,323,13,37,"close","Остановить и свернуть",ClosePanel,UI.Grey);
+            UI.Symbol(reviewPage,263,13,37,"close","Остановить и свернуть",ClosePanel,UI.Grey);
             approvalPlanet=UI.Put(reviewPage,new Orbi(),0,55);
             reviewTitle=UI.Text(reviewPage,"",4,185,352,18,UI.White,true);
             reviewTitle.TextWrapping=TextWrapping.Wrap;reviewTitle.Height=55;
@@ -84,10 +89,11 @@ namespace Orbit {
         Orbi approvalPlanet;
         void AnimateAgent() {
             if(planet==null || approvalPlanet==null) return;
-            bool on=!checking && Motion && expanded && page==Page.Agent && !Observing && IsVisible;
+            bool on=FaceMotion && expanded && page==Page.Agent && !Observing && IsVisible;
             var state=speech.Recording?Orbi.Mood.Listening:chatGeneration!=null?Orbi.Mood.Planning:expression;
-            planet.Set(Model.Neural(BrainKey),state,on && planet.IsVisible && !historyOpen);
-            approvalPlanet.Set(Model.Neural(BrainKey),expression,on && reviewPage.IsVisible);
+            planet.Set(Model.Neural(BrainKey),state,on && !historyOpen);
+            if(headerPlanet!=null) headerPlanet.Set(Model.Neural(BrainKey),state,on);
+            approvalPlanet.Set(Model.Neural(BrainKey),expression,on);
         }
         void AssistantStatus(string text) {
             if(phraseBox==null) return;
@@ -108,7 +114,7 @@ namespace Orbit {
             else Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(delegate {if(page==Page.Agent) phraseBox.Focus();}));
         }
         void CancelAssistant() {
-            EndTour();ShowHistory(false);actionMode=false;
+            CloseChatMenu(false);EndTour();ShowHistory(false);actionMode=false;
             speech.Cancel();
             StopFlight();
             planned=original=description=reviewBrain=null;
@@ -127,6 +133,7 @@ namespace Orbit {
             expression=Orbi.Mood.Ready;
             draftBox.Clear();clarification.Clear();
             UI.Show(reviewPage,false);UI.Show(commandPage,true);
+            if(expanded && page==Page.Agent) Retarget();
             AssistantStatus(stopped?"Остановил задачу. Выполненные действия остаются в приложении.":null);
             phraseBox.Focus();phraseBox.CaretIndex=phraseBox.Text.Length;
         }
@@ -158,7 +165,7 @@ namespace Orbit {
             speech.Start();
         }
         void Review(string title,string body,string hint,string button,Orbi.Mood state,bool ask=false) {
-            EndTour();UI.Show(commandPage,false);UI.Show(reviewPage,true);
+            CloseChatMenu(false);EndTour();UI.Show(commandPage,false);UI.Show(reviewPage,true);
             UI.Show(clarifyPanel,ask);UI.Show(preview,!ask);
             reviewTitle.Text=title;draftBox.Text=body;draftBox.ScrollToHome();
             preview.Text=hint;
@@ -168,6 +175,7 @@ namespace Orbit {
             applyPlan.IsEnabled=button.Length>0;
             UI.Name(applyPlan,button.Length>0?button:"Обработка");
             expression=state;AnimateAgent();
+            if(expanded && page==Page.Agent) Retarget();
             if(ask) {clarification.Clear();clarification.Focus();}
         }
         void Plan(string command,bool model) {

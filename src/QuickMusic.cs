@@ -27,6 +27,7 @@ namespace Orbit {
         bool quick,recordVisible,recordPaused;
         bool? showingPlay;
         Point enteredAt;
+        bool quickMoved;
         int previousMusicLook=-1;
         double quickLeave,dwellStart,quickIntroUntil;
         // Keep a consistent media snapshot while Windows updates metadata and artwork independently.
@@ -55,7 +56,7 @@ namespace Orbit {
             }
             if(!ready) lastTrack="";
         }
-        bool CanPeek {get {return prefs.QuickMusic && HasSession && !expanded && !movingWindow && !draggingOut && !alarm && (!hasBanner || trackBanner);}}
+        bool CanPeek {get {return prefs.QuickMusic && (gesture==null || quick) && HasSession && !expanded && !movingWindow && !draggingOut && !alarm && (!hasBanner || trackBanner);}}
         ImageSource CoverDemo {
             get {
                 var image=night;
@@ -112,9 +113,10 @@ namespace Orbit {
 
             quickFace=UI.Box(quickStrip,0,5,57,50);
             quickFace.Background=UI.Clear;
-            var mascot=UI.Put(quickFace,new Orbi(true),-1,3);
-            mascot.Set(Model.Neural(BrainKey),Orbi.Mood.Ready,false);
-            DragHandle(quickFace,true);UI.Name(quickFace,"Чат с Орби");
+            miniPlanet=UI.Put(quickFace,new Orbi(true),-1,3);
+            miniPlanet.Set(Model.Neural(BrainKey),Orbi.Mood.Ready,false);
+            PlanetHandle(quickFace,"Чат с Орби");
+            quickStrip.PreviewMouseMove+=delegate {QuickIntent();};
 
             quickInfo=UI.Box(quickStrip,64,5,150,50);
             quickLight=UI.Panel(quickInfo,0,0,150,50,17,Accent);
@@ -136,14 +138,18 @@ namespace Orbit {
             ArrangeKeys();
         }
         void ArrangeKeys() {
-            // Keep the planet under the pointer for left, centre and right docking.
-            bool right=prefs.Anchor>=.845,mid=prefs.Anchor>.155 && !right;
-            Canvas.SetLeft(quickFace,right?305:mid?155:3);
-            // In the transition to the right edge, the former disc can be
-            // under the next-track button. Keep the keys on the far side.
-            bool keysLeft=right || mid && prefs.Anchor>.78;
-            Canvas.SetLeft(quickInfo,right?152:mid?(keysLeft?213:6):62);
-            Canvas.SetLeft(quickKeys,keysLeft?8:220);
+            Canvas.SetLeft(quickKeys,8);
+            Canvas.SetLeft(quickInfo,152);
+            Canvas.SetLeft(quickFace,305);
+        }
+        bool QuickIntent() {
+            if(!quickMoved && !checking) TrackQuickMotion(Mouse.GetPosition(stage));
+            return quickMoved || quickFace.IsMouseOver;
+        }
+        void TrackQuickMotion(Point at) {
+            // A disc expanding under a stationary mouse must never turn the
+            // original click into a skip, play/pause, or an accidental dwell.
+            if(quick && (at-enteredAt).LengthSquared>=9) quickMoved=true;
         }
         void SkipMusic(int direction) {
             if(!quick || checking || !HasSession) return;
@@ -173,9 +179,9 @@ namespace Orbit {
         }
         void QuickEnter() {
             quickLeave=0;
-            if(quick || !CanPeek) return;
+            if(gesture!=null || quick || !CanPeek) return;
             if(trackBanner) ClearBanner();
-            hoverDeadline=0;quick=true;
+            hoverDeadline=0;quick=true;quickMoved=false;
             if(!checking) enteredAt=Mouse.GetPosition(stage);
             ArrangeKeys();
             FillQuick(recordPlaying,recordArt,recordName,recordBy);
@@ -187,6 +193,7 @@ namespace Orbit {
             if(settle) Retarget();
         }
         void QuickUpdate() {
+            if(gesture!=null) return;
             if(quick && !CanPeek) {QuickExit(true);return;}
             if(quick) FillQuick(recordPlaying,recordArt,recordName,recordBy);
             else if(surface.IsMouseOver && CanPeek) QuickEnter();
@@ -220,13 +227,17 @@ namespace Orbit {
             if(briefArtist.Text!=artist) briefArtist.Text=artist;
             if(recordVisible && previousMusicLook==style) return;
             previousMusicLook=style;recordVisible=true;
-            UI.Show(smallMeter,false);UI.Show(smallPlanet,false);UI.Show(weatherLabel,false);
-            UI.Show(smallArt,false);UI.Show(compactText,false);UI.Show(recordBadge,true);
+            UI.Show(smallMeter,false);UI.Show(smallPlanet,style!=0);UI.Show(weatherLabel,false);
+            UI.Show(compactText,false);UI.Show(recordBadge,true);
             UI.Show(wideCover,style!=0);UI.Show(discFace,style==0);
             UI.Show(recordArc,style==0);
             UI.Show(briefTitle,style==2);UI.Show(briefArtist,style==2);
             Canvas.SetLeft(coverWave,style==1?57:214);
-            compact.Width=style==0?52:style==1?97:252;compact.Height=52;
+            compact.Width=style==0?52:style==1?148:304;compact.Height=52;
+            if(style!=0) {
+                smallPlanet.RenderTransform=Transform.Identity;
+                Canvas.SetLeft(smallPlanet,compact.Width-63);Canvas.SetTop(smallPlanet,4);
+            }
             UI.Name(compact,prefs.QuickMusic?"Наведи для управления музыкой. Нажми на Орби для чата.":"Открыть чат с Орби");
             if(!expanded && !hasBanner && !alarm) Retarget();
         }
@@ -254,7 +265,7 @@ namespace Orbit {
         // Only deliberate movement onto it should open the full window.
         void MaybeDwell() {
             if(!quick || checking || dwellTimer.IsEnabled || prefs.PlayerDwell==3) return;
-            if((Mouse.GetPosition(stage)-enteredAt).LengthSquared>=9) BeginMusicDwell();
+            if(QuickIntent()) BeginMusicDwell();
         }
         void BeginMusicDwell() {
             ResetMusicDwell();

@@ -9,7 +9,6 @@ namespace Orbit {
         Orbi smallPlanet;
         TextBlock weatherLabel;
         TextBlock compactText,bannerTitle,bannerBody,bannerValue;
-        Image smallArt;
         Meter smallMeter;
         Border bannerIcon;
         Level indicator;
@@ -22,14 +21,13 @@ namespace Orbit {
             compact=UI.Box(surface,0,0,66,48);
             compact.Background=UI.Clear;
             DragHandle(compact,true);
-            smallArt=UI.Picture(compact,logo,11,8,26,6);
             compactText=UI.Text(compact,"",40,9,76,16,UI.White,true,TextAlignment.Center);
             smallMeter=UI.Put(compact,new Meter(Accent),120,10);
-            weatherLabel=UI.Text(compact,"",60,26,93,12.5,UI.Grey,true,TextAlignment.Center);
+            weatherLabel=UI.Text(compact,"",8,26,93,12.5,UI.Grey,true,TextAlignment.Center);
             UI.Show(weatherLabel,false);
             smallPlanet=UI.Put(compact,new Orbi(true),4,2);
             smallPlanet.Set(Model.Neural(BrainKey),Orbi.Mood.Ready,false);
-            UI.Name(compact,"Открыть чат с Орби");
+            UI.Name(compact,"Открыть чат с Орби  ·  Потяни, чтобы переместить островок");
         }
         void CompactClock(string time) {
             if(ShowRecord()) return;
@@ -39,14 +37,15 @@ namespace Orbit {
                 double target=weather?165:68;
                 if(compact.Width!=target || compact.Height!=48) {
                     compact.Width=target;compact.Height=48;
-                    UI.Show(smallMeter,false);UI.Show(smallArt,false);
+                    UI.Show(smallMeter,false);smallPlanet.RenderTransform=Transform.Identity;
                     UI.Show(smallPlanet,true);UI.Show(compactText,weather);UI.Show(weatherLabel,weather);
+                    Canvas.SetLeft(smallPlanet,target-64);Canvas.SetTop(smallPlanet,2);
                     if(weather) compact.ToolTip=weatherHint;
-                    Canvas.SetLeft(compactText,60);Canvas.SetTop(compactText,2);
+                    Canvas.SetLeft(compactText,8);Canvas.SetTop(compactText,2);
                     compactText.Width=93;compactText.Foreground=UI.White;compactText.FontSize=17;
                     if(!expanded && !hasBanner && !alarm) Retarget();
                 }
-                smallPlanet.Set(Model.Neural(BrainKey),chatGeneration==null?Orbi.Mood.Ready:Orbi.Mood.Planning,false);
+                smallPlanet.Set(Model.Neural(BrainKey),chatGeneration==null?Orbi.Mood.Ready:Orbi.Mood.Planning,animatingFaces);
                 if(weather && compactText.Text!=WeatherShort) compactText.Text=WeatherShort;
                 if(weather) {
                     var detail=String.IsNullOrEmpty(sky)?"Погода":sky;
@@ -55,8 +54,10 @@ namespace Orbit {
                 return;
             }
             if(compact.Height!=42) {
-                UI.Show(weatherLabel,false);UI.Show(smallPlanet,false);UI.Show(smallMeter,true);UI.Show(smallArt,true);UI.Show(compactText,true);
-                Canvas.SetLeft(compactText,40);compact.Height=42;
+                UI.Show(weatherLabel,false);UI.Show(smallPlanet,true);UI.Show(smallMeter,true);UI.Show(compactText,true);
+                smallPlanet.RenderTransform=new ScaleTransform(.83,.83);
+                Canvas.SetTop(smallPlanet,3);
+                Canvas.SetLeft(compactText,37);Canvas.SetLeft(smallMeter,7);compact.Height=42;
             }
             var c=countdown.Active && !countdown.Finished ? countdown:stopwatch.Active?stopwatch:null;
             bool song=c==null && prefs.MusicLook!=3 && media.Playing && media.Title.Length!=0;
@@ -66,11 +67,11 @@ namespace Orbit {
             compactText.Foreground=c==null?UI.White:Accent;
             compactText.FontSize=song?14:16;
             Canvas.SetTop(compactText,song?11:9);
-            smallArt.Source=c!=null?logo:media.Cover??logo;
+            smallPlanet.Set(Model.Neural(BrainKey),chatGeneration==null?Orbi.Mood.Ready:Orbi.Mood.Planning,animatingFaces);
             if (compact.Width!=size) {
                 compact.Width=size;
-                compactText.Width=size-80;
-                Canvas.SetLeft(smallMeter,size-36);
+                compactText.Width=size-94;
+                Canvas.SetLeft(smallPlanet,size-56);
                 if (!expanded && !hasBanner && !alarm) Retarget();
             }
         }

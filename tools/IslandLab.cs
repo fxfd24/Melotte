@@ -1,0 +1,109 @@
+// Compiled only for -WindowLab in an isolated Windows CI desktop.
+// WPF events target this exact window. No system input is injected.
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace Orbit {
+    partial class Island {
+        Island() : this(true,true) {
+            // Use the display and the actual transparent HWND, with synthetic
+            // preferences. Leave hotkeys, storage, media and the tray disconnected.
+            nativeLayout=true;
+            Topmost=false;ShowActivated=true;pinned=true;
+            Place();
+        }
+        internal static void CheckNativeLayout() {
+            if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted" ||
+                Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true")
+                throw new InvalidOperationException("Run the island lab only in Windows CI.");
+            var window=new Island();
+            try {
+                window.Show();window.Activate();
+                window.LayoutLab();
+            } finally {window.Close();}
+            Console.WriteLine("OK: real WPF window, captured drag + Escape, resize, menu hit tests, mascot clock and hidden state");
+        }
+        void PumpLayout() {
+            UpdateLayout();
+            Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(delegate{}));
+            UpdateLayout();
+        }
+        void Hit(FrameworkElement element,string name,double dx=-1,double dy=-1) {
+            var spot=new Point(dx<0?element.ActualWidth/2:dx,dy<0?element.ActualHeight/2:dy);
+            var p=element.TranslatePoint(spot,this);
+            var hit=InputHitTest(p) as Visual;
+            Assert(element.IsVisible && p.X>=0 && p.Y>=0 && p.X<ActualWidth && p.Y<ActualHeight &&
+                hit!=null && (hit==element || element.IsAncestorOf(hit)),
+                "Unreachable "+name+" at "+p+" inside "+ActualWidth+" x "+ActualHeight+
+                ", got "+(hit==null?"null":hit.GetType().Name));
+        }
+        void LabDrag(FrameworkElement handle,int dx,int dy,bool cancel) {
+            handle.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice,Environment.TickCount,MouseButton.Left){
+                RoutedEvent=UIElement.MouseLeftButtonDownEvent});
+            Assert(gesture!=null && gesture.Owner==handle && handle.IsMouseCaptured,"Handle captures pointer");
+            MoveGesture(new POINT{x=gesture.Start.x+dx,y=gesture.Start.y+dy});
+            Assert(gesture.Changed && movingWindow,"Gesture moved");
+            if(cancel) {
+                RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(this),Environment.TickCount,Key.Escape){
+                    RoutedEvent=UIElement.PreviewKeyDownEvent});
+            } else {
+                handle.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice,Environment.TickCount,MouseButton.Left){
+                    RoutedEvent=UIElement.MouseLeftButtonUpEvent});
+            }
+            PumpLayout();
+            Assert(gesture==null && !movingWindow && !handle.IsMouseCaptured,"Capture released");
+        }
+        void LayoutLab() {
+            ClosePanel();PumpLayout();Hit(compact,"compact pill");
+            var badge=smallPlanet;
+            badge.Look=delegate{return Orbi.Target(200,40,64);};
+            badge.Set(false,Orbi.Mood.Ready,true);
+            Assert(badge.Running,"Visible mascot animates");
+            double y=compact.PointToScreen(new Point()).Y;
+            LabDrag(compact,0,66,false);
+            Assert(!expanded && prefs.Floating && Math.Abs(compact.PointToScreen(new Point()).Y-y-66)<3,
+                "Vertical drag moves the visible island without opening it");
+            OpenPanel(Page.Music);PumpLayout();
+            Assert(!badge.Running,"Hidden mascot stops");
+            Hit(panelHead,"player title",68,18);
+            var start=panelHead.PointToScreen(new Point());
+            LabDrag(panelHead,35,34,true);
+            Assert(expanded && (panelHead.PointToScreen(new Point())-start).Length<3,"Esc cancels without closing the player");
+            LabDrag(panelHead,-51,44,false);
+            Assert((panelHead.PointToScreen(new Point())-start-new Vector(-51,44)).Length<3,"Diagonal player drag");
+            OpenPanel(Page.Agent);NewChat();
+            foreach(double corner in new[]{0.0,1.0,.5}) {
+                prefs.Floating=true;prefs.FloatX=corner;prefs.FloatY=corner;prefs.ValidateLayout();
+                foreach(int format in new[]{0,2,1}) {
+                    SetChatDimensions(chatWidths[format],chatHeights[format]);PumpLayout();
+                    Hit(chatHead,"drag title",64,19);Hit(chatFace,"Orbi");Hit(chatOptions,"more");
+                    Hit(historyButton,"history");Hit(createChat,"new");Hit(chatPin,"pin");
+                    Hit(phraseBox,"composer");Hit(sendChat,"send");Hit(modeButton,"model");
+                    Hit(microphone,"voice");Hit(actionToggle,"PC");
+                    Hit(resizeSide,"side grip");Hit(resizeEnd,"end grip");Hit(resizeCorner,"corner grip");
+                    ToggleChatMenu();PumpLayout();
+                    Hit(chatWidgets,"widgets");Hit(toolsSkills,"skills");Hit(toolsStream,"stream");
+                    Hit(toolsTour,"tour");Hit(formats[2],"wide");Hit(textMore,"zoom");
+                    CloseChatMenu(false);
+                }
+            }
+            prefs.FloatX=prefs.FloatY=0;SetChatDimensions(342,450);PumpLayout();
+            LabDrag(resizeCorner,58,39,false);
+            Assert(map.ChatW>342 && map.ChatH>450,"Resize via real corner");
+            Hit(chatOptions,"menu after resize");
+            phraseBox.Text="Черновик";
+            ToggleChatMenu();PumpLayout();
+            formats[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            textMore.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));PumpLayout();
+            Hit(textReset,"reset zoom");
+            Assert(prefs.ChatZoom==110 && phraseBox.Text=="Черновик","Zoom preserves input");
+            CloseChatMenu(false);
+            ClosePanel();PumpLayout();
+            Assert(stage.Width==Wide && stage.Height==AssistantTall,"Release the expanded window");
+        }
+    }
+}

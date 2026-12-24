@@ -12,8 +12,22 @@ namespace Orbit {
         public int Monitor;
         public double Anchor = .5;
         public bool Bottom;
+        // Coordinates in the remaining travel of the visible panel, not of its transparent HWND.
+        // Old profiles keep their original dock until the user drags the island.
+        public bool Floating;
+        public double FloatX=.5,FloatY;
+        public int ChatWidth=394,ChatHeight=604,ChatZoom=100;
+        public void ValidateLayout() {
+            if(!(FloatX>=0 && FloatX<=1 && FloatY>=0 && FloatY<=1)) {
+                Floating=false;FloatX=.5;FloatY=0;
+            }
+            if(Floating) Bottom=FloatY>.5;
+            if(ChatWidth<WindowMap.MinWidth || ChatWidth>WindowMap.MaxWidth) ChatWidth=394;
+            if(ChatHeight<WindowMap.MinHeight || ChatHeight>WindowMap.MaxHeight) ChatHeight=604;
+            if(ChatZoom<80 || ChatZoom>160 || ChatZoom%10!=0) ChatZoom=100;
+        }
         public bool Hover;
-        public bool Animate = true;
+        public bool Animate = true,AnimateOrbi = true;
         public int Performance;
         public bool FullScreen = true;
         public bool Notices;
@@ -48,6 +62,7 @@ namespace Orbit {
                     p.Minutes=Math.Max(1,Math.Min(180,p.Minutes));
                     if (p.Anchor<0 || p.Anchor>1 || double.IsNaN(p.Anchor)) p.Anchor=.5;
                 if (p.Scale<0 || p.Scale>=3) p.Scale=0;
+                p.ValidateLayout();
                     if (p.Appearance<0 || p.Appearance>2) p.Appearance=0;
                     if (p.MusicLook<0 || p.MusicLook>3) p.MusicLook=0;
                     if (p.CoverStyle<0 || p.CoverStyle>=3) p.CoverStyle=0;

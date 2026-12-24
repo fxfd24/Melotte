@@ -19,6 +19,7 @@ namespace Orbit {
             CheckDiscStyles();
             CheckOnboarding();
             CheckAnswers();
+            CheckNewLayout();
         }
         void CheckChats() {
             var a=new Dialogue();
@@ -145,8 +146,8 @@ namespace Orbit {
             MusicDwellAt(2,true,false);
             Assert(expanded && page==Page.Music && hoverOpened && !quick,"Dwell opens music only");
             ClosePanel();
-            prefs.MusicLook=1;RefreshClock();Snapshot("wave");Assert(width.Target==97,"Artwork and waveform");
-            prefs.MusicLook=2;RefreshClock();Snapshot("line");Assert(width.Target==252 && briefTitle.Text=="Другой трек","Always show title");
+            prefs.MusicLook=1;RefreshClock();Snapshot("wave");Assert(width.Target==148 && Canvas.GetLeft(smallPlanet)>Canvas.GetLeft(coverWave)+coverWave.Width,"Artwork and waveform");
+            prefs.MusicLook=2;RefreshClock();Snapshot("line");Assert(width.Target==304 && Canvas.GetLeft(smallPlanet)>Canvas.GetLeft(coverWave)+coverWave.Width && briefTitle.Text=="Другой трек","Always show title");
             prefs.MusicLook=3;RefreshClock();Assert(width.Target==68 && !recordVisible,"Keep the planet");
             QuickEnter();Assert(quick && quickTitle.Text!="Другой трек","Privacy mode hides the name");
             QuickExit(true);prefs.QuickMusic=false;QuickEnter();Assert(!quick,"Disable quick control");
@@ -175,22 +176,21 @@ namespace Orbit {
             foreach(double x in new[]{0,.5,1}) {
                 prefs.Anchor=x;prefs.Bottom=x>0;
                 RefreshClock();Settle();
-                double center=Canvas.GetLeft(surface)+width.Value*.5;
                 QuickEnter();Settle();
-                double planet=Canvas.GetLeft(surface)+Canvas.GetLeft(quickFace)+quickFace.Width*.5;
-                Assert(Math.Abs(center-planet)<6 && Canvas.GetLeft(quickKeys)>=0 &&
-                    Canvas.GetLeft(quickKeys)+quickKeys.Width<=QuickWidth,"Anchor keeps the mascot at hand");
+                Assert(Canvas.GetLeft(quickKeys)>=0 &&
+                    Canvas.GetLeft(quickKeys)+quickKeys.Width<=Canvas.GetLeft(quickInfo) &&
+                    Canvas.GetLeft(quickInfo)+quickInfo.Width<=Canvas.GetLeft(quickFace) &&
+                    Canvas.GetLeft(quickFace)+quickFace.Width==QuickWidth-4,"Transport, track, then Orbi on the right");
                 Snapshot(x==0?"transport-left":x==1?"transport-right":"transport-center");
                 QuickExit(true);Settle();
             }
-            foreach(double x in new[]{.16,.19,.22,.78,.79,.80,.83,.844,.845,.87,.913}) {
-                prefs.Anchor=x;Settle();
-                double previous=Canvas.GetLeft(surface)+width.Value*.5;
-                QuickEnter();Settle();
-                double keys=Canvas.GetLeft(surface)+Canvas.GetLeft(quickKeys);
-                Assert(keys>previous+26 || keys+quickKeys.Width<previous-26,"No transport button under the old circle");
-                QuickExit(true);Settle();
-            }
+            QuickEnter();Settle();
+            enteredAt=new Point(24,18);
+            TrackQuickMotion(enteredAt+new Vector(2,1));
+            Assert(!QuickIntent(),"Stationary tap cannot skip a track as the pill expands");
+            TrackQuickMotion(enteredAt+new Vector(0,4));
+            Assert(QuickIntent(),"Moving to a control after expansion enables it");
+            QuickExit(true);Settle();
             prefs.Bottom=false;prefs.Anchor=.5;
             SyncQuick(true,false,art,"Полюс","Автор",false);
             Assert(!HasSession && !recordVisible,"A stopped player cannot leave a permanent badge");

@@ -57,11 +57,11 @@ namespace Orbit {
         }
         void Snapshot(string name) {
             Settle();
-            var size=new Size(Wide,AssistantTall);
+            var size=new Size(stage.Width,stage.Height);
             root.Measure(size);
             root.Arrange(new Rect(size));
             root.UpdateLayout();
-            var bmp=new RenderTargetBitmap((int)Wide*2,(int)AssistantTall*2,192,192,PixelFormats.Pbgra32);
+            var bmp=new RenderTargetBitmap((int)stage.Width*2,(int)stage.Height*2,192,192,PixelFormats.Pbgra32);
             bmp.Render(root);
             int w=(int)width.Value,h=(int)height.Value;
             var region=new Int32Rect((int)Math.Round(Canvas.GetLeft(surface)*2),(int)Math.Round(Canvas.GetTop(surface)*2),w*2,h*2);
@@ -121,7 +121,7 @@ namespace Orbit {
             DeviceChanged();Assert(bannerTitle.Text=="Время вышло","Alarm precedence");ClearAlarm();
             CheckRelease();CheckAgent();CheckOrbit2();
             File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"check.log"),
-                "OK "+ModeLabel+" | timer, spring, shelf, privacy, alarm, commands, scoped window actions, Mini, models, skills, signed releases, local chat, model search, weather, agent tour, adaptive player, masked preview, WPF renders");
+                "OK "+ModeLabel+" | timer, spring, shelf, privacy, alarm, commands, scoped window actions, Mini, models, skills, signed releases, local chat, model search, weather, agent tour, adaptive player, masked preview, free placement, chat sizing, mascot gaze, WPF renders");
         }
     }
 }

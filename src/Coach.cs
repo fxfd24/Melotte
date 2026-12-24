@@ -35,7 +35,16 @@ namespace Orbit {
             if(Regex.IsMatch(text,@"\b(3\s?[dд]|blender|блендер\w*|baku|трехмерн\w*)\b")) return "creative";
             if(Regex.IsMatch(text,@"\b(стрим\w*|режим стримера|эфир\w*|трансляци\w*|obs|обс|скрыть данные|скрой данные|защити экран)\b")) return "privacy";
             if(Regex.IsMatch(text,@"\b(погод\w*|температур\w* на улице|город погоды)\b")) return "weather";
-            if(Regex.IsMatch(text,@"\b(внизу|справа|слева|снизу|сверху|прав\w* уг\w*|лев\w* уг\w*|положение|вверх\w*|в центр\w*)\b")) return "position";
+            bool chat=Regex.IsMatch(text,@"\b(чат\w*|переписк\w*|диалог\w*)\b");
+            bool adjust=Regex.IsMatch(text,@"\b(размер\w*|масштаб\w*|крупн\w*|мельче|мелк\w*|меньше|больше|по(?:мельче|меньше|больше|крупнее)|уменьш\w*|увелич\w*|сбро\w*)\b");
+            if(Regex.IsMatch(text,@"\b(шрифт\w*|букв[ыау])\b") && (chat || adjust || Regex.IsMatch(text,@"\b(настрой|[0-9]{2,3})\b")) ||
+                Regex.IsMatch(text,@"\bтекст\w*\b") && adjust && (chat || Regex.IsMatch(text,@"\b(крупн\w*|мельче|мелк\w*|размер\w*)\b"))) return "chatZoom";
+            if(chat && (adjust || Regex.IsMatch(text,@"\b((?:по)?шире|(?:по)?уже|расшир\w*|суз\w*|растян\w*|узк\w*|широк\w*|обычн\w* чат)\b"))) return "chatSize";
+            if(Regex.IsMatch(text,@"\b(глаз(?:а|к\w*|ами)?|моргани\w*|морга\w*|(?:следи|смотри)\w* за (?:курсор\w*|мыш\w*)|жив\w* орби|движени\w* орби)\b") &&
+                Regex.IsMatch(text,@"\b(орби|планет\w*|глазк\w*|перестань|выключи|включи|не (?:двигай|моргай|следи|смотри))\b")) return "face";
+            if(Regex.IsMatch(text,@"\b(внизу|справа|слева|снизу|сверху|прав\w* уг\w*|лев\w* уг\w*|положение|вверх\w*|в центр\w*|по центру|посередине)\b") ||
+                Regex.IsMatch(text,@"\b(перетащ\w*|передвиг\w*|двигать|перемест\w*|подвин\w*|перетаскив\w*)\b") &&
+                Regex.IsMatch(text,@"\b(тебя|чат\w*|остров\w*|окно|планет\w*|орби|orbit)\b")) return "position";
             if(Regex.IsMatch(text,@"\b(монитор\w*|другой экран|экран [1234])\b")) return "monitor";
             if(Regex.IsMatch(text,@"\b(масштаб\w*|размер\w* (?:орби|остров\w*)|поменьше|покрупнее|увеличь остров\w*|уменьши остров\w*)\b")) return "scale";
             if(Regex.IsMatch(text,@"\b(сирен\w*|мятн\w*|персик\w*|бирюз\w*|цвет\w*|перекрась)\b")) return "colour";
@@ -75,7 +84,10 @@ namespace Orbit {
             case "models":return Regex.IsMatch(clean,@"\b(нейросет\w*|модел\w* (?:мне )?подойдет|модель выбрать|для пк|хочу (?:общаться|поговорить)|каталог моделей|мозг для)\b");
             case "privacy":return Regex.IsMatch(clean,@"\b(защит\w*|пряч\w*|скр\w*|режим стример\w*|для стрим\w*|данные|приватн\w*)\b");
             case "music":return Regex.IsMatch(clean,@"коротк|режим|навед|удерж|кнопк|круж|круг|обложк|стрелк|плеер|винил|пластинк");
-            case "tour":case "hi":case "thanks":case "about":return true;
+                case "chatSize":case "chatZoom":return !Regex.IsMatch(clean,@"\b(в (?:ворд\w*|word|телеграм\w*|telegram|браузер\w*|windows|винд\w*)|сайт\w*)\b");
+                case "position":return Regex.IsMatch(clean,@"перетащ|передвиг|двигать|перемест|внизу справа|снизу справа|по центру экрана|в центр экрана");
+                case "face":case "motion":return Regex.IsMatch(clean,@"глазк|не (?:двигай|моргай|следи|смотри)|анимаци");
+                case "tour":case "hi":case "thanks":case "about":return true;
             case "setup":return Regex.IsMatch(clean,@"^(?:помоги начать|в первый раз|под меня|хочу настроить\w*(?: все)?)$");
             default:return Regex.IsMatch(clean,@"^(?:хочу )?(?:погод[ау]|без часов|только планету|навыки|автозапуск|голос|диктовку|истори[яю] чат\w*|обновления|масштаб|lite|лайт|внизу справа|снизу справа|поменьше|покрупнее|мои навыки)$");
             }

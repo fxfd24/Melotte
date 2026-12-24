@@ -96,17 +96,23 @@ namespace Orbit {
                     circle.BorderBrush=cyan;circle.BorderThickness=new Thickness(1.7);
                     MusicFace(UI.Box(c,55,29,44,44),host.prefs.CoverStyle,art,cyan,Model.Neural(host.BrainKey));
                 } else if(id==1) {
-                    UI.Panel(c,29,25,96,50,25,UI.Dark);
-                    UI.Picture(c,art,35,31,38,14);
-                    UI.Put(c,new Meter(cyan),85,39);
+                    UI.Panel(c,9,26,136,48,24,UI.Dark);
+                    UI.Picture(c,art,14,32,36,14);
+                    UI.Put(c,new Meter(cyan),57,39);
                 } else if(id==2) {
                     UI.Panel(c,9,29,136,42,21,UI.Dark);
                     UI.Picture(c,art,14,34,32,12);
-                    UI.Text(c,"Полюс",54,33,81,13.4,UI.White,true);
-                    UI.Text(c,"Пример",54,50,81,11.8,UI.Grey);
+                    UI.Text(c,"Полюс",50,33,54,13.4,UI.White,true);
+                    UI.Text(c,"Пример",50,50,54,11.8,UI.Grey);
                 } else {
                     var mini=UI.Put(c,new Orbi(true),47,27);
                     mini.Set(false,Orbi.Mood.Ready,false);
+                }
+                if(id==1 || id==2) {
+                    var mini=UI.Put(c,new Orbi(true),id==1?89:101,id==1?31:35);
+                    double scale=id==1?.86:.67;
+                    mini.RenderTransform=new ScaleTransform(scale,scale);
+                    mini.Set(Model.Neural(host.BrainKey),Orbi.Mood.Ready,false);
                 }
                 if(on) UI.Put(c,UI.Icon("check",16,cyan),128,8);
                 UI.Text(c,MusicLooks[id],2,88,150,15.2,on?cyan:UI.White,true,TextAlignment.Center);

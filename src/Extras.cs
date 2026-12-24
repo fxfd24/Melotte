@@ -32,15 +32,15 @@ namespace Orbit {
                 b.Foreground=prefs.Scale==i?Accent:UI.Grey;
             }
             UI.Text(options,"Положение",13,96,105,14,UI.White);
-            UI.Button(options,126,91,107,30,prefs.Bottom?"Снизу":"Сверху","Сменить край экрана",delegate {
-                prefs.Bottom=!prefs.Bottom;Rebuild();
+            dockButton=UI.Button(options,126,91,107,30,DockLabel,prefs.Floating?"Вернуть островок к верхнему краю":"Сменить край экрана",delegate {
+                DockAt(prefs.Anchor,prefs.Floating?false:!prefs.Bottom);Rebuild();
             },UI.Soft);
-            UI.Button(options,238,91,110,30,"Экран "+(prefs.Monitor+1),"Следующий экран и центровка",delegate{
-                prefs.Monitor=(prefs.Monitor+1)%Forms.Screen.AllScreens.Length;prefs.Anchor=.5;Rebuild();
+            screenButton=UI.Button(options,238,91,110,30,"Экран "+(prefs.Monitor+1),"Следующий экран и центровка",delegate{
+                prefs.Monitor=(prefs.Monitor+1)%Forms.Screen.AllScreens.Length;DockAt(.5,prefs.Bottom);Rebuild();
             },UI.Soft);
             ToggleRow(137,"При наведении",prefs.Hover,delegate{prefs.Hover=!prefs.Hover;},
                 "Открывать при наведении мыши");
-            ToggleRow(137,"Анимации",!Lite && prefs.Animate,delegate{if(Lite) OpenCenter(Section.Performance);else prefs.Animate=!prefs.Animate;},
+            ToggleRow(137,"Анимации",!Lite && prefs.Animate,delegate{if(Lite) OpenCenter(Section.Performance);else {prefs.Animate=!prefs.Animate;RefreshFaces();}},
                 Lite?"В Lite анимации отключены. Выбрать режим":"Учитываются эффекты Windows",true);
             ToggleRow(178,"Громкость",prefs.ShowVolume,delegate{prefs.ShowVolume=!prefs.ShowVolume;},"Показывать изменение громкости");
             ToggleRow(178,"Новый трек",prefs.ShowTrack,delegate{prefs.ShowTrack=!prefs.ShowTrack;},"Показывать смену трека",true);
@@ -83,7 +83,7 @@ namespace Orbit {
         }
         void Rebuild() {
             Save();
-            if(!checking) Place();
+            FinishGesture(false);Place();
             MakeContent();
             Retarget();
             RefreshClock();
