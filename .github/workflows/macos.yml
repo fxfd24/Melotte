@@ -1,0 +1,35 @@
+name: Orbit macOS materials
+
+"on":
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "macos/**"
+      - "shared/**"
+      - ".github/workflows/macos.yml"
+  push:
+    branches: ["macos/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  materials:
+    name: Check shared materials for the Mac port
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    env:
+      ORBIT_VERIFY_HISTORY: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check shared scenarios, guides, catalog and website on macOS
+        run: |
+          set -eu
+          python3 -X utf8 tools/guides.py
+          python3 -X utf8 tools/verify_catalog.py
+          node --check site/static/site.js
+          python3 -X utf8 site/build.py
+          python3 -X utf8 site/test_team.py

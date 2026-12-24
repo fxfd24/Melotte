@@ -75,13 +75,9 @@ jobs:
             dist/SHA256SUMS.txt
 
   materials:
-    name: Shared checks (${{ matrix.os }})
+    name: Shared checks (ubuntu-latest)
     if: github.event.deleted != true
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
       run:
