@@ -20,7 +20,24 @@ namespace Orbit {
             Assert(CanOfferTask(request) && !CanOfferTask("Можешь помочь с рецептом салата?") &&
                 !CanOfferTask("Можешь заполнить форму? Только объясни") && !CanOfferTask("Открой окно") &&
                 !CanOfferTask("Можешь открыть бутылку?"),"Offer actions only on a relevant user question");
-            NewChat();Request("Покажи обзор Orbit");
+            foreach(string address in new[]{"Айлби", "Aylbi", "Орби", "Orbi"}) {
+                var greeting=address+", привет";
+                Assert(GuideTopic(greeting,Mini.Clean(greeting))==GuideTopic("привет","привет"),"Assistant alias "+address);
+                var command=address+", оставь только планету";
+                Assert(GuideTopic(command,Mini.Clean(command))=="design" && RelevantToOrbit("design",Mini.Clean(command)),
+                    "Assistant name in local settings "+address);
+                var task=new TaskText(address+", в приложении Пример отправь «Orbit и Айлби» в чат «Роман»");
+                Assert(task.ExactDraft && task.Recipient=="Роман" && task.Payload=="Orbit и Айлби",
+                    "Do not replace quoted text while recognizing "+address);
+            }
+            foreach(string name in new[]{"Atleyra","Атлейра","Melotte","Мелотт","Orbit"}) {
+                Assert(Mini.WantsTour(Mini.Clean("Покажи обзор "+name)), "Product tour alias "+name);
+                var about="Лицензия "+name;
+                Assert(GuideTopic(about,Mini.Clean(about))=="about","About alias "+name);
+            }
+            Assert(Brand.ModelLabel("Orbit Mini")=="Aylbi Mini" && Brand.ModelLabel("My Orbit model")=="My Orbit model",
+                "Only the built-in model source label changes");
+            NewChat();Request("Покажи обзор Atleyra");
             Assert(touring && flight==null && choices.Count==0 && !actionMode,"Explicit tour is local");
             phraseBox.Text="Другой вопрос";Assert(!touring && !tourTimer.IsEnabled,"Typing ends a requested tour");
             NewChat();
@@ -80,7 +97,7 @@ namespace Orbit {
                 "Passive pointer and facial cue");
             if(CursorMotion) {
                 TourFrame(.08);
-                Assert((tourPointer.Tip-PlanetCenter).Length<1 && tourPointer.Shape==0,"Ring starts at Orbi's face");
+                Assert((tourPointer.Tip-PlanetCenter).Length<1 && tourPointer.Shape==0,"Ring starts at Aylbi's face");
                 TourFrame(.48);Snapshot("ring-half");
                 Assert(headerPlanet.Departure==1 && tourPointer.Shape>0 && tourPointer.Shape<1,"Contour is transforming");
                 TourFrame(1.38);

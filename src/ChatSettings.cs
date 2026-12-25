@@ -18,7 +18,7 @@ namespace Orbit {
                         NextChoice("Модель, голос и навыки",delegate{SettingsList(2);}),
                         NextChoice("Windows, приватность и обновления",delegate{SettingsList(3);}));return;
                 case 1:
-                    Say("Что изменить во внешнем виде? Можешь также попросить «Орби, не следи за курсором».",
+                    Say("Что изменить во внешнем виде? Можешь также попросить «Айлби, не следи за курсором».",
                         Menu("Планета, часы или погода","design"),Menu("Место на экране","position"),Menu("Размер чата и текст","chatSize"),Menu("Масштаб островка","scale"),Menu("Цвет","colour"));return;
                 case 2:
                     Say("Выбери, чему меня научить.",NextChoice("Модель для общения",delegate {SuggestModel("");}),
@@ -76,8 +76,8 @@ namespace Orbit {
             switch(topic) {
                 case "design":
                     Say("Что показывать, когда чат закрыт? Если часы уже есть на панели задач, можно оставить одну планету.",
-                        ChangeButton("Только Орби",delegate{prefs.Appearance=0;WeatherChanged();},"Готово. Сверни островок, чтобы увидеть планету без часов.",true),
-                        NextChoice("Орби и погода",WeatherGuide),
+                        ChangeButton("Только Айлби",delegate{prefs.Appearance=0;WeatherChanged();},"Готово. Сверни островок, чтобы увидеть планету без часов.",true),
+                        NextChoice("Айлби и погода",WeatherGuide),
                         ChangeButton("Часы и плеер",delegate{prefs.Appearance=2;WeatherChanged();},"Вернул часы. Вид во время воспроизведения можно выбрать в разделе «Музыка».",true));
                     break;
                 case "weather":WeatherGuide();break;
@@ -118,16 +118,16 @@ namespace Orbit {
                 case "skills":
                     bool learn=prefs.LearnSkills;
                     Say((learn?"Обучение включено. ":"Обучение выключено. ")+
-                        "После трёх повторов я запоминаю короткие действия внутри Orbit. Ты сможешь проверить шаги и удалить навык. Окна других программ в фоне не читаю.",
+                        "После трёх повторов я запоминаю короткие действия внутри Atleyra. Ты сможешь проверить шаги и удалить навык. Окна других программ в фоне не читаю.",
                         SectionButton("Мои навыки",Section.Skills),
                         ChangeButton(learn?"Приостановить обучение":"Включить обучение",delegate {
                             if(learn && writing!=null) writing.Cancel();
                             Book.BreakChain();prefs.LearnSkills=!learn;
-                        },learn?"Приостановил обучение. Готовые навыки остались.":"Теперь запоминаю повторы в Orbit.",false,false));
+                        },learn?"Приостановил обучение. Готовые навыки остались.":"Теперь запоминаю повторы в Atleyra.",false,false));
                     break;
                 case "history":
                     Say(prefs.SaveChats?"История сохраняется в твоём профиле Windows. При выключении удалю сохранённые чаты с диска.":
-                        "Сейчас чаты живут до выхода из Orbit. Могу сохранять их на этом компьютере с защитой профиля Windows.",
+                        "Сейчас чаты живут до выхода из Atleyra. Могу сохранять их на этом компьютере с защитой профиля Windows.",
                         NextChoice("Показать историю",delegate{ShowHistory(true);}),
                         Pick(prefs.SaveChats?"Выключить сохранение":"Включить сохранение",delegate{
                             bool before=prefs.SaveChats;ToggleChatStorage();
@@ -140,17 +140,17 @@ namespace Orbit {
                 case "face":
                     if(Lite) {Say("В Lite я остаюсь неподвижным, чтобы беречь ресурсы компьютера.",Menu("Режим работы","lite"));break;}
                     if(!Motion) {
-                        if(!prefs.Animate) Say("Сейчас все анимации Orbit выключены.",Menu("Настроить анимации","motion"));
+                        if(!prefs.Animate) Say("Сейчас все анимации Atleyra выключены.",Menu("Настроить анимации","motion"));
                         else Say("Сейчас в Windows отключены анимации. Буду оставаться неподвижным.");
                         break;
                     }
-                    Tweak("Движение Орби","Я моргаю и поворачиваюсь за мышью. Координаты курсора не сохраняются.",prefs.AnimateOrbi,delegate(bool v){prefs.AnimateOrbi=v;RefreshFaces();},clean);break;
+                    Tweak("Движение Айлби","Я моргаю и поворачиваюсь за мышью. Координаты курсора не сохраняются.",prefs.AnimateOrbi,delegate(bool v){prefs.AnimateOrbi=v;RefreshFaces();},clean);break;
                 case "games":Tweak("Скрытие в играх","Это касается и полноэкранного видео.",prefs.FullScreen,v=>prefs.FullScreen=v,clean);break;
                 case "tracks":Tweak("Уведомление о новом треке","Отображает в островке название и исполнителя.",prefs.ShowTrack,v=>prefs.ShowTrack=v,clean);break;
                 case "level":Tweak("Оповещение о громкости","Показывает новое значение, когда меняется громкость.",prefs.ShowVolume,v=>prefs.ShowVolume=v,clean);break;
                 case "pin":Tweak("Закрепление чата","Закреплённый чат останется открытым при работе в другом окне.",pinned,delegate(bool v){pinned=v;UpdatePin();},clean);break;
                 case "start":
-                    Say(autoStart?"Запускаюсь вместе с Windows. Отключить?":"Открывать Orbit при входе в Windows? Запущусь свёрнутым.",
+                    Say(autoStart?"Запускаюсь вместе с Windows. Отключить?":"Открывать Atleyra при входе в Windows? Запущусь свёрнутым.",
                         Pick(autoStart?"Отключить автозапуск":"Включить автозапуск",delegate{
                             if(!checking && Preferences.SetAutoStart(!autoStart)) {autoStart=!autoStart;Changed(autoStart?"Автозапуск включён.":"Автозапуск отключён.");}
                             else Say("Не удалось изменить автозапуск. Проверь разрешения Windows.");

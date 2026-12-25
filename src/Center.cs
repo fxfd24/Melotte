@@ -51,7 +51,7 @@ namespace Orbit {
             bool gone;
             internal Center(Island island) {
                 host=island;
-                Title="Orbit   ·   Центр управления";
+                Title="Atleyra   ·   Центр управления";
                 Icon=Artwork.Logo(64,true);
                 FontFamily=new FontFamily("Segoe UI");
                 WindowStyle=WindowStyle.None;
@@ -71,10 +71,10 @@ namespace Orbit {
                 var drag=UI.Panel(shell,1,1,794,56,22,UI.Clear);
                 drag.MouseLeftButtonDown+=delegate {try{DragMove();}catch(InvalidOperationException){}};
                 UI.Picture(shell,host.logo,22,18,38,10);
-                UI.Text(shell,"Orbit",66,20,110,23,UI.White,true);
+                UI.Text(shell,"Atleyra",66,20,110,23,UI.White,true);
                 UI.Symbol(shell,799,19,32,"minus","Свернуть",delegate{WindowState=WindowState.Minimized;},UI.Grey);
                 UI.Symbol(shell,837,19,32,"close","Закрыть",Close,UI.Grey);
-                UI.Text(shell,"Орби",24,82,150,13,UI.Grey,true);
+                UI.Text(shell,"Айлби",24,82,150,13,UI.Grey,true);
                 AddNav(Section.Models,"Модели","pulse",107);
                 AddNav(Section.Skills,"Навыки","spark",155);
                 AddNav(Section.Shield,"Защита эфира","shield",203);
@@ -83,9 +83,9 @@ namespace Orbit {
                 AddNav(Section.Player,"Музыка","music",347);
                 AddNav(Section.Performance,"Режим работы","bolt",395);
                 AddNav(Section.Updates,"Обновления","drop",443);
-                AddNav(Section.About,"Об Orbit","info",489);
+                AddNav(Section.About,"Об Atleyra","info",489);
                 UI.Panel(shell,21,535,156,1,0,line);
-                var open=UI.Button(shell,15,555,167,42,"Чат с Орби","Вернуться к ассистенту",delegate{
+                var open=UI.Button(shell,15,555,167,42,"Чат с Айлби","Вернуться к ассистенту",delegate{
                     if(!host.checking) {host.EndPreview();Hide();host.OpenAssistant(false);}
                 },line,13);
                 open.FontSize=14;
@@ -163,7 +163,7 @@ namespace Orbit {
             }
             void Link(string url) {
                 try {Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}
-                catch(Exception){MessageBox.Show(this,"Открой ссылку в браузере.\n"+url,"Orbit");}
+                catch(Exception){MessageBox.Show(this,"Открой ссылку в браузере.\n"+url,"Atleyra");}
             }
         }
     }

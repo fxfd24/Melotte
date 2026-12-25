@@ -27,7 +27,7 @@ namespace Orbit {
             UI.Show(weatherLabel,false);
             smallPlanet=UI.Put(compact,new Orbi(true),4,2);
             smallPlanet.Set(Model.Neural(BrainKey),Orbi.Mood.Ready,false);
-            UI.Name(compact,"Открыть чат с Орби  ·  Потяни, чтобы переместить островок");
+            UI.Name(compact,"Открыть чат с Айлби  ·  Потяни, чтобы переместить островок");
         }
         void CompactClock(string time) {
             if(ShowRecord()) return;

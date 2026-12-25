@@ -15,7 +15,7 @@ namespace Orbit {
         const string Action=@"(?:отправь(?:те)?|отправить|отправляй|пошли|вышли|напиши(?:те)?|написать|введи|send|write)\s+";
         const string Message=@"(?:(?:сообщение|текст|эмодзи|смайл(?:ик)?|message)\s*[:—-]?\s*)?"+Literal;
         const string OptionalProgram=@"(?:\s+"+Program+@")?";
-        const string Prefix=@"(?:(?:орби|orbi),?\s+)?(?:пожалуйста,?\s+)?";
+        const string Prefix=@"(?:" + Brand.Agent + @",?\s+)?(?:пожалуйста,?\s+)?";
         const string Before=@"(?:"+Program+@",?\s+)?";
         // An explicit chat marker or an unquoted symbol can precede a bare name.
         // A quotation can otherwise be mistaken for an address. Multiple-word names

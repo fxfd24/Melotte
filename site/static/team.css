@@ -1,15 +1,15 @@
 /* Contributors, issue credits and the release journal */
 .blog-path-links,.article-makers,.credits,.credits a,.crew-stack,.return-link,.maker-data,.work-link,
 .git-profile,.maker-top,.journal-head,.journal-switch,.journal-switch button,.milestone-title,
-.source,.join-orbit,.kit-actions,.kit,.blog-paths,.crew-teaser{display:flex;align-items:center}
-.blog-path-links,.article-makers,.credits,.maker-data,.journal-head,.milestone-title,.join-orbit{flex-wrap:wrap}
+.source,.join-melotte,.kit-actions,.kit,.blog-paths,.crew-teaser{display:flex;align-items:center}
+.blog-path-links,.article-makers,.credits,.maker-data,.journal-head,.milestone-title,.join-melotte{flex-wrap:wrap}
 .blog-path-links{gap:.4rem 2rem}
 .blog-paths{align-items:stretch;gap:1.2rem;margin-top:3rem}
 .blog-paths>a{flex:1;margin:0}
 .blog-paths .roadmap{display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
 .crew-teaser{position:relative;isolation:isolate;overflow:hidden;flex-direction:column;align-items:flex-start;
   justify-content:center;padding:1.4rem 1.65rem;gap:.45rem;background:linear-gradient(112deg,#12344dcc,#111b388c),
-  url(orbit.webp) 60% 83%/cover;border-radius:1.15rem;border:1px solid #477594}
+  url(melotte.webp) 60% 83%/cover;border-radius:1.15rem;border:1px solid #477594}
 .crew-teaser:hover{border-color:var(--aqua)}
 .crew-teaser strong{font-size:clamp(1.25rem,2.4vw,1.68rem);font-weight:620;letter-spacing:-.03em}
 .crew-teaser>span,.article-makers>a{color:var(--aqua);font-weight:550}
@@ -72,7 +72,7 @@
 .solo .maker-bio{font-size:clamp(1.15rem,2vw,1.35rem)}
 .solo .maker-data{justify-content:flex-start;gap:.75rem 2.2rem}
 .journal,.crew-plans{margin-top:5rem}
-.journal h2,.crew-plans h2,.join-orbit h2{font-size:clamp(1.95rem,3.3vw,2.85rem);letter-spacing:-.04em}
+.journal h2,.crew-plans h2,.join-melotte h2{font-size:clamp(1.95rem,3.3vw,2.85rem);letter-spacing:-.04em}
 .journal-head{gap:1.5rem;justify-content:space-between;margin-bottom:3.5rem}
 .journal-switch{border-radius:2rem;background:#111b2c;padding:.28rem;gap:.16rem;max-width:100%}
 .journal-switch button{min-height:2.7rem;border-radius:2rem;padding:.45rem 1.12rem;font-weight:550;color:var(--soft);gap:.38rem;
@@ -110,16 +110,16 @@
 .crew-plans a strong{font-size:1.45rem;font-weight:600;color:var(--aqua)}
 .crew-plans a:hover strong{text-decoration:underline;text-underline-offset:.4rem}
 .crew-plans a span{display:block;max-width:26rem;margin-top:.6rem;font-size:1.05rem;line-height:1.6;color:#e3eaf7}
-.join-orbit{margin-top:2rem;padding:2.4rem 2.6rem;border-radius:1.4rem;justify-content:space-between;gap:2rem;
-  background:linear-gradient(120deg,#101d39 5%,#0d1629df 55%,#101834ab),url(orbit.webp) center 75%/cover}
-.join-orbit>div:first-child{max-width:34rem}
-.join-orbit h2{font-size:clamp(1.7rem,2.75vw,2.2rem)}
-.join-orbit p{margin-top:.8rem;color:#d5e0f3;font-size:1.09rem;text-wrap:pretty}
+.join-melotte{margin-top:2rem;padding:2.4rem 2.6rem;border-radius:1.4rem;justify-content:space-between;gap:2rem;
+  background:linear-gradient(120deg,#101d39 5%,#0d1629df 55%,#101834ab),url(melotte.webp) center 75%/cover}
+.join-melotte>div:first-child{max-width:34rem}
+.join-melotte h2{font-size:clamp(1.7rem,2.75vw,2.2rem)}
+.join-melotte p{margin-top:.8rem;color:#d5e0f3;font-size:1.09rem;text-wrap:pretty}
 .kit-actions{flex-direction:column;gap:1rem;font-weight:550;color:var(--soft)}
 .kit{gap:1rem;min-height:3.1rem;background:var(--aqua);color:#061727;border-radius:2rem;padding:.76rem 1.36rem;font-weight:650}
 .kit span{font-size:.88rem;color:#064658}
 .kit:hover{background:#b1f8fa}
-.solo .crew-plans+.join-orbit,.nothing:not([hidden]){margin-top:4rem}
+.solo .crew-plans+.join-melotte,.nothing:not([hidden]){margin-top:4rem}
 @media(max-width:980px){
   nav{gap:2rem}nav .links{gap:1.28rem}
   .maker-top{gap:1.1rem}
@@ -148,7 +148,7 @@
   .milestone-title{margin-bottom:.82rem}
   .milestone li{grid-template-columns:2rem minmax(0,1fr);padding:.9rem 0 .58rem}
   .source{grid-column:2;padding:0;margin-top:.1rem;min-height:2.1rem;width:fit-content}
-  .join-orbit{padding:2rem;gap:1.35rem}
+  .join-melotte{padding:2rem;gap:1.35rem}
   .blog-paths{flex-direction:column;margin-top:2.1rem}
   .blog-paths>a{padding:1.25rem 1.4rem}
 }
@@ -170,7 +170,7 @@
   .maker-title p,.moment time{font-size:.87rem}
   .maker-bio,.change-body{font-size:1rem}
   .maker-data{font-size:.86rem}
-  .join-orbit{padding:1.5rem}
+  .join-melotte{padding:1.5rem}
   .kit{font-size:.95rem;padding-inline:1.05rem}
   .journal-head{gap:1.2rem}
   .milestone-title{gap:.3rem}
@@ -186,5 +186,5 @@
 }
 @media(forced-colors:active){
   .journal-switch button[aria-pressed=true],.change-icon,.milestone:after{outline:2px solid ButtonText}
-  .maker,.join-orbit,.work-link{border:1px solid CanvasText}
+  .maker,.join-melotte,.work-link{border:1px solid CanvasText}
 }

@@ -109,7 +109,7 @@ namespace Orbit {
                 prefs.Floating=true;prefs.FloatX=corner;prefs.FloatY=corner;prefs.ValidateLayout();
                 foreach(int format in new[]{0,2,1}) {
                     SetChatDimensions(chatWidths[format],chatHeights[format]);PumpLayout();
-                    Hit(chatHead,"drag title",64,19);Hit(chatFace,"Orbi");Hit(chatOptions,"more");Hit(chatFold,"fold");
+                    Hit(chatHead,"drag title",64,19);Hit(chatFace,"Aylbi");Hit(chatOptions,"more");Hit(chatFold,"fold");
                     Hit(historyButton,"history");Hit(createChat,"new");Hit(chatPin,"pin");
                     Hit(phraseBox,"composer");Hit(sendChat,"send");Hit(modeButton,"model");
                     Hit(microphone,"voice");Hit(actionToggle,"PC");

@@ -57,7 +57,7 @@ namespace Orbit {
         void Say(string text,params Choice[] buttons) {
             var d=ChatBook.Current;
             ChatBook.Touch(d);
-            d.Add(new Message(false,text,"Orbit Mini","guide"));
+            d.Add(new Message(false,text,"Aylbi Mini","guide"));
             ClearChoices();choices.AddRange(buttons);
             ChatPaint();SaveDialogues();
         }
@@ -81,8 +81,8 @@ namespace Orbit {
                 actionMode=false;OfferActions(phraseBox.Text.Trim());return;
             }
             AssistantStatus(actionMode?(Model.Neural(BrainKey)?
-                "Для задачи Орби увидит список программ и выбранное окно. Действия требуют подтверждения.":
-                "Команды Windows. Например, «Открой Калькулятор»."):"Снова в чате. Орби не видит окна.");
+                "Для задачи Айлби увидит список программ и выбранное окно. Действия требуют подтверждения.":
+                "Команды Windows. Например, «Открой Калькулятор»."):"Снова в чате. Айлби не видит окна.");
             if(actionMode) CueActions();
             phraseBox.Focus();
         }
@@ -106,9 +106,9 @@ namespace Orbit {
         }
         void PrepareTask(string prompt) {
             actionMode=true;phraseBox.Text=prompt;CueActions();
-            AssistantStatus("Проверь задачу. По Enter Орби начнёт выбирать программу.");phraseBox.Focus();
+            AssistantStatus("Проверь задачу. По Enter Айлби начнёт выбирать программу.");phraseBox.Focus();
         }
-        static readonly Regex TaskStart=new Regex(@"^(?:орби )?(?:пожалуйста )?(?:открой|запусти|включи программу|переключись|сверни|разверни|отправь|напиши (?:в|через|[^ ]+ (?:в|через))|заполни|перейди в|найди (?:в|на пк)|нажми|вставь)\b");
+        static readonly Regex TaskStart=new Regex(@"^(?:" + Brand.Agent + @" )?(?:пожалуйста )?(?:открой|запусти|включи программу|переключись|сверни|разверни|отправь|напиши (?:в|через|[^ ]+ (?:в|через))|заполни|перейди в|найди (?:в|на пк)|нажми|вставь)\b");
         void SendChat() {
             if(chatGeneration!=null) {StopReply();return;}
             if(speech.Busy) {Talk();return;}
@@ -141,8 +141,8 @@ namespace Orbit {
         }
         void SuggestModel(string prompt) {
             if(Lite) {
-                Say("В Lite я настраиваю Orbit и понимаю короткие команды. Для свободного разговора нужна обычная версия и локальная модель.",
-                    SectionButton("Режим работы",Section.Performance),Pick("Настроить Orbit",SetupHome,true));
+                Say("В Lite я настраиваю Atleyra и понимаю короткие команды. Для свободного разговора нужна обычная версия и локальная модель.",
+                    SectionButton("Режим работы",Section.Performance),Pick("Настроить Atleyra",SetupHome,true));
                 return;
             }
             var store=Models;
@@ -152,7 +152,7 @@ namespace Orbit {
             var m1=ready??suggested;
             var options=new List<Choice>();
             string intro=prompt.Length==0?"Для длинных задач и общения нужна локальная модель.":
-                "Я пока работаю на Orbit Mini. Для свободного разговора подключи локальную модель.";
+                "Я пока работаю на Aylbi Mini. Для свободного разговора подключи локальную модель.";
             if(m1!=null) {
                 intro+="\n\n"+(ready!=null?"Уже установлена ": "Для этого ПК подойдёт ")+m1.name+
                     ". "+hw.Fit(m1)+" · около "+Hardware.Format(m1.Need)+" памяти. Модель может ошибаться.";

@@ -27,7 +27,11 @@ namespace Orbit {
                     Preferences.PathName=Path.Combine(args[3],"check.xml");
                     bool live=args[1]=="live";
                     var release=live?Release.Check(token):Release.ReadSigned(File.ReadAllText(args[1]),File.ReadAllText("src/update-public.xml"));
+                    #if EARLY
+                    if(!release.Available || release.Number!=args[2])
+#else
                     if(!release.Available || release.Number!=args[2] || release.lite==null)
+#endif
                         throw new InvalidDataException("Expected version "+args[2]+" with a Lite package. Received "+release.Number+".");
                     Console.WriteLine("Signed manifest OK. "+ReleaseInfo.Version+" -> "+release.Number+" · "+release.notes.title);
                     foreach(var part in new[]{Release.Setup,Release.Portable,Release.Art}) {
@@ -42,8 +46,13 @@ namespace Orbit {
                             if(!Transfer.Valid(path,release.art.size,release.art.sha256,token)) throw new InvalidDataException("Gallery checksum");
                             for(int i=0;i<release.notes.highlights.Length;i++)
                                 using(var input=File.OpenRead(path)) {
+#if EARLY
+                                    var frames=News.Images(input,i);
+                                    if(frames.Length<1)
+#else
                                     var frames=News.Images(input,i,Release.LightEdition);
                                     if(frames.Length<1 || Release.LightEdition && frames.Length!=1)
+#endif
                                         throw new InvalidDataException("Incomplete gallery");
                                 }
                             Console.WriteLine("Gallery verified · "+release.notes.highlights.Length+" cards");

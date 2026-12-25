@@ -5,7 +5,7 @@ Add-Type -AssemblyName System.IO.Compression
 $root = Split-Path -Parent $PSScriptRoot
 $notes = Get-Content -Raw -Encoding UTF8 (Join-Path $root "releases/$Version.json") | ConvertFrom-Json
 if ($notes.version -cne $Version -or !$notes.highlights.Count) { throw 'Release notes must match VERSION' }
-$file = if ($Lite) {'build/Orbit-News-Lite.zip'} else {'build/Orbit-News.zip'}
+$file = if ($Lite) {'build/Atleyra-News-Lite.zip'} else {'build/Atleyra-News.zip'}
 $output = [IO.File]::Create((Join-Path $root $file))
 $archive = [IO.Compression.ZipArchive]::new($output,[IO.Compression.ZipArchiveMode]::Create)
 try {

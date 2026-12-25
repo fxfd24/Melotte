@@ -59,10 +59,10 @@ namespace Orbit {
         public bool Valid(long max) {return size>0 && size<=max && sha256!=null && Regex.IsMatch(sha256,@"\A[a-f0-9]{64}\z");}
     }
     sealed class Release {
-        public const string Repo="fxfd24/Orbit", Home="https://fxfd24.github.io/Orbit/";
+        public const string Repo="fxfd24/Melotte", Home="https://fxfd24.github.io/Melotte/";
         public const string Root="https://github.com/"+Repo+"/releases/";
-        public const string Latest=Root+"latest/download/Orbit.update.json";
-        public const string Setup="Orbit-Setup.exe",Full="Orbit.exe",Light="Orbit-Lite.exe",Art="Orbit-News.zip";
+        public const string Latest=Root+"latest/download/Atleyra.update.json";
+        public const string Setup="Atleyra-Setup.exe",Full="Atleyra.exe",Light="Atleyra-Lite.exe",Art="Atleyra-News.zip";
 #if LITE
         public const string Portable=Light;
         public static readonly bool LightEdition=true;
@@ -85,8 +85,9 @@ namespace Orbit {
             get {
                 if(LightEdition) return false;
                 var app=System.Reflection.Assembly.GetExecutingAssembly().Location;
-                var target=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs","OrbitIsland","Orbit.exe");
-                return String.Equals(app,target,StringComparison.OrdinalIgnoreCase);
+                var programs=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs");
+                return String.Equals(app,Path.Combine(programs,"Atleyra","Atleyra.exe"),StringComparison.OrdinalIgnoreCase)
+                    || String.Equals(app,Path.Combine(programs,"OrbitIsland","Orbit.exe"),StringComparison.OrdinalIgnoreCase);
             }
         }
         sealed class Envelope {
@@ -142,7 +143,7 @@ namespace Orbit {
                 if(!Available || input.Length!=expected.size || Transfer.Digest(input,CancellationToken.None)!=expected.sha256)
                     throw new InvalidDataException();
                 var info=FileVersionInfo.GetVersionInfo(file);
-                if(info.ProductName!="Orbit" || info.OriginalFilename!=name || info.FileVersion!=Number+".0")
+                if(info.ProductName!="Atleyra" || info.OriginalFilename!=name || info.FileVersion!=Number+".0")
                     throw new InvalidDataException();
                 input.Position=0;
                 return input;

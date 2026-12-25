@@ -53,7 +53,7 @@ namespace Orbit {
         };
         static async Task<T> Read<T>(string uri,CancellationToken cancel) {
             using(var req=new HttpRequestMessage(HttpMethod.Get,uri)) {
-                req.Headers.UserAgent.ParseAdd("Orbit/"+ReleaseInfo.Version);
+                req.Headers.UserAgent.ParseAdd("Atleyra/"+ReleaseInfo.Version);
                 using(var reply=await http.SendAsync(req,cancel).ConfigureAwait(false)) {
                     reply.EnsureSuccessStatusCode();
                     var body=await reply.Content.ReadAsStringAsync().ConfigureAwait(false);

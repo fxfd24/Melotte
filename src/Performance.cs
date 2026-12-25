@@ -8,7 +8,7 @@ namespace Orbit {
         readonly bool forcedLite,smallDevice;
         bool Lite {get{return forcedLite || prefs.Performance==1 || prefs.Performance==0 && smallDevice;}}
         string BrainKey {get{return Lite && prefs.Brain!="rules"?"mini":prefs.Brain;}}
-        string ModeLabel {get{return (Lite?"Orbit Lite    ":"Orbit    ")+ReleaseInfo.Version;}}
+        string ModeLabel {get{return (Lite?"Atleyra Lite    ":"Atleyra    ")+ReleaseInfo.Version;}}
         void ChoosePerformance(int choice) {
             if(forcedLite || choice<0 || choice>2) return;
             bool old=Lite;
@@ -26,7 +26,7 @@ namespace Orbit {
                     animating=false;CompositionTarget.Rendering-=RenderFrame;Settle();
                 }
             }
-            Title=Lite?"Orbit Lite":"Orbit";
+            Title=Lite?"Atleyra Lite":"Atleyra";
             night=Artwork.Night(Lite?1:3);
             Book.BreakChain();
             MakeContent();Retarget();
@@ -34,12 +34,12 @@ namespace Orbit {
         sealed partial class Center {
             readonly TextBlock modeLabel;
             void PerformancePage() {
-                Heading("Режим работы",host.Lite?"Сейчас работает Orbit Lite. Меньше фоновой нагрузки.":
-                    "Сейчас работает обычный Orbit. Изменения применяются сразу.");
+                Heading("Режим работы",host.Lite?"Сейчас работает Atleyra Lite. Меньше фоновой нагрузки.":
+                    "Сейчас работает обычная версия Atleyra. Изменения применяются сразу.");
                 var labels=new[]{"Автоматически","Lite","Обычный"};
                 var details=new[]{
                     "Включать Lite, если доступно меньше 6 ГБ оперативной памяти или у процессора не больше двух логических ядер.",
-                    "Статичный Орби, меньше обновлений экрана. Встроенный помощник и команды Windows работают без загрузок.",
+                    "Статичный Айлби, меньше обновлений экрана. Встроенный помощник и команды Windows работают без загрузок.",
                     "Плавные переходы, индикатор звука и доступ к каталогу локальных моделей для чата и работы с приложениями."
                 };
                 for(int i=0;i<3;i++) {
@@ -60,9 +60,9 @@ namespace Orbit {
                     b.IsEnabled=!on && !host.forcedLite;
                 }
                 var strip=Card(body,403,144);
-                UI.Text(strip,host.forcedLite?"Запущен Orbit Lite":"Работает без видеокарты",18,16,600,17,UI.White,true);
+                UI.Text(strip,host.forcedLite?"Включена Atleyra Lite":"Работает без видеокарты",18,16,600,17,UI.White,true);
                 Paragraph(strip,18,47,600,60,host.forcedLite?
-                    (Release.LightEdition?"Для больших моделей нужна полная версия. Настройки и навыки сохранятся при переходе.":"Для смены режима перезапусти Orbit без параметра --lite."):
+                    (Release.LightEdition?"Для больших моделей нужна полная версия. Настройки и навыки сохранятся при переходе.":"Для смены режима перезапусти Atleyra без параметра --lite."):
                     "Встроенная Mini подскажет, как начать, и выполнит короткие команды. Для свободного диалога выбери локальную модель.",14);
                 if(Release.LightEdition) Btn(strip,17,96,206,"Полная версия",delegate{Link(Release.Home);},false,cyan,34);
                 else Btn(strip,17,96,206,"Выбрать модель",delegate{Page(Section.Models);},false,cyan,34);

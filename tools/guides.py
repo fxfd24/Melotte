@@ -1,4 +1,4 @@
-"""Check Orbit's local instructions offline. Optionally export standalone Git snapshots."""
+"""Check Melotte's local instructions offline. Optionally export standalone Git snapshots."""
 import argparse
 import json
 import posixpath
@@ -76,7 +76,7 @@ def bundle(target, images):
                 payload = payload.replace(b"\r\n", b"\n")
                 info.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(info, payload)
-    print(f"Orbit handoff: {len(files)} documents, data files and illustrations")
+    print(f"Melotte handoff: {len(files)} documents, data files and illustrations")
 
 
 def check():
@@ -141,25 +141,27 @@ def export(folder, images):
     for name, (title, focus) in GUIDES.items():
         assets = [name, "CLAUDE.md", *sorted(images[name])]
         rev = git("log", "-1", "--format=%H", "--", "tools/guides.py", "AGENTS.md", *assets).decode().strip()
-        origin = "https://github.com/fxfd24/Orbit"
+        origin = "https://github.com/fxfd24/Melotte"
         instructions = f"{origin}/blob/{rev}/AGENTS.md"
-        dest = folder / ("Orbit-" + Path(name).stem.title())
+        dest = folder / ("Melotte-" + Path(name).stem.title())
         for path in assets:
             target = dest / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(git("show", f"{rev}:{path}"))
         (dest / "README.md").write_text(
-            f"# Orbit · {title}\n\n**[Открыть {name}]({name})**\n\n{focus}\n\n"
-            f"Эта копия правил соответствует [коммиту {rev[:8]} в Orbit]({origin}/commit/{rev}). "
-            "Пути к исходникам указаны от корня Orbit. Предложения можно обсуждать в отдельной ветке. "
+            f"# Melotte · {title}\n\n**[Открыть {name}]({name})**\n\n{focus}\n\n"
+            f"Эта копия правил соответствует [коммиту {rev[:8]} в Melotte]({origin}/commit/{rev}). "
+            "Пути к исходникам указаны от корня Melotte. Предложения можно обсуждать в отдельной ветке. "
             "Принятые изменения внеси в основной проект и обнови копию после проверки.\n\n"
-            f"[Все правила для агентов]({instructions}) · [Актуальный Orbit]({origin})\n",
+            f"[Все правила для агентов]({instructions}) · [Проект Melotte]({origin})\n",
             encoding="utf-8", newline="\n")
         (dest / "AGENTS.md").write_text(
-            f"# Orbit · {title}\n\nСначала прочитай [{name}]({name}). {focus} "
-            f"Сверяй предложения с [инструкцией для разработки Orbit]({instructions}). "
+            f"# Melotte · {title}\n\nСначала прочитай [{name}]({name}). {focus} "
+            f"Сверяй предложения с [инструкцией для разработки Melotte]({instructions}). "
             "Используй вымышленные данные. Не публикуй секреты, личные сведения и детали уязвимостей. "
-            "Отделяй новые предложения от действующих требований.\n",
+            "Отделяй новые предложения от действующих требований. "
+            f"Перед слиянием и публикацией проверь каждую функцию вместе с разработчиком "
+            f"по [порядку ручной проверки]({origin}/blob/{rev}/MANUAL_REVIEW.md).\n",
             encoding="utf-8", newline="\n")
         print(dest, rev)
 
@@ -171,7 +173,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         assets = check()
-        print(f"Orbit guides OK: instructions, links, artwork, {scenarios()} shared scenarios")
+        print(f"Melotte guides OK: instructions, links, artwork, {scenarios()} shared scenarios")
         if args.bundle:
             bundle(args.bundle, assets)
         if args.export:

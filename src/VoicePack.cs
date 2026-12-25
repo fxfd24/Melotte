@@ -150,7 +150,7 @@ namespace Orbit {
         static void Download(string url,string path,int previous,int expected,IProgress<string> progress,CancellationToken token) {
             token.ThrowIfCancellationRequested();
             var request=(HttpWebRequest)WebRequest.Create(url);
-            request.UserAgent="Orbit/"+ReleaseInfo.Version;
+            request.UserAgent="Atleyra/"+ReleaseInfo.Version;
             request.Timeout=request.ReadWriteTimeout=45000;
             using (token.Register(request.Abort))
             using (var response=(HttpWebResponse)request.GetResponse()) {

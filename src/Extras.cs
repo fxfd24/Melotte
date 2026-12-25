@@ -62,11 +62,11 @@ namespace Orbit {
                     prefs.Private=!prefs.Private;ClearNotice();Save();MakeOptions();
                 });
             privacy.Foreground=UI.Grey;
-            hint=UI.Text(options,hotKey?"Ctrl + Alt + O    ·    Открыть Orbit":"Orbit   ·   Ctrl + Alt + O занято",6,401,334,13,UI.Grey);
+            hint=UI.Text(options,hotKey?"Ctrl + Alt + O    ·    Открыть Atleyra":"Atleyra   ·   Ctrl + Alt + O занято",6,401,334,13,UI.Grey);
             UI.Button(options,0,360,90,34,"Вид","Внешний вид и погода",delegate{OpenCenter(Section.Appearance);},UI.Soft).Foreground=Accent;
             UI.Button(options,96,360,83,34,"Модели","Модели и навыки",delegate{OpenCenter(Section.Models);},UI.Well);
             UI.Button(options,185,360,104,34,"Обновления","Проверить обновления",delegate{OpenCenter(Section.Updates);},UI.Well);
-            UI.Button(options,295,360,65,34,"Выйти","Завершить Orbit",Close,UI.Soft);
+            UI.Button(options,295,360,65,34,"Выйти","Завершить Atleyra",Close,UI.Soft);
         }
         void ToggleRow(double y,string label,bool active,Action toggle,string tip,bool right=false) {
             var c=UI.Box(null,0,0,170,36);
@@ -145,7 +145,7 @@ namespace Orbit {
         void ChooseFiles() {
             dialog=true;
             try {
-                var picker=new Microsoft.Win32.OpenFileDialog {Multiselect=true,Title="Добавить на полку Orbit"};
+                var picker=new Microsoft.Win32.OpenFileDialog {Multiselect=true,Title="Добавить на полку Atleyra"};
                 if (picker.ShowDialog(this)==true) AddFiles(picker.FileNames);
             } finally {dialog=false;}
         }

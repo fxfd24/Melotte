@@ -1,15 +1,15 @@
 namespace Orbit {
     partial class Island {
         sealed partial class Center {
-            const string repository="https://github.com/fxfd24/Orbit";
+            const string repository="https://github.com/fxfd24/Melotte";
             void AboutPage() {
-                Heading("Об Orbit","© 2026 fxfd24   ·   "+host.ModeLabel+"   ·   Windows x64");
+                Heading("Об Atleyra","© 2026 fxfd24   ·   "+host.ModeLabel+"   ·   Windows x64");
                 var top=Card(body,35,147);
                 var mascot=UI.Put(top,new Orbi(true),19,21);
                 mascot.Set(false,Orbi.Mood.Ready,false);
-                UI.Text(top,"Орби на твоём компьютере",92,15,526,18,UI.White,true);
-                Paragraph(top,92,44,522,53,"Orbit Mini встроена в приложение. Модели для свободного чата и распознавание речи можно загрузить отдельно.");
-                Btn(top,92,96,189,"Сайт и блог",delegate {Link("https://fxfd24.github.io/Orbit/");},true);
+                UI.Text(top,"Atleyra от Melotte  ·  Помощник Айлби",92,15,526,18,UI.White,true);
+                Paragraph(top,92,44,522,53,"Aylbi Mini встроена в приложение. Модели для свободного чата и распознавание речи можно загрузить отдельно.");
+                Btn(top,92,96,189,"Сайт и блог",delegate {Link("https://fxfd24.github.io/Melotte/");},true);
                 Btn(top,293,96,171,"Проект на GitHub",delegate {Link(repository);});
                 var data=Card(body,194,163);
                 UI.Text(data,"Приватность",19,15,595,18,UI.White,true);

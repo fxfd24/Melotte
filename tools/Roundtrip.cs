@@ -25,7 +25,7 @@ namespace Orbit {
         public static string Root = Path.Combine(TestRoot,"run-" + Guid.NewGuid().ToString("N"));
         public static string Folder(string name) { return Path.Combine(Root,name); }
         public static string Temp = Folder("temp");
-        public static string Source = Path.Combine(TestRoot,"Orbit-Setup.exe");
+        public static string Source = Path.Combine(TestRoot,"Atleyra-Setup.exe");
         public static bool Running;
         public static Assembly Image;
         static void Assert(bool value,string assertion) {if(!value)throw new Exception(assertion);Console.WriteLine("OK "+assertion);}
@@ -33,18 +33,84 @@ namespace Orbit {
             if(args.Length>1) throw new ArgumentException("Expected a single previous release path.");
             try { Execute(args.Length==1?args[0]:null); return 0; } catch(Exception ex) {Console.WriteLine(ex.ToString());return 1;}
         }
+        static void Upgrade(string previous) {
+            var synthetic=previous=="--legacy";
+            bool legacy=synthetic || !File.Exists(Path.Combine(previous,"Atleyra.exe"));
+            var product=legacy?"Orbit":"Atleyra";
+            var old=synthetic?TestRoot:previous;
+            var oldExe=Path.Combine(old,product+".exe");
+            var oldSetup=Path.Combine(old,product+"-Setup.exe");
+            var before=System.Diagnostics.FileVersionInfo.GetVersionInfo(oldExe).ProductVersion;
+            Assert(before==System.Diagnostics.FileVersionInfo.GetVersionInfo(oldSetup).ProductVersion &&
+                (synthetic || new Version(before)<new Version(Install.Version)),"previous paired images "+product+" "+before);
+            var appFolder=Path.Combine(Folder("LocalApplicationData"),"Programs",legacy?"OrbitIsland":"Atleyra");
+            Directory.CreateDirectory(appFolder);
+            var target=Path.Combine(appFolder,product+".exe");
+            var remover=Path.Combine(appFolder,"Uninstall.exe");
+            var prefs=Path.Combine(Folder("LocalApplicationData"),"OrbitIsland","preferences.xml");
+            Directory.CreateDirectory(Path.GetDirectoryName(prefs));
+            File.WriteAllText(prefs,"<Preferences><ChatZoom>120</ChatZoom><LearnSkills>false</LearnSkills></Preferences>");
+            var saved=File.ReadAllBytes(prefs);
+            File.Copy(oldExe,target);File.Copy(oldSetup,remover);
+            var apps=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitIsland");
+            apps.SetValue("DisplayName",product);apps.SetValue("DisplayVersion",before);
+            apps.SetValue("InstallLocation",appFolder);apps.SetValue("UninstallString","\""+remover+"\" --remove");
+            var run=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
+            var start="\""+target+"\" --tray";
+            run.SetValue("OrbitIsland",start);
+            Assert(Install.Installed && Install.Exe==target && Install.LegacyLocation==legacy,"recognized original location");
+            var menu=Path.Combine(Folder("Programs"),"Atleyra.lnk");
+            var desktop=Path.Combine(Folder("DesktopDirectory"),"Atleyra.lnk");
+            var oldMenu=Path.Combine(Folder("Programs"),product+".lnk");
+            var oldDesktop=Path.Combine(Folder("DesktopDirectory"),product+".lnk");
+            foreach(var path in new[]{oldMenu,oldDesktop}) {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                Install.Link(path,true);
+            }
+            Assert(Install.OnDesktop,"previous desktop choice detected");
+            if(legacy) {
+                File.WriteAllText(desktop,"foreign");
+                bool blocked=false;
+                try { Install.Apply(false,true); } catch(IOException) { blocked=true; }
+                Assert(blocked && File.ReadAllText(desktop)=="foreign" && File.Exists(oldMenu) &&
+                    File.Exists(oldDesktop) && !File.Exists(menu) && File.ReadAllBytes(target).SequenceEqual(File.ReadAllBytes(oldExe)),
+                    "upgrade conflict rolls back the files and both old links");
+                File.Delete(desktop);
+                Source=Path.Combine(TestRoot,"Orbit-Setup.exe");
+                Image=Assembly.Load(File.ReadAllBytes(Source));
+            }
+            Install.Apply(false,Install.OnDesktop);
+            Assert((string)apps.GetValue("DisplayName")=="Atleyra" && (string)apps.GetValue("DisplayVersion")==Install.Version,"updated Windows registration");
+            Assert(Install.OnDesktop && File.Exists(menu) && File.Exists(desktop) &&
+                (!legacy || !File.Exists(oldMenu) && !File.Exists(oldDesktop)), "shortcuts migrated once");
+            Assert(File.ReadAllBytes(target).SequenceEqual(File.ReadAllBytes(Path.Combine(TestRoot,"Atleyra.exe"))),"canonical payload delivered");
+            Assert((string)run.GetValue("OrbitIsland")==start && File.ReadAllBytes(prefs).SequenceEqual(saved),"startup and profile retained");
+            Source=Path.Combine(TestRoot,"Atleyra-Setup.exe");
+            Image=Assembly.Load(File.ReadAllBytes(Source));
+            if(legacy) File.WriteAllText(oldDesktop,"foreign");
+            Install.Apply(false,false);
+            Assert(!File.Exists(desktop) && (!legacy || File.ReadAllText(oldDesktop)=="foreign"),"next native update retains unrelated links");
+            Running=true;
+            Install.Apply(true,false);
+            Assert(!Install.Installed && !File.Exists(menu) && !File.Exists(target) && !File.Exists(remover)
+                && run.GetValue("OrbitIsland")==null && File.ReadAllBytes(prefs).SequenceEqual(saved)
+                && (!legacy || File.ReadAllText(oldDesktop)=="foreign"),"uninstall keeps user data and foreign links");
+        }
         static void Execute(string previous) {
             if (!TestRoot.EndsWith(@"\.checks\roundtrip\", StringComparison.OrdinalIgnoreCase)) throw new Exception("wrong test path");
             Directory.CreateDirectory(Temp);
             Image=Assembly.Load(File.ReadAllBytes(Source));
+            // Run this path in a separate process, before the installer resolves its fixed paths.
+            if (previous != null) { Upgrade(previous); return; }
+            Assert(!Install.LegacyLocation && Install.Exe==Path.Combine(Folder("LocalApplicationData"),"Programs","Atleyra","Atleyra.exe"), "fresh Atleyra location");
             Assert(Install.Exe.StartsWith(Root+@"\", StringComparison.OrdinalIgnoreCase),"disposable mock profile");
             Console.WriteLine(Root);
-            var menu=Path.Combine(Folder("Programs"),"Orbit.lnk");
-            var desktop=Path.Combine(Folder("DesktopDirectory"),"Orbit.lnk");
+            var menu=Path.Combine(Folder("Programs"),"Atleyra.lnk");
+            var desktop=Path.Combine(Folder("DesktopDirectory"),"Atleyra.lnk");
             var own=Path.Combine(Install.Folder,"Uninstall.exe");
             var foreign=Path.Combine(Install.Folder,"foreign.txt");
             var run=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
-            var release=File.ReadAllBytes(Path.Combine(TestRoot,"Orbit.exe"));
+            var release=File.ReadAllBytes(Path.Combine(TestRoot,"Atleyra.exe"));
             var setup=File.ReadAllBytes(Source);
             using(var gate=new Mutex(false,Gate)){
                 bool refused=false;
@@ -56,19 +122,6 @@ namespace Orbit {
             Assert(release.SequenceEqual(File.ReadAllBytes(Install.Exe)) && setup.SequenceEqual(File.ReadAllBytes(own)),"release images byte-for-byte");
             Assert(File.Exists(menu) && File.Exists(desktop) && Install.OnDesktop,"real shell links in temporary profile");
             Assert(run.GetValue("OrbitIsland")==null,"no startup registration");
-            // Exercise the real replace transaction on bytes from a previous
-            // published version without executing either of the older files.
-            if(!String.IsNullOrEmpty(previous)) {
-                string app=Path.Combine(previous,"Orbit.exe");
-                string installer=Path.Combine(previous,"Orbit-Setup.exe");
-                var before=System.Diagnostics.FileVersionInfo.GetVersionInfo(app).ProductVersion;
-                Assert(before==System.Diagnostics.FileVersionInfo.GetVersionInfo(installer).ProductVersion &&
-                    new Version(before)<new Version(Install.Version),"older paired images "+before);
-                File.Copy(app,Install.Exe,true);File.Copy(installer,own,true);
-                var apps=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitIsland");
-                apps.SetValue("DisplayVersion",before);
-                Console.WriteLine("Testing upgrade "+before+" to "+Install.Version);
-            }
             var directory=Path.Combine(Folder("LocalApplicationData"),"OrbitIsland");
             Directory.CreateDirectory(directory);
             var prefs=Path.Combine(directory,"preferences.xml");

@@ -7,11 +7,16 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Controls;
 
-[assembly: AssemblyTitle("Orbit")]
-[assembly: AssemblyDescription("Чат с Орби и виджеты для Windows")]
+[assembly: AssemblyTitle("Atleyra")]
+[assembly: AssemblyDescription("Atleyra от Melotte · Чат с Айлби и виджеты для Windows")]
 [assembly: AssemblyCompany("fxfd24")]
-[assembly: AssemblyCopyright("© 2026 fxfd24 · Orbit")]
+[assembly: AssemblyCopyright("© 2026 fxfd24 · Melotte")]
+// Updaters shipped before 2.3 verify the original product and file names.
+#if ORBIT_PACKAGE
 [assembly: AssemblyProduct("Orbit")]
+#else
+[assembly: AssemblyProduct("Atleyra")]
+#endif
 
 namespace Orbit {
     static class Program {
@@ -45,7 +50,7 @@ namespace Orbit {
                     File.WriteAllText(Path.Combine(path,check?"check.log":"error.log"),
                         check?ex.ToString():ex.GetType().Name+Environment.NewLine+ex.StackTrace);
                 } catch (Exception) {}
-                if (!check) MessageBox.Show("Не удалось запустить Orbit. Подробности в %LocalAppData%\\OrbitIsland\\error.log","Orbit");
+                if (!check) MessageBox.Show("Не удалось запустить Atleyra. Подробности в %LocalAppData%\\OrbitIsland\\error.log","Atleyra");
                 return 1;
             }
         }

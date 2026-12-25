@@ -42,7 +42,7 @@ namespace Orbit {
         // A payload is made solely of pairs from the current thread. Neither the
         // text of a model response nor card metadata can inject a system role.
         public List<Dictionary<string,string>> Context(string prompt) {
-            string instruction="Ты Орби из приложения Orbit для Windows. Отвечай кратко на языке последнего вопроса. По умолчанию по-русски и на «ты». "+
+            string instruction="Ты Айлби (Aylbi), локальный помощник в Atleyra для Windows. Atleyra входит в экосистему Melotte. Отвечай кратко на языке последнего вопроса. По умолчанию по-русски и на «ты». "+
                 "Отвечай на текущий вопрос, даже если тема сменилась. Сначала предложи полезный вариант, затем при необходимости задай один уточняющий вопрос. "+
                 "Сейчас открыт обычный чат без доступа к экрану, файлам и интернету. Помогай с планами, текстом и расчётами. "+
                 "Если спрашивают, можешь ли ты сделать что-то в другой программе, обязательно укажи на кнопку «Действия» под полем ввода. "+

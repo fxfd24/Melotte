@@ -3,6 +3,8 @@ dist/
 .checks/
 Orbit.exe
 Orbit-Lite.exe
+Atleyra.exe
+Atleyra-Lite.exe
 *.user
 __pycache__/
 *.py[cod]

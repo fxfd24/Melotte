@@ -1,7 +1,7 @@
 # Measure the real, portable Lite binary on a fresh Windows runner. No interaction with personal desktops.
 $ErrorActionPreference='Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') {throw 'Use only in Windows CI.'}
-$exe=Join-Path (Split-Path -Parent $PSScriptRoot) 'build\Orbit-Lite.exe'
+$exe=Join-Path (Split-Path -Parent $PSScriptRoot) 'build\Atleyra-Lite.exe'
 $child=Start-Process -FilePath $exe -ArgumentList '--tray' -WindowStyle Hidden -PassThru
 try {
     $child.Refresh()
@@ -20,7 +20,7 @@ try {
     $load=100*($child.TotalProcessorTime-$cpu).TotalSeconds/$seconds
     $avg=($samples | Measure-Object -Average).Average/1MB
     $peak=$child.PeakWorkingSet64/1MB
-    Write-Host ('Orbit Lite idle on 1 logical processor | {0:F1} s | CPU {1:F2}% | working set {2:F1} MiB mean | process peak {3:F1} MiB' -f $seconds,$load,$avg,$peak)
+    Write-Host ('Atleyra Lite idle on 1 logical processor | {0:F1} s | CPU {1:F2}% | working set {2:F1} MiB mean | process peak {3:F1} MiB' -f $seconds,$load,$avg,$peak)
     if ($load -gt 40 -or $avg -gt 250) {throw 'Large regression in idle resource use'}
 } finally {
     if (!$child.HasExited) {

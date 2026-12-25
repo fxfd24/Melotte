@@ -48,7 +48,7 @@ namespace Orbit {
             panelPlanet=UI.Put(shortcut,new Orbi(true),-1,1);
             panelPlanet.RenderTransform=new ScaleTransform(.88,.88);
             panelPlanet.Set(Model.Neural(BrainKey),Orbi.Mood.Ready,false);
-            PlanetHandle(shortcut,"Открыть чат с Орби");
+            PlanetHandle(shortcut,"Открыть чат с Айлби");
             UpdatePin();
 
             work=UI.Box(dashboard,17,56,360,260);

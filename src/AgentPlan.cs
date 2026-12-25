@@ -193,7 +193,7 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
                 if(scoped) {
                     text.AppendLine("Target: "+intent.Recipient+(destination?" [active]":" [not confirmed]"));
                     if(canSubmit) text.AppendLine("The requested text matches the draft exactly. Choose submission for user review.");
-                    else if(destination) text.AppendLine("Use an empty message field. The user's literal text is provided by Orbit.");
+                    else if(destination) text.AppendLine("Use an empty message field. The user's literal text is provided by Atleyra.");
                     else text.AppendLine("Locate the target. A highlighted row alone does not mean the target is open.");
                 }
                 bool standalone=!view.Controls.Any(c=>c.Enabled && (c.Clickable || c.Search)) && view.Controls.Count(c=>c.Edit)==1;

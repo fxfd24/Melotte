@@ -15,7 +15,7 @@ namespace Orbit {
         string DownloadTerms(Model model) {
             return "Скачать "+model.name+" и движок llama.cpp на этот ПК? Осталось "+Hardware.Bytes(Models.Missing(model))+
                 ".\n\nИсточник весов   ·   "+model.id+"\nЛицензия модели   ·   "+model.license+
-                "\n\nПроверь условия на странице модели, особенно для работы или публикаций. После загрузки Orbit проверит SHA-256 каждого файла.";
+                "\n\nПроверь условия на странице модели, особенно для работы или публикаций. После загрузки Atleyra проверит SHA-256 каждого файла.";
         }
         void BeginChatDownload(Model model,string prompt) {
             if(modelDownload!=null) {AssistantStatus("Загрузка уже идёт. Открой каталог, чтобы приостановить её.");return;}
@@ -114,13 +114,13 @@ namespace Orbit {
             }
             void ModelPage() {
                 Heading("Модели","Чат работает на этом компьютере. Доступ к окнам включается отдельно в «Действиях».");
-                CompactMode("Orbit Mini","Встроена  ·  команды островка","mini",0);
+                CompactMode("Aylbi Mini","Встроена  ·  команды островка","mini",0);
                 CompactMode("Команды Windows","Одно действие  ·  без загрузки","rules",325);
                 if(host.Lite) {
                     var note=Card(body,136,188);
                     UI.Put(note,UI.Icon("bolt",26,green),20,22);
                     UI.Text(note,"Включён режим Lite",58,20,525,19,UI.White,true);
-                    Paragraph(note,21,59,592,72,"Доступны Orbit Mini и отдельные команды Windows. Для беседы и задач в несколько шагов нужен обычный режим.",15);
+                    Paragraph(note,21,59,592,72,"Доступны Aylbi Mini и отдельные команды Windows. Для беседы и задач в несколько шагов нужен обычный режим.",15);
                     Btn(note,20,134,205,"Режим работы",delegate{Page(Section.Performance);},true);
                     return;
                 }
@@ -238,7 +238,7 @@ namespace Orbit {
                     UI.Name(button,label+" · "+model.name);
                     button.IsEnabled=busy || fits && (ready?!on:space && host.modelDownload==null);
                     if((partial || ready) && !busy) UI.Symbol(row,598,14,32,"close","Удалить файлы "+model.name,delegate {
-                        if(!Confirm("Удалить "+model.name+" с этого компьютера? Если она выбрана, включится Orbit Mini.","Удалить модель?"))return;
+                        if(!Confirm("Удалить "+model.name+" с этого компьютера? Если она выбрана, включится Aylbi Mini.","Удалить модель?"))return;
                         if(on) host.SelectBrain("mini");
                         try {store.Delete(model);host.modelStatus="Файлы модели удалены.";}
                         catch(Exception){host.modelStatus="Файлы заняты. Заверши запрос и попробуй снова.";}

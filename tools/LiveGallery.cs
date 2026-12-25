@@ -19,7 +19,7 @@ namespace Orbit {
                     dc.DrawImage(Raster(badge,60,44,3),new Rect(x*60,y*44,60,44));
                 }
             });
-            SavePng(sheet,Path.Combine(docs,"orbi-gaze-21.png"));
+            SavePng(sheet,Path.Combine(docs,"aylbi-gaze-23.png"));
         }
         static Brush Feather(double start,double end,double offset=0) {
             var b=new LinearGradientBrush(Colors.Transparent,Colors.Transparent,0);
@@ -33,7 +33,7 @@ namespace Orbit {
         void WriteSignals(string path) {
             var backdrop=Paint(784,408,1,delegate(DrawingContext dc) {
                 Backdrop(dc,784,408,0);
-                dc.DrawImage(logo,new Rect(328,33,38,38));Label(dc,"Орби    /    Действия",375,36,21,"#D0E6FF",true);
+                dc.DrawImage(logo,new Rect(328,33,38,38));Label(dc,"Айлби    /    Действия",375,36,21,"#D0E6FF",true);
             });
             var panel=UI.Box(null,0,0,313,408);panel.ClipToBounds=true;
             var softEdge=Feather(.085,.915);
@@ -77,10 +77,10 @@ namespace Orbit {
             var backdrop=Paint(760,374,1,delegate(DrawingContext dc) {
                 Backdrop(dc,760,374,1);
                 dc.DrawImage(logo,new Rect(39,30,39,39));
-                Label(dc,"Orbit",86,27,28,"#FFFFFF",true);
+                Label(dc,"Atleyra",86,27,28,"#FFFFFF",true);
                 Label(dc,"Привет,",39,106,42,"#FFFFFF",true);
-                Label(dc,"я Орби",39,157,48,"#92F5EE",true);
-                Label(dc,"Слежу глазами за мышью",41,248,18,"#E1EDFF",false);
+                Label(dc,"я Айлби",39,157,48,"#92F5EE",true);
+                Label(dc,"Слежу за указателем",41,248,18,"#E1EDFF",false);
                 Label(dc,"и иногда моргаю.",41,275,18,"#E1EDFF",false);
             });
             var face=new Orbi();
@@ -120,7 +120,7 @@ namespace Orbit {
                 Backdrop(dc,906,682,0);
                 DrawPanelShot(dc,recipe,42,38,394,604);
                 DrawPanelShot(dc,code,470,38,394,604);
-            }),Path.Combine(docs,"format-21.png"));
+            }),Path.Combine(docs,"format-23.png"));
             NewChat();SetChatDimensions(342,476);ToggleChatMenu();
             var menu=View();CloseChatMenu(false);
             SetChatDimensions(548,630);ZoomChat(120);
@@ -129,7 +129,7 @@ namespace Orbit {
                 Backdrop(dc,993,704,1);
                 DrawPanelShot(dc,menu,34,112,342,476);
                 DrawPanelShot(dc,wide,410,37,548,630);
-            }),Path.Combine(docs,"resize-21.png"));
+            }),Path.Combine(docs,"resize-23.png"));
 
             var backdrop=Paint(800,510,1,dc=>Backdrop(dc,800,510,0));
             NewChat();SetChatDimensions(342,476);ZoomChat(100);
@@ -156,10 +156,10 @@ namespace Orbit {
                 int step=i<49?0:i<102?1:2;
                 var frame=Paint(800,510,1,delegate(DrawingContext dc) {
                     dc.DrawImage(backdrop,new Rect(0,0,800,510));
-                    dc.DrawImage(logo,new Rect(35,32,38,38));Label(dc,"Orbit",81,29,27,"#FFFFFF",true);
+                    dc.DrawImage(logo,new Rect(35,32,38,38));Label(dc,"Atleyra",81,29,27,"#FFFFFF",true);
                     Label(dc,new[]{"01   Положение","02   Размер","03   Готово"}[step],36,159,16,"#85EDEF",true);
                     Label(dc,new[]{"За шапку","За угол","Как удобно"}[step],34,192,33,"#FFFFFF",true);
-                    Label(dc,new[]{"Перенеси окно","Потяни за край","Orbit запомнит"}[step],36,258,18,"#DFE9FA",false);
+                    Label(dc,new[]{"Перенеси окно","Потяни за край","Atleyra запомнит"}[step],36,258,18,"#DFE9FA",false);
                     Label(dc,new[]{"в любую сторону.","с тремя точками.","размер и место."}[step],36,286,18,"#DFE9FA",false);
                     for(int j=0;j<3;j++) dc.DrawRoundedRectangle(Artwork.Ink(j<=step?"#7CF1E9":"#464568"),null,new Rect(37+52*j,448,44,4),2,2);
                     DrawPanelShot(dc,shot,x,y,w,h);

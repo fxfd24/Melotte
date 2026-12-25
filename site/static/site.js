@@ -96,7 +96,7 @@
       if (!left) end = 0;
     }
     const display = pad(Math.floor(left / 60)) + ':' + pad(left % 60);
-    const caption = island.classList.contains('folded') && left !== total ? display : 'Орби';
+    const caption = island.classList.contains('folded') && left !== total ? display : 'Айлби';
     if ($('clock').textContent !== caption) $('clock').textContent = caption;
     $('readout').textContent = display;
     document.querySelector('.time-track i').style.width = (100 * left / total) + '%';
@@ -127,10 +127,10 @@
       other.setAttribute('aria-pressed', String(other === b));
       $(other.dataset.tab).hidden = other !== b;
     });
-    const orbi = b.dataset.tab === 'chat';
-    island.classList.toggle('chatting', orbi);
-    document.querySelector('.volume').hidden = orbi;
-    $('today').textContent = orbi ? 'Orbit Mini' : b.textContent.trim();
+    const aylbi = b.dataset.tab === 'chat';
+    island.classList.toggle('chatting', aylbi);
+    document.querySelector('.volume').hidden = aylbi;
+    $('today').textContent = aylbi ? 'Aylbi Mini' : b.textContent.trim();
     $('hero-hint').classList.toggle('viewing', !island.classList.contains('folded'));
   }
   tabs.forEach(b => b.addEventListener('click', () => showTab(b)));
@@ -140,7 +140,7 @@
   // Frames come from the same vector face used in the Windows app.
   // Retain a direction only while the pointer is over one of the demos.
   for (const region of document.querySelectorAll('.hero, .mini-stage')) {
-    const faces = [...region.querySelectorAll('.orbi-face')];
+    const faces = [...region.querySelectorAll('.aylbi-face')];
     let frame, blink, restore;
     const reset = () => {
       cancelAnimationFrame(frame);
@@ -234,8 +234,8 @@
   // This is a silent interactive preview. It never requests media access.
   const mini = $('mini-player'), cover = $('mini-cover'), keys = $('mini-keys'), full = $('mini-full');
   const state = $('mini-state'), collapse = $('mini-collapse');
-  const miniOrbi = $('mini-orbi');
-  miniOrbi.addEventListener('click', () => {
+  const miniAylbi = $('mini-aylbi');
+  miniAylbi.addEventListener('click', () => {
     showKeys(false);
     peek = false;
     showTab(tabs[0]);
@@ -298,7 +298,7 @@
     cancelHold();
     mini.classList.toggle('open', on);
     keys.inert = !on;
-    miniOrbi.hidden = !on;
+    miniAylbi.hidden = !on;
     cover.setAttribute('aria-expanded', String(on));
     cover.setAttribute('aria-label', on ? 'Раскрыть полный плеер' : 'Открыть кнопки плеера');
     state.textContent = on ? 'Переключи трек или задержись на обложке' : 'Наведи мышь или нажми на обложку';

@@ -1,4 +1,4 @@
-name: Orbit macOS materials
+name: Melotte macOS materials
 
 "on":
   workflow_dispatch:

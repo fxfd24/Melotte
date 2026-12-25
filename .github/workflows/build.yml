@@ -21,6 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # Compile the original 1.1.0 and 2.2.1 readers by commit.
 
       - name: Check pinned models and multi-file weights offline
         run: python -X utf8 tools/verify_catalog.py
@@ -30,10 +31,10 @@ jobs:
       - name: Check window actions against a disposable test application
         run: .\build.ps1 -WindowLab
 
-      - name: Build Orbit and run offline checks
+      - name: Build Atleyra and run offline checks
         run: .\build.ps1 -Check
 
-      - name: Measure Orbit Lite idle memory and CPU on one logical processor
+      - name: Measure Atleyra Lite idle memory and CPU on one logical processor
         run: .\tools\IdleLab.ps1
 
       - name: Build the installer
@@ -52,10 +53,12 @@ jobs:
 
       - name: Collect Windows binaries and SHA-256 checksums
         run: |
-          Copy-Item -LiteralPath .\Orbit.exe -Destination .\dist\Orbit.exe -Force
-          Copy-Item -LiteralPath .\Orbit-Lite.exe -Destination .\dist\Orbit-Lite.exe -Force
-          Copy-Item -LiteralPath .\build\Orbit-News.zip -Destination .\dist\Orbit-News.zip -Force
-          $lines = foreach ($file in 'Orbit-Setup.exe', 'Orbit.exe', 'Orbit-Lite.exe', 'Orbit-News.zip') {
+          foreach ($product in 'Atleyra','Orbit') {
+            Copy-Item -LiteralPath ".\build\$product.exe" -Destination ".\dist\$product.exe" -Force
+            Copy-Item -LiteralPath ".\build\$product-Lite.exe" -Destination ".\dist\$product-Lite.exe" -Force
+            Copy-Item -LiteralPath .\build\Atleyra-News.zip -Destination ".\dist\$product-News.zip" -Force
+          }
+          $lines = foreach ($file in 'Atleyra-Setup.exe','Atleyra.exe','Atleyra-Lite.exe','Atleyra-News.zip','Orbit-Setup.exe','Orbit.exe','Orbit-Lite.exe','Orbit-News.zip') {
             $item = Get-Item -LiteralPath ".\dist\$file"
             if ($item.Length -eq 0) { throw "$file is empty" }
             $hash = Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256
@@ -63,11 +66,18 @@ jobs:
           }
           Set-Content -LiteralPath .\dist\SHA256SUMS.txt -Encoding ascii -NoNewline -Value (($lines -join "`n") + "`n")
 
+      - name: Verify both update channels with a disposable test key
+        run: .\tools\TestChannels.ps1
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Orbit-Windows-x64
+          name: Atleyra-Windows-x64
           if-no-files-found: error
           path: |
+            dist/Atleyra-Setup.exe
+            dist/Atleyra.exe
+            dist/Atleyra-Lite.exe
+            dist/Atleyra-News.zip
             dist/Orbit-Setup.exe
             dist/Orbit.exe
             dist/Orbit-Lite.exe

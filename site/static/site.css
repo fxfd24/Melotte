@@ -16,7 +16,7 @@ body,h1,h2,h3,p,blockquote{margin:0}
 a{color:inherit;text-decoration:none}
 button,input{font:inherit;cursor:pointer}
 button{color:inherit;padding:0;border:0;background:transparent}
-button:active{scale:.96}
+button:enabled:active{scale:.96}
 img,picture{display:block;max-width:100%;height:auto}
 .wrap{width:min(1160px,88%);margin-inline:auto}
 a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--aqua);outline-offset:5px}
@@ -25,15 +25,29 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
 header{position:relative;z-index:4}
 nav,footer,.brand,.links,.actions,.meta,.byline,.section-head,.release,.download{display:flex;align-items:center}
 nav{height:6.25rem;gap:3rem}
-.brand{font-size:1.55rem;font-weight:650;letter-spacing:-.05em;gap:.45rem;margin-right:auto}
-.brand img{width:2.5rem}
+.brand{font-size:1.55rem;font-weight:650;letter-spacing:-.04em;gap:.65rem;margin-right:auto}
+.brand img{width:2.35rem}
+.family{display:grid;grid-template-columns:1fr 1.15fr;align-items:start;gap:8%}
+.family h2{margin-bottom:1.15rem}
+.family p{max-width:23rem}
+.family dl,.family dd{margin:0}
+.family dl{display:grid;gap:1.9rem}
+.family dl>div{display:grid;grid-template-columns:8.5rem minmax(0,1fr);gap:1.2rem}
+.family dt{font-size:1.38rem;line-height:1.3;font-weight:650;letter-spacing:-.035em}
+.family dt span{display:block;color:var(--aqua);font-size:.875rem;letter-spacing:normal}
+.family dd{color:var(--ink);font-size:1.06rem;line-height:1.55;text-wrap:pretty}
+.archive-note{margin-top:2rem;padding-inline-start:1rem;border-inline-start:2px solid var(--aqua)}
+.archive-note .underline{display:inline}
+@media(max-width:800px){.family{grid-template-columns:minmax(0,1fr);gap:2.2rem}.family p{max-width:35rem}}
+@media(max-width:520px){.family dl>div{grid-template-columns:minmax(0,1fr);gap:.45rem}.family dt span{display:inline;margin-left:.45rem}}
+@media(forced-colors:active){em{-webkit-text-fill-color:currentColor}a,button{border:1px solid transparent}}
 .links{gap:2.3rem;font-size:.98rem;font-weight:500;color:#d4deed}
 .links a:hover,.actions a:not(.download):hover,.meta a:hover,.underline:hover,.byline a:not(.download):hover{color:var(--aqua)}
 .small-cta,.release{border:1px solid #ffffff3b;background:#ffffff0b;border-radius:4rem}
 .small-cta{padding:.52rem 1.25rem;font-size:.98rem;font-weight:600;transition:background .2s}
 .small-cta:hover{background:#ffffff24}
 .hero{margin-top:-6.25rem;position:relative;isolation:isolate;overflow:hidden}
-.hero:before,.blog:before,.story:before,.bottom:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:linear-gradient(0deg,var(--bg),transparent 16%),linear-gradient(90deg,#05081166,transparent 58%),url(orbit.webp) center 64%/cover}
+.hero:before,.blog:before,.story:before,.bottom:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:linear-gradient(0deg,var(--bg),transparent 16%),linear-gradient(90deg,#05081166,transparent 58%),url(melotte.webp) center 64%/cover}
 .hero-grid{min-height:clamp(710px,95svh,910px);display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:3%;padding:10rem 0 7rem}
 .release{gap:.9rem;width:fit-content;padding:.31rem .9rem .31rem .4rem;color:#cbd9ed;font-size:.875rem;transition:border-color .2s}
 .release:hover{border-color:var(--aqua)}
@@ -62,9 +76,9 @@ p,li{color:var(--ink);font-size:1.08rem;line-height:1.6;text-wrap:pretty}
   font-size:clamp(.85rem,1.28vw,1.12rem);color:#f7f9ff;line-height:1.3}
 .island svg{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 #fold{display:flex;align-items:center;width:100%;height:3.72em;gap:.62em;padding:.6em 1.12em;white-space:nowrap;transition:height .2s var(--ease)}
-.orbi-face{display:block;width:2.86em;aspect-ratio:60/44;flex:none;
-  background:url(orbi-gaze-21.png) 50% 40%/500% 600% no-repeat}
-.folded #fold .orbi-face,.island:not(.chatting) #fold .orbi-face{order:2}
+.aylbi-face{display:block;width:2.86em;aspect-ratio:60/44;flex:none;
+  background:url(aylbi-gaze-23.png) 50% 40%/500% 600% no-repeat}
+.folded #fold .aylbi-face,.island:not(.chatting) #fold .aylbi-face{order:2}
 #clock{font-size:1.15em;font-weight:590;font-variant-numeric:tabular-nums}
 #today{color:#b0bbcf;font-size:.88em}
 #fold .soundwave{color:#73e8e9;stroke-width:2.6;margin-left:auto;width:1.72em}
@@ -182,7 +196,7 @@ blockquote{border-left:2px solid var(--aqua);padding-left:1.2rem;margin-top:1.65
 .island.chatting #fold{color:#f3f5ff}
 #chat{height:16em;text-align:center;position:relative}
 #chat-intro{display:grid;grid-template-columns:1fr;gap:.32em;justify-items:stretch}
-#chat-intro .orbi-face{width:6em;margin:auto;filter:drop-shadow(0 .15em 1.6em #866cf68c)}
+#chat-intro .aylbi-face{width:6em;margin:auto;filter:drop-shadow(0 .15em 1.6em #866cf68c)}
 #chat-intro strong{font-weight:620;font-size:1.26em;margin:0 0 .4em}
 #chat-intro button,#back-tips{display:flex;align-items:center;text-align:left;background:#191c25;color:#eff4ff;
   min-height:2.93em;font-size:.88em;padding:.35em 1em;border-radius:1em;font-weight:500;transition:background .14s,color .14s}
@@ -209,7 +223,7 @@ blockquote{border-left:2px solid var(--aqua);padding-left:1.2rem;margin-top:1.65
 .lite-band .download{flex-shrink:0;box-shadow:none;background:#d9defd;color:#0b1528}
 .lite-band .download:hover{background:#e8eaff}
 .player-demo{order:0;min-width:0;position:relative;overflow:hidden;border:1px solid #687caa5c;border-radius:1.55rem;
- background:linear-gradient(175deg,#05092242,#03091517 50%,#060b1dda),url(orbit.webp) 77% 55%/cover}
+ background:linear-gradient(175deg,#05092242,#03091517 50%,#060b1dda),url(melotte.webp) 77% 55%/cover}
 .mini-stage{display:grid;place-items:center;width:100%;min-width:0;min-height:clamp(23rem,31vw,27rem);position:relative;grid-template-columns:100%;padding-bottom:3.6rem;font-size:clamp(.84rem,1.17vw,1.04rem)}
 .mini-player{box-sizing:border-box;box-shadow:0 12px 40px #01041688,inset 0 0 0 1px #b5c6e86b;
  display:flex;align-items:center;width:4em;height:4em;overflow:hidden;border-radius:2.1em;background:#090a0e;
@@ -239,9 +253,9 @@ blockquote{border-left:2px solid var(--aqua);padding-left:1.2rem;margin-top:1.65
 #mini-cover.armed{background:#96fbff22}
 #mini-keys{opacity:0;width:0;gap:.1em;visibility:hidden;transition:opacity .15s ease,width .23s var(--ease)}
 .open #mini-keys{opacity:1;width:9em;visibility:visible}
-#mini-orbi{margin-left:auto;display:grid;place-items:center;flex:none;width:3.85em;height:3.2em;border-radius:2em}
-#mini-orbi:hover{background:#242836}
-#mini-orbi .orbi-face{width:3.3em}
+#mini-aylbi{margin-left:auto;display:grid;place-items:center;flex:none;width:3.85em;height:3.2em;border-radius:2em}
+#mini-aylbi:hover{background:#242836}
+#mini-aylbi .aylbi-face{width:3.3em}
 #mini-keys button{width:2.81em;height:2.81em;border-radius:50%}
 #mini-keys svg{width:1.52em;height:1.52em;fill:currentColor}
 #mini-keys button:hover{background:#222a39}
@@ -250,7 +264,7 @@ blockquote{border-left:2px solid var(--aqua);padding-left:1.2rem;margin-top:1.65
 #mini-full{width:22.5em;max-width:94%;padding:0 1.25em 1.1em;border-radius:1.8em;overflow:hidden;
   color:#fff;background:#090a0e;box-shadow:0 16px 48px #020517a8,0 0 0 1px #ffffff42;line-height:1.35}
 #mini-collapse{display:flex;align-items:center;text-align:left;font-weight:600;gap:.65em;height:3.85em;width:100%}
-#mini-collapse .orbi-face{width:3.25em;margin-left:auto}
+#mini-collapse .aylbi-face{width:3.25em;margin-left:auto}
 #mini-collapse svg{width:1.38em;height:1.38em;margin-right:.3em;order:-1;stroke:#cbd6e9;fill:none;stroke-width:2}
 #mini-full .playing{margin:.4em 0 .85em}
 #mini-full .playing img{width:5em;height:5em}
@@ -305,4 +319,4 @@ blockquote{border-left:2px solid var(--aqua);padding-left:1.2rem;margin-top:1.65
 @media(max-width:1120px){.mini-stage{font-size:min(.94rem,1.52vw)}}
 @media(max-width:800px){.mini-stage{font-size:min(1rem,3.45vw);min-height:max(21rem,22em)}.demo-caption{font-size:.9rem}}
 @media(max-width:390px){nav .links a:nth-child(2){display:none}.island .tabs button svg{display:none}}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important;scale:none!important}}

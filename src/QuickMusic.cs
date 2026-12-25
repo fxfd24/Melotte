@@ -10,7 +10,7 @@ namespace Orbit {
         // Only a pointer over the album/title arms the dwell. Transport buttons
         // never start a timer, even when the user leaves the pointer on pause.
         static readonly string[] MusicLooks={"Круг","Волна","Строка","Обычный вид"};
-        static readonly string[] CoverNames={"Обложка","Винил","Орби"};
+        static readonly string[] CoverNames={"Обложка","Винил","Айлби"};
         static readonly string[] DwellNames={"0,5 с","0,9 с","1,5 с","По клику"};
         static readonly double[] DwellSeconds={.5,.9,1.5,0};
         static readonly double[] IntroSeconds={2,4,6};
@@ -115,7 +115,7 @@ namespace Orbit {
             quickFace.Background=UI.Clear;
             miniPlanet=UI.Put(quickFace,new Orbi(true),-1,3);
             miniPlanet.Set(Model.Neural(BrainKey),Orbi.Mood.Ready,false);
-            PlanetHandle(quickFace,"Чат с Орби");
+            PlanetHandle(quickFace,"Чат с Айлби");
             quickStrip.PreviewMouseMove+=delegate {QuickIntent();};
 
             quickInfo=UI.Box(quickStrip,64,5,150,50);
@@ -208,7 +208,7 @@ namespace Orbit {
             if(recordVisible) {
                 recordVisible=false;previousMusicLook=-1;
                 compact.Height=0;UI.Show(recordBadge,false);
-                UI.Name(compact,"Открыть чат с Орби");
+                UI.Name(compact,"Открыть чат с Айлби");
             }
             return false;
         }
@@ -238,7 +238,7 @@ namespace Orbit {
                 smallPlanet.RenderTransform=Transform.Identity;
                 Canvas.SetLeft(smallPlanet,compact.Width-63);Canvas.SetTop(smallPlanet,4);
             }
-            UI.Name(compact,prefs.QuickMusic?"Наведи для управления музыкой. Нажми на Орби для чата.":"Открыть чат с Орби");
+            UI.Name(compact,prefs.QuickMusic?"Наведи для управления музыкой. Нажми на Айлби для чата.":"Открыть чат с Айлби");
             if(!expanded && !hasBanner && !alarm) Retarget();
         }
         void DrawProgress(double fraction) {

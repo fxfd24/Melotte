@@ -1,4 +1,4 @@
-name: Новая возможность Orbit
+name: Новая возможность Atleyra
 description: Предложить идею для Windows, Linux и macOS
 title: "[Идея] "
 body:
@@ -6,7 +6,7 @@ body:
     id: request
     attributes:
       label: Что ты хочешь сделать?
-      description: Приведи короткий пример запроса к Орби без личных данных.
+      description: Приведи короткий пример запроса к Айлби без личных данных.
     validations:
       required: true
   - type: textarea

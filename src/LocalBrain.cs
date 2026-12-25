@@ -65,7 +65,7 @@ namespace Orbit {
             var config=new ProcessStartInfo {
                 FileName=Path.Combine(folder,"llama-server.exe"),WorkingDirectory=folder,
                 UseShellExecute=false,CreateNoWindow=true,
-                Arguments="--model \""+store.Local(model,model.files[0])+"\" --alias orbit --host 127.0.0.1 --port "+port+
+                Arguments="--model \""+store.Local(model,model.files[0])+"\" --alias aylbi --host 127.0.0.1 --port "+port+
                     " --ctx-size 4096 --parallel 1 --threads "+Math.Max(1,Math.Min(8,Environment.ProcessorCount/2))+
                     " --no-agent --no-webui --offline --no-mmproj --no-cache-prompt --no-slots --no-warmup --log-disable --reasoning off"+
                     (gpu?" --gpu-layers 99":" --device none --gpu-layers 0")
@@ -150,9 +150,9 @@ namespace Orbit {
                         object body;
                         if(ollama) body=new {model="qwen3.5:4b",think=false,stream=false,format=schema,
                             options=new {temperature=0,num_ctx=4096,num_predict=384},messages=messages,keep_alive="2m"};
-                        else body=new {model="orbit",temperature=0,max_tokens=384,stream=false,messages=messages,
+                        else body=new {model="aylbi",temperature=0,max_tokens=384,stream=false,messages=messages,
                             chat_template_kwargs=new {enable_thinking=false},
-                            response_format=new {type="json_schema",json_schema=new {name="orbit",strict=true,schema=schema}}};
+                            response_format=new {type="json_schema",json_schema=new {name="aylbi",strict=true,schema=schema}}};
                         string url=ollama?"http://127.0.0.1:11434/api/chat":endpoint+"/v1/chat/completions";
                         using(var client=Client(ollama?null:token,120))
                         using(var request=new StringContent(serializer.Serialize(body),Encoding.UTF8,"application/json"))

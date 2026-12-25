@@ -44,7 +44,7 @@ namespace Orbit {
             }
             countdown=new Counter(prefs.Minutes*60);
             autoStart=!check && Preferences.AutoStart;
-            Title=Lite?"Orbit Lite":"Orbit";
+            Title=Lite?"Atleyra Lite":"Atleyra";
             WindowStyle=WindowStyle.None;
             ResizeMode=ResizeMode.NoResize;
             WindowStartupLocation=WindowStartupLocation.Manual;
@@ -299,7 +299,7 @@ namespace Orbit {
                     alarm=true;
                     Banner("timer","Время вышло","Нажми, чтобы закрыть",0);
                 }
-                if (!fullScreen) Balloon("Время вышло","Таймер Orbit завершён.");
+                if (!fullScreen) Balloon("Время вышло","Таймер Atleyra завершён.");
             }
             if (hasBanner && now>bannerUntil && !alarm) ClearBanner();
             if (gesture==null && hoverDeadline>0 && now>hoverDeadline && !expanded && !movingWindow && !alarm && !hasBanner && surface.IsMouseOver) {

@@ -10,7 +10,7 @@ using System.Threading;
 
 namespace Orbit {
     internal static partial class DesktopActions {
-        static readonly Regex Restricted=new Regex(@"(?:^|[\s._\\!-])(?:cmd|conhost|powershell\w*|pwsh|terminal|windowsterminal|bash|sh|wsl|python\w*|node|wt|regedit|mmc|mstsc|runas|explorer|rundll32|taskmgr|mshta|cscript|wscript|msiexec|regsvr32|credential|password|keepass\w*|1password|bitwarden|терминал|пароли|удал[а-я]*|unins\w*|install\w*|setup|cleanup|repair|update\w*|orbit\w*)(?:$|[\s._\\!-])",RegexOptions.IgnoreCase);
+        static readonly Regex Restricted=new Regex(@"(?:^|[\s._\\!-])(?:cmd|conhost|powershell\w*|pwsh|terminal|windowsterminal|bash|sh|wsl|python\w*|node|wt|regedit|mmc|mstsc|runas|explorer|rundll32|taskmgr|mshta|cscript|wscript|msiexec|regsvr32|credential|password|keepass\w*|1password|bitwarden|терминал|пароли|удал[а-я]*|unins\w*|install\w*|setup|cleanup|repair|update\w*|orbit\w*|atleyra\w*|melotte\w*|aylbi\w*)(?:$|[\s._\\!-])",RegexOptions.IgnoreCase);
         static bool Usable(string label) {
             return !String.IsNullOrWhiteSpace(label) && label.Length<=105 && !Restricted.IsMatch(label)
                 && !Regex.IsMatch(label,@"[\p{Cf}\p{Cc}]");

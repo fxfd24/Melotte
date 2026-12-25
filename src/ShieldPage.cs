@@ -108,7 +108,7 @@ namespace Orbit {
                 var top=Card(body,37,232);
                 UI.Put(top,UI.Icon("shield",27,cyan),19,19);
                 UI.Text(top,"Сначала проверь кадр",60,17,547,19.5,UI.White,true);
-                Paragraph(top,21,59,600,103,"Орби использует распознавание текста Windows. Я закрою найденные строки и покажу результат. Выдели мышью области, которые нужно скрыть всегда. Потом откроем отдельное окно для OBS.",15);
+                Paragraph(top,21,59,600,103,"Айлби использует распознавание текста Windows. Я закрою найденные строки и покажу результат. Выдели мышью области, которые нужно скрыть всегда. Потом откроем отдельное окно для OBS.",15);
                 Btn(top,20,167,231,"Выбрать окно",ShieldWindows,true,null,43);
                 Btn(top,265,167,232,"Учебный пример",delegate{host.StartShield(new CaptureSource());},false,cyan,43);
                 var rules=Card(body,283,265);
@@ -134,7 +134,7 @@ namespace Orbit {
                     UI.Button(row,0,0,638,55,face,source.Name,delegate{
                         if(!Confirm("Начать локальную проверку этого окна?\n\n"+source.Name+
                             "\n\nБуду получать изображение и распознавать текст в памяти. Смена заголовка или размера прервёт показ. Проверь результат до подключения OBS.","Разрешить предпросмотр?")) return;
-                        if(!source.Valid()) {MessageBox.Show(this,CaptureSource.Stale,"Orbit");ShieldWindows();return;}
+                        if(!source.Valid()) {MessageBox.Show(this,CaptureSource.Stale,"Atleyra");ShieldWindows();return;}
                         host.StartShield(source);
                     },card,14);
                 }

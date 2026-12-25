@@ -50,7 +50,7 @@ namespace Orbit {
             head.Background=UI.Clear;DragHandle(head,false);
             workPlanet=UI.Put(head,new Orbi(true),-9,2);
             workPlanet.RenderTransform=new ScaleTransform(.94,.94);
-            UI.Text(head,"Орби",49,-1,154,19.5,UI.White,true);
+            UI.Text(head,"Айлби",49,-1,154,19.5,UI.White,true);
             progressState=UI.Text(head,"Смотрю",50,24,189,12.5,Accent,true);
             AutomationProperties.SetLiveSetting(progressState,AutomationLiveSetting.Polite);
             workStop=UI.Button(head,271,4,89,38,"■   Стоп","Остановить задачу",EditCommand,Artwork.Ink("#482637"));
@@ -194,8 +194,8 @@ namespace Orbit {
         }
         static string ApprovalNote(DeskAction action,string goal=null) {
             if(action.Op==Operation.Open) return new TaskText(goal).ExactDraft?
-                "Орби проверит окно, найдёт адресата и подготовит черновик. Для отправки спросит ещё раз.":
-                "Орби сможет читать окно, искать и открывать точные совпадения. Ввод текста потребует подтверждения.";
+                "Айлби проверит окно, найдёт адресата и подготовит черновик. Для отправки спросит ещё раз.":
+                "Айлби сможет читать окно, искать и открывать точные совпадения. Ввод текста потребует подтверждения.";
             if(action.Op==Operation.Scan) return "Модель получит только подписи. Для нажатия потребуется отдельное разрешение.";
             if(action.MaySubmit) return "Проверь окно, адресата и текст. Это действие может отправить данные.";
             return "Проверь, в какое поле попадёт текст. Он может стать виден другим.";
@@ -288,11 +288,11 @@ namespace Orbit {
                             await run.Overlay.Aim(action,false);
                         }
                         run.Opening=action.Op==Operation.Open;
-                        string title=action.Op==Operation.Ask?"Вопрос Орби":"Шаг "+run.Step+"   ·   "+(action.Op==Operation.Open?"Доступ к окну":action.Text);
+                        string title=action.Op==Operation.Ask?"Вопрос Айлби":"Шаг "+run.Step+"   ·   "+(action.Op==Operation.Open?"Доступ к окну":action.Text);
                         if(submit) title="Отправить сообщение?";
                         string reply=await Permission(run,title,ApprovalBody(action,goal,run.LastTarget,run.LastInput,run.Permit),
-                            submit?(action.Op==Operation.Enter?"Проверь адресата и текст. Орби нажмёт Enter в этом поле один раз.":
-                                "Проверь адресата и текст. Орби нажмёт «Отправить» один раз."):ApprovalNote(action,goal),
+                            submit?(action.Op==Operation.Enter?"Проверь адресата и текст. Айлби нажмёт Enter в этом поле один раз.":
+                                "Проверь адресата и текст. Айлби нажмёт «Отправить» один раз."):ApprovalNote(action,goal),
                             submit?"Отправить":AuthorizeLabel(action,goal),action.Op==Operation.Ask);
                         if(action.Op==Operation.Ask) {
                             if(run.Permit!=null && run.Permit.HasDraft) {
@@ -342,7 +342,7 @@ namespace Orbit {
                     AssistantStatus(null);
                     if(expanded && page==Page.Agent) {
                         localAction=EditCommand;
-                        Review(finished?"Ответ Орби":"Остановлено",result+(run.Trail.Count>0?"\n\nШаги\n"+String.Join("\n",run.Trail):""),
+                        Review(finished?"Ответ Айлби":"Остановлено",result+(run.Trail.Count>0?"\n\nШаги\n"+String.Join("\n",run.Trail):""),
                             verified?"Окно приложения осталось открытым.":finished?"Это оценка модели. Сверь результат с приложением.":
                                 "Уже выполненные действия остаются в приложении.",
                             "Готово",finished?Orbi.Mood.Done:Orbi.Mood.Ready,false,true);

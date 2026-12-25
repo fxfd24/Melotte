@@ -154,7 +154,7 @@ namespace Orbit {
             phraseBox.Text=draft;
             var thread=ChatBook.Current;
             thread.Add(new Message(true,"Как поменять размер чата?"));
-            var reply=new Message(false,"Потяни за угол с тремя точками. Если хочешь изменить размер текста, зажми Ctrl и крути колесо мыши.","Orbit Mini","guide"){Complete=false};
+            var reply=new Message(false,"Потяни за угол с тремя точками. Если хочешь изменить размер текста, зажми Ctrl и крути колесо мыши.","Aylbi Mini","guide"){Complete=false};
             thread.Add(reply);ChatPaint();Snapshot("wide-chat");
             var editor=liveReply;
             var first=editor.Document.Blocks.FirstBlock.ContentStart.GetNextInsertionPosition(System.Windows.Documents.LogicalDirection.Forward);
@@ -168,7 +168,7 @@ namespace Orbit {
             var space=chatArea.Height;
             Assert(space==Canvas.GetTop(composer)-71 && phraseBox.Height>=2*phraseBox.FontSize*phraseBox.FontFamily.LineSpacing+7 &&
                 Canvas.GetTop(composer)+composer.Height==map.ChatH-17,"Compact transcript and two lines fit the composer");
-            AssistantStatus("Сообщение о работе Орби");
+            AssistantStatus("Сообщение о работе Айлби");
             Assert(chatArea.Height==space-42,"Status only borrows space on demand");
             AssistantStatus(null);Snapshot("small-chat");
             ToggleChatMenu();ZoomChat(10);
@@ -213,9 +213,9 @@ namespace Orbit {
             Assert(GuideTopic("","как перетащить окно")=="position" && GuideTopic("","орби не двигай глазами")=="face" &&
                 GuideTopic("","переведи текст чата")=="" && GuideTopic("","увеличь островок")=="scale","Separate chat, motion and global scale commands");
             if(Motion) {
-                Request("Орби, не следи за курсором");Request("Да");
+                Request("Айлби, не следи за курсором");Request("Да");
                 Assert(!prefs.AnimateOrbi && prefs.Animate,"Disable face without changing other animations");
-                Request("Включи движение Орби");Request("Да");
+                Request("Включи движение Айлби");Request("Да");
                 Assert(prefs.AnimateOrbi,"Restore motion");
             }
         }

@@ -11,16 +11,18 @@ import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
-from team import Team, PATH as TEAM_PATH, entries
+from team import product_name, Team, PATH as TEAM_PATH, entries
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "site" / "dist"
 ASSETS = OUT / "assets"
-BASE = "https://fxfd24.github.io/Orbit/"
-GIT = "https://github.com/fxfd24/Orbit"
-SETUP = GIT + "/releases/latest/download/Orbit-Setup.exe"
-EXE = GIT + "/releases/latest/download/Orbit.exe"
-LITE = GIT + "/releases/latest/download/Orbit-Lite.exe"
+BASE = "https://fxfd24.github.io/Melotte/"
+# An Atom ID is permanent. Keep existing items from reappearing as new after the move.
+ORIGINAL = "https://fxfd24.github.io/Orbit/"
+GIT = "https://github.com/fxfd24/Melotte"
+SETUP = GIT + "/releases/latest/download/Atleyra-Setup.exe"
+EXE = GIT + "/releases/latest/download/Atleyra.exe"
+LITE = GIT + "/releases/latest/download/Atleyra-Lite.exe"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 MONTHS = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
 escape = html.escape
@@ -89,7 +91,7 @@ def picture(part, base=""):
 def post_links(posts, base):
     return "".join(f'''<a class="post" href="{base}{article(post)}">
         <div class="post-image">{picture(post["highlights"][0], base)}</div>
-        <div><div class="meta">Orbit {post["version"]} <i></i> {stamp(post)}</div>
+        <div><div class="meta">{product_name(post["version"])} {post["version"]} <i></i> {stamp(post)}</div>
         <h3>{escape(post["title"])}</h3><p>{escape(post["summary"])}</p></div></a>''' for post in posts)
 
 
@@ -102,7 +104,7 @@ def write(url, title, description, main, page_class=""):
     base = "../" * url.count("/") or "./"
     name = OUT / url / "index.html"
     name.parent.mkdir(parents=True, exist_ok=True)
-    brand = f'<a class="brand" href="{base}"><img width="42" height="42" src="{base}assets/logo.png" alt="">Orbit</a>'
+    brand = f'<a class="brand" href="{base}"><img width="42" height="42" src="{base}assets/melotte.svg" alt="">Melotte</a>'
     content = f'''<!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -113,9 +115,10 @@ def write(url, title, description, main, page_class=""):
 <meta property="og:type" content="{"article" if page_class=="story" else "website"}">
 <meta property="og:url" content="{BASE}{url}">
 <meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(description)}">
-<meta property="og:image" content="{BASE}assets/hero-22.png">
-<link rel="icon" href="{base}assets/logo.png">
-<link rel="alternate" type="application/atom+xml" title="Блог Orbit" href="{base}feed.xml">
+<meta property="og:image" content="{BASE}assets/hero-23.png">
+<meta property="og:site_name" content="Melotte">
+<link rel="icon" type="image/svg+xml" href="{base}assets/melotte.svg">
+<link rel="alternate" type="application/atom+xml" title="Блог Melotte" href="{base}feed.xml">
 <link rel="stylesheet" href="{base}assets/site.css">
 <link rel="stylesheet" href="{base}assets/team.css">
 <script src="{base}assets/site.js" defer></script>
@@ -136,39 +139,44 @@ def homepage(posts):
     page = (template.replace("@DOWNLOAD@", download()).replace("@SETUP@", SETUP).replace("@EXE@", EXE)
             .replace("@GIT@", GIT).replace("@LITE@", LITE).replace("@VERSION@", VERSION).replace("@ARTICLE@", article(posts[0]))
             .replace("@RECENT@", post_links(posts[:1], "")).replace("@COUNT@", str(len(json.loads((ROOT / "models" / "catalog.json").read_text(encoding="utf-8"))))))
-    write("", "Orbit — Орби для Windows", "Общайся с Орби, подбери локальную модель и поручай задачи в приложениях Windows. Бесплатно для Windows 10 и 11, есть лёгкая версия Lite.", page, "home")
+    write("", "Atleyra для Windows · Айлби от Melotte", "Общайся с Айлби, подбери локальную модель и поручай задачи в приложениях Windows. Бесплатно для Windows 10 и 11, есть лёгкая версия Lite.", page, "home")
 
 
 def developers(team):
-    write(TEAM_PATH, "Кто делает Orbit — команда и история изменений",
-          "Разработчики Orbit, их профили на GitHub и вклад в каждую версию. Планы для Linux и macOS.",
+    write(TEAM_PATH, "Кто делает Melotte — команда и история изменений",
+          "Разработчики Atleyra, их профили на GitHub и вклад в каждую версию. Планы для Linux и macOS.",
           team.landing(stamp), "blog crew")
     for login, person in team.people.items():
-        write(f"{TEAM_PATH}{login}/", f'@{login} — {person["role"]} · Orbit', person["bio"],
+        write(f"{TEAM_PATH}{login}/", f'@{login} — {person["role"]} · Atleyra', person["bio"],
               team.profile(login, stamp), "blog crew")
     subprocess.run([sys.executable, "-X", "utf8", ROOT / "tools/guides.py", "--bundle",
-                    OUT / TEAM_PATH / "orbit-guides.zip"], check=True)
+                    OUT / TEAM_PATH / "melotte-guides.zip"], check=True)
+    # Preserve bookmarks to the developer kit without maintaining a second edition.
+    shutil.copyfile(OUT / TEAM_PATH / "melotte-guides.zip", OUT / TEAM_PATH / "orbit-guides.zip")
 
 
 def blog(posts, team):
-    title = "Блог Orbit"
+    title = "Блог Melotte"
     roadmap = (ROOT / "site" / "roadmap.html").read_text(encoding="utf-8")
-    write("blog/smart-mode/", "Вечерние подсказки — в планах Orbit",
-          "Как Орби сможет предлагать навыки для повторяющихся действий. Это идея для будущего релиза.", roadmap, "story")
-    write("blog/", title + " — новые версии для Windows", "Новые возможности, примеры команд и изменения в каждом выпуске Orbit.",
+    write("blog/smart-mode/", "Вечерние подсказки — в планах Atleyra",
+          "Как Айлби сможет предлагать навыки для повторяющихся действий. Это идея для будущего релиза.", roadmap, "story")
+    write("blog/", title + " — новые версии для Windows", "Новые возможности, примеры команд и изменения в каждом выпуске Atleyra.",
           f'''<div class="wrap reading"><div class="eyebrow">Журнал обновлений</div><h1>{title}</h1>
           <p class="lead">Что нового в островке и как это попробовать.</p>
           <div class="blog-paths">{team.teaser()}
-          <a class="roadmap" href="smart-mode/"><span>В планах · Будущий релиз</span><strong>Что Орби предложит в конце дня →</strong></a></div>
+          <a class="roadmap" href="smart-mode/"><span>В планах · Будущий релиз</span><strong>Что Айлби предложит в конце дня →</strong></a></div>
         <div class="posts">{post_links(posts, "../")}</div></div>''', "blog")
     for idx, post in enumerate(posts):
         version = post["version"]
         authors = team.authors(version)
         multiple = len(authors) > 1
         story = f'''<article class="wrap reading">
-        <div class="meta"><a href="../">Блог</a><i></i>Orbit {post["version"]}<i></i>{stamp(post)}</div>
+        <div class="meta"><a href="../">Блог</a><i></i>{product_name(post["version"])} {post["version"]}<i></i>{stamp(post)}</div>
         <h1>{escape(post["title"])}</h1><p class="lead">{escape(post["summary"])}</p>
         <div class="article-makers"><a href="../developers/">Разработка</a>{team.signatures(authors, "../../")}</div>'''
+        if product_name(version) == "Orbit":
+            story += ('<p class="archive-note">Архив выпуска. Теперь островок называется Atleyra, а помощник — Айлби. '
+                      '<a class="underline" href="../2.3.0/">Как перейти на новую версию</a></p>')
         for feature in post["highlights"]:
             story += f'''<section class="feature" id="{Path(feature["media"]).stem}"><div class="post-image"><a href="../../assets/{feature["media"]}" aria-label="Увеличить изображение">{picture(feature, "../../")}</a></div>
             <div><h2>{escape(feature["title"])}</h2><p>{escape(feature["body"])}</p>
@@ -184,27 +192,28 @@ def blog(posts, team):
         related = posts[idx+1:idx+2] or posts[:1]
         if related and related[0] != post:
             story += f'<aside class="wrap reading"><h2>Ещё из блога</h2>{post_links(related, "../../")}</aside>'
-        write(article(post), f'{post["title"]} — Orbit {post["version"]}', post["summary"], story, "story")
+        write(article(post), f'{post["title"]} — {product_name(post["version"])} {post["version"]}', post["summary"], story, "story")
 
 
 def feed(posts, team):
     atom = ET.Element("feed", xmlns="http://www.w3.org/2005/Atom")
-    ET.SubElement(atom, "title").text = "Блог Orbit"
-    ET.SubElement(atom, "id").text = BASE + "blog/"
+    ET.SubElement(atom, "title").text = "Блог Melotte"
+    ET.SubElement(atom, "id").text = ORIGINAL + "blog/"
     ET.SubElement(atom, "link", href=BASE + "feed.xml", rel="self")
     ET.SubElement(atom, "link", href=BASE + "blog/")
-    ET.SubElement(ET.SubElement(atom, "author"), "name").text = "Orbit"
+    ET.SubElement(ET.SubElement(atom, "author"), "name").text = "Melotte"
     ET.SubElement(atom, "updated").text = posts[0]["date"] + "T00:00:00Z"
     idea = ET.SubElement(atom, "entry")
-    ET.SubElement(idea, "title").text = "В планах · Что Орби предложит в конце дня"
-    ET.SubElement(idea, "id").text = BASE + "blog/smart-mode/"
+    ET.SubElement(idea, "title").text = "В планах · Что Айлби предложит в конце дня"
+    ET.SubElement(idea, "id").text = ORIGINAL + "blog/smart-mode/"
     ET.SubElement(idea, "link", href=BASE + "blog/smart-mode/")
     ET.SubElement(idea, "updated").text = "2026-12-24T00:00:00Z"
-    ET.SubElement(idea, "summary").text = "Вечерние предложения пока в планах. В Orbit 2.0 этой функции нет."
+    ET.SubElement(idea, "summary").text = "Вечерние предложения пока в планах."
     for post in posts:
         entry = ET.SubElement(atom, "entry")
-        ET.SubElement(entry, "title").text = "Orbit " + post["version"] + ". " + post["title"]
-        ET.SubElement(entry, "id").text = BASE + article(post)
+        ET.SubElement(entry, "title").text = product_name(post["version"]) + " " + post["version"] + ". " + post["title"]
+        identity = ORIGINAL if product_name(post["version"]) == "Orbit" else BASE
+        ET.SubElement(entry, "id").text = identity + article(post)
         ET.SubElement(entry, "link", href=BASE + article(post))
         ET.SubElement(entry, "updated").text = post["date"] + "T00:00:00Z"
         ET.SubElement(entry, "summary").text = post["summary"]
@@ -217,11 +226,11 @@ def feed(posts, team):
 
 def markdown(post):
     url = f'{GIT}/releases/download/v{post["version"]}'
-    lite = f' · [Lite для слабых ПК]({url}/Orbit-Lite.exe)' if number(post["version"]) >= (1, 2, 0) else ''
+    lite = f' · [Lite для слабых ПК]({url}/Atleyra-Lite.exe)' if number(post["version"]) >= (1, 2, 0) else ''
     body = [f'## {post["title"]}', post["summary"],
-            f'[Скачать для Windows x64]({url}/Orbit-Setup.exe){lite} · [Без установки]({url}/Orbit.exe) · [Подробности в блоге]({BASE}{article(post)})']
+            f'[Скачать для Windows x64]({url}/Atleyra-Setup.exe){lite} · [Без установки]({url}/Atleyra.exe) · [Подробности в блоге]({BASE}{article(post)})']
     for part in post["highlights"]:
-        src = f'https://raw.githubusercontent.com/fxfd24/Orbit/v{post["version"]}/docs/{part["media"]}'
+        src = f'https://raw.githubusercontent.com/fxfd24/Melotte/v{post["version"]}/docs/{part["media"]}'
         body.extend([f'### {part["title"]}', part["body"], '> ' + part["example"],
                      f'<img src="{src}" alt="{escape(part["alt"])}" width="650">'])
     if post["fixes"]:
@@ -261,7 +270,7 @@ def build():
     OUT.mkdir(exist_ok=True)
     ASSETS.mkdir(exist_ok=True)
     team = Team(entries(), posts)
-    published_assets = {"hero-22.png", "orbi-gaze-21.png", "orbi-badge-21.png"}
+    published_assets = {"hero-23.png", "aylbi-gaze-23.png", "aylbi-badge-23.png"}
     for post in posts:
         for part in post["highlights"]:
             published_assets.update([part["media"], part["media"] + ".png"])
@@ -285,7 +294,7 @@ def build():
             raise ValueError(f"Unresolved template placeholder in {path}")
         CheckLinks(path).feed(rendered)
     ET.parse(OUT / "feed.xml")
-    print(f"Orbit {VERSION} · {len(posts)} articles · links OK")
+    print(f"Atleyra {VERSION} · {len(posts)} articles · links OK")
 
 
 if __name__ == "__main__":

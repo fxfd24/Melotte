@@ -51,7 +51,7 @@ namespace Orbit {
             toolsSkills=MenuItem(47,"spark","Навыки",delegate {OpenCenter(Section.Skills);});
             toolsStream=MenuItem(86,"shield","Защита эфира",delegate {if(historyOpen) ShowHistory(false);ShieldGuide();});
             toolsTour=MenuItem(125,"pointer","Обзор",delegate {StartTour(false);});
-            toolsSettings=MenuItem(164,"gear","Настройки Orbit",delegate{Switch(Page.Options);});
+            toolsSettings=MenuItem(164,"gear","Настройки Atleyra",delegate{Switch(Page.Options);});
             UI.Panel(chatMenu,18,211,256,1,0,Artwork.Ink("#363B49"));
             UI.Text(chatMenu,"Размер чата",20,222,145,13.6,sideInk,true);
             sizeLabel=UI.Text(chatMenu,"",156,222,115,13,UI.Grey,false,TextAlignment.Right);

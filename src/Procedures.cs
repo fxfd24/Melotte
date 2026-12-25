@@ -142,7 +142,7 @@ namespace Orbit {
                 case "time":description=DateTime.Now.ToString("HH:mm  ·  d MMMM, dddd",Russian);localAction=delegate{};break;
                 case "skills":description="Открыть список навыков";localAction=delegate{OpenCenter(Section.Skills);};break;
                 case "models":description="Выбрать локальную модель";localAction=delegate{OpenCenter(Section.Models);};break;
-                case "updates":description="Открыть обновления Orbit";localAction=delegate{OpenCenter(Section.Updates);};break;
+                case "updates":description="Открыть обновления Atleyra";localAction=delegate{OpenCenter(Section.Updates);};break;
             }
         }
     }

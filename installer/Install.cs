@@ -14,14 +14,27 @@ namespace Orbit
         public const string Version = ReleaseInfo.Version;
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string AppsKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\OrbitIsland";
-        public const string CloseFirst = "Закройте Orbit через значок в трее и повторите попытку.";
-        public static readonly string Folder = Path.Combine(UserFolder(Environment.SpecialFolder.LocalApplicationData), "Programs", "OrbitIsland");
-        public static readonly string Exe = Path.Combine(Folder, "Orbit.exe");
+        public const string CloseFirst = "Закройте Atleyra через значок в трее и повторите попытку.";
+        // Old shortcuts, pinned targets and autorun commands still point here. Never use a
+        // directory from the registry as a write destination. Only these two paths are ours.
+        static readonly string Programs = Path.Combine(UserFolder(Environment.SpecialFolder.LocalApplicationData), "Programs");
+        static readonly string LegacyFolder = Path.Combine(Programs, "OrbitIsland");
+        public static readonly bool LegacyLocation = HasLegacyLocation();
+        public static readonly string Folder = LegacyLocation ? LegacyFolder : Path.Combine(Programs, "Atleyra");
+        public static readonly string Exe = Path.Combine(Folder, LegacyLocation ? "Orbit.exe" : "Atleyra.exe");
+        static Install() { }
+        static bool HasLegacyLocation()
+        {
+            using (var key = Registry.CurrentUser.OpenSubKey(AppsKey))
+                return key != null && Same(key.GetValue("InstallLocation") as string, LegacyFolder);
+        }
         static readonly string Remover = Path.Combine(Folder, "Uninstall.exe");
         static readonly string Source = Assembly.GetExecutingAssembly().Location;
         static readonly string UninstallCommand = "\"" + Remover + "\" --remove";
-        static readonly string StartLink = Path.Combine(UserFolder(Environment.SpecialFolder.Programs), "Orbit.lnk");
-        static readonly string DesktopLink = Path.Combine(UserFolder(Environment.SpecialFolder.DesktopDirectory), "Orbit.lnk");
+        static readonly string StartLink = Path.Combine(UserFolder(Environment.SpecialFolder.Programs), "Atleyra.lnk");
+        static readonly string DesktopLink = Path.Combine(UserFolder(Environment.SpecialFolder.DesktopDirectory), "Atleyra.lnk");
+        static readonly string OldStart = Path.Combine(UserFolder(Environment.SpecialFolder.Programs), "Orbit.lnk");
+        static readonly string OldDesktop = Path.Combine(UserFolder(Environment.SpecialFolder.DesktopDirectory), "Orbit.lnk");
 
         static string UserFolder(Environment.SpecialFolder name)
         {
@@ -34,7 +47,7 @@ namespace Orbit
         static bool Same(string a, string b) { return String.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
         public static bool Removing { get { return Same(Source, Remover); } }
         public static bool OurStartup(string command) { return Same(command, "\"" + Exe + "\" --tray"); }
-        public static bool OnDesktop { get { return OwnLink(DesktopLink); } }
+        public static bool OnDesktop { get { return OwnLink(DesktopLink) || (LegacyLocation && OwnLink(OldDesktop)); } }
         public static bool Installed
         {
             get
@@ -59,11 +72,11 @@ namespace Orbit
                 dynamic link = shell.CreateShortcut(path);
                 try
                 {
-                    if (!write) return Same((string)link.TargetPath, Exe);
+                    if (!write) return Same((string)link.TargetPath, Exe) && String.IsNullOrEmpty((string)link.Arguments);
                     link.TargetPath = Exe;
                     link.WorkingDirectory = Folder;
                     link.IconLocation = Exe + ",0";
-                    link.Description = "Orbit — чат с Орби и виджеты Windows";
+                    link.Description = "Atleyra от Melotte · Чат с Айлби и виджеты Windows";
                     link.Save();
                     return true;
                 }
@@ -83,11 +96,15 @@ namespace Orbit
             return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
         }
 
-        static void Validate(string path, bool installed, string original)
+        static void Validate(string path, bool installed, string original, string previous)
         {
             if (!File.Exists(path)) return;
+            if (!installed || IsRedirected(path)) throw new IOException("Путь занят. Проверьте папку установки.\n" + path);
             var info = FileVersionInfo.GetVersionInfo(path);
-            if (!installed || IsRedirected(path) || !Same(info.OriginalFilename, original) || !Same(info.ProductName, "Orbit"))
+            bool current = Same(info.ProductName, "Atleyra") && Same(info.OriginalFilename, original);
+            bool compatible = (LegacyLocation || Same(path, Remover)) &&
+                Same(info.ProductName, "Orbit") && Same(info.OriginalFilename, previous);
+            if (!current && !compatible)
                 throw new IOException("Путь занят другим файлом. Переместите его и повторите попытку.\n" + path);
         }
 
@@ -100,12 +117,12 @@ namespace Orbit
                 if (!free) throw new InvalidOperationException(CloseFirst);
                 bool installed = Installed;
                 if (Directory.Exists(Folder) && IsRedirected(Folder))
-                    throw new IOException("Папка Orbit перенаправлена. Проверьте путь установки.");
-                Validate(Exe, installed, "Orbit.exe");
-                Validate(Remover, installed, "Orbit-Setup.exe");
+                    throw new IOException("Папка Atleyra перенаправлена. Проверьте путь установки.");
+                Validate(Exe, installed, "Atleyra.exe", "Orbit.exe");
+                Validate(Remover, installed, "Atleyra-Setup.exe", "Orbit-Setup.exe");
                 if (remove)
                 {
-                    if (!installed) throw new IOException("Orbit уже удалён.");
+                    if (!installed) throw new IOException("Atleyra уже удалена.");
                     Remove();
                 }
                 else Put(installed, desktop);
@@ -127,6 +144,11 @@ namespace Orbit
                 files.Write(Remover, delegate(string staged) { File.Copy(Source, staged); });
                 files.Shortcut(StartLink, true);
                 files.Shortcut(DesktopLink, desktop);
+                if (LegacyLocation)
+                {
+                    files.Shortcut(OldStart, false);
+                    files.Shortcut(OldDesktop, false);
+                }
                 try
                 {
                     using (var key = Registry.CurrentUser.CreateSubKey(AppsKey))
@@ -135,12 +157,12 @@ namespace Orbit
                         key.SetValue("UninstallString", UninstallCommand);
                         key.SetValue("DisplayIcon", "\"" + Exe + "\",0");
                         key.SetValue("Publisher", "fxfd24");
-                        key.SetValue("URLInfoAbout", "https://fxfd24.github.io/Orbit/");
+                        key.SetValue("URLInfoAbout", "https://fxfd24.github.io/Melotte/");
                         key.SetValue("NoModify", 1);
                         key.SetValue("NoRepair", 1);
                         key.SetValue("EstimatedSize", (int)((new FileInfo(Exe).Length + new FileInfo(Remover).Length + 1023) / 1024));
                         key.SetValue("DisplayVersion", Version);
-                        key.SetValue("DisplayName", "Orbit");
+                        key.SetValue("DisplayName", "Atleyra");
                     }
                 }
                 catch
@@ -160,10 +182,15 @@ namespace Orbit
             {
                 files.Shortcut(StartLink, false);
                 files.Shortcut(DesktopLink, false);
+                if (LegacyLocation)
+                {
+                    files.Shortcut(OldStart, false);
+                    files.Shortcut(OldDesktop, false);
+                }
                 files.Retire(Exe);
                 // A running image can be renamed, but Windows may keep it locked
                 // through process exit. Leave only that temporary file to Windows.
-                files.Retire(Remover, Removing ? Path.Combine(Path.GetTempPath(), "Orbit-" + Guid.NewGuid().ToString("N") + ".tmp") : null);
+                files.Retire(Remover, Removing ? Path.Combine(Path.GetTempPath(), "Atleyra-" + Guid.NewGuid().ToString("N") + ".tmp") : null);
                 using (var key = Registry.CurrentUser.OpenSubKey(RunKey, true))
                 {
                     if (key != null && OurStartup(key.GetValue("OrbitIsland") as string))
@@ -181,7 +208,7 @@ namespace Orbit
         {
             readonly Stack<Action> rollback = new Stack<Action>();
             readonly List<string> retired = new List<string>();
-            static string Temp(string path) { return Path.Combine(Path.GetDirectoryName(path), "Orbit-" + Guid.NewGuid().ToString("N")); }
+            static string Temp(string path) { return Path.Combine(Path.GetDirectoryName(path), "Atleyra-" + Guid.NewGuid().ToString("N")); }
             static void Delete(string path) { try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
             public void Write(string path, Action<string> create)
             {
@@ -209,7 +236,7 @@ namespace Orbit
             {
                 if (OwnLink(path)) { if (!wanted) Retire(path); return; }
                 if (!wanted) return;
-                if (File.Exists(path)) throw new IOException("Ярлык Orbit уже используется. Переименуйте его перед установкой.\n" + path);
+                if (File.Exists(path)) throw new IOException("Ярлык Atleyra уже используется. Переименуйте его перед установкой.\n" + path);
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 Write(path, staged => Link(staged, true));
             }

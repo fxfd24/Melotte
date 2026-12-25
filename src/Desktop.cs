@@ -41,7 +41,7 @@ namespace Orbit {
             hotKey=RegisterHotKey(hwnd,99,0x4003,0x4F); // MOD_NOREPEAT, Ctrl+Alt+O
             voiceKey=RegisterHotKey(hwnd,100,0x4003,0x20);
             ShowVoiceKey();
-            hint.Text=hotKey?"Ctrl + Alt + O    ·    Открыть Orbit":"Orbit   ·   Ctrl + Alt + O занято";
+            hint.Text=hotKey?"Ctrl + Alt + O    ·    Открыть Atleyra":"Atleyra   ·   Ctrl + Alt + O занято";
         }
         IntPtr HandleMessage(IntPtr handle,int msg,IntPtr wp,IntPtr lp,ref bool handled) {
             if (msg==0x06 && (wp.ToInt64()&65535)!=0 && lp!=IntPtr.Zero && lp!=hwnd) previousApp=lp;
@@ -95,13 +95,13 @@ namespace Orbit {
         }
         void MakeTray() {
             trayIcon=Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
-            tray=new Forms.NotifyIcon {Icon=trayIcon,Text=hotKey?"Orbit  ·  Ctrl + Alt + O":"Orbit"};
+            tray=new Forms.NotifyIcon {Icon=trayIcon,Text=hotKey?"Atleyra  ·  Ctrl + Alt + O":"Atleyra"};
             tray.MouseClick+=delegate(object sender,Forms.MouseEventArgs e) {if (e.Button==Forms.MouseButtons.Left) BringBack();};
             tray.BalloonTipClicked+=delegate{if(newsBalloon) OpenCenter(Section.Updates);else BringBack();};
             menu=new Forms.ContextMenuStrip();
             menu.Opening+=delegate{menuOpen=true;};
             menu.Closed+=delegate{menuOpen=false;};
-            menu.Items.Add("Чат с Орби",null,delegate{OpenAssistant(false);});
+            menu.Items.Add("Чат с Айлби",null,delegate{OpenAssistant(false);});
             menu.Items.Add("Виджеты",null,delegate{BringBack();Switch(lastPage);});
             menu.Items.Add("Защита эфира",null,delegate{OpenCenter(Section.Shield);});
             menu.Items.Add("Внешний вид",null,delegate{OpenCenter(Section.Appearance);});

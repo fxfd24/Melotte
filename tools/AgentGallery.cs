@@ -18,8 +18,7 @@ namespace Orbit {
             prefs.Animate=true;prefs.AnimateOrbi=true;prefs.Brain="mini";prefs.LearnSkills=true;
             Rebuild();NewChat();GalleryState(Page.Agent);
             SetChatDimensions(394,604);ZoomChat(100);
-            ReviewIllustration(rootPath,docs,"В приложении Пример отправь ❤️ в чат „Роман“","❤️","message-221.png",false);
-#if ARCHIVE21
+            ReviewIllustration(rootPath,docs,"В приложении Пример отправь ❤️ в чат „Роман“","❤️","message-23.png",false);
             prefs.Brain="mini";Rebuild();NewChat();GalleryState(Page.Agent);
             planet.Frame(1.25);
             planet.AdvancePose(.5,Orbi.Target(-100,20,124));
@@ -27,21 +26,19 @@ namespace Orbit {
             var chat=View(2);
             SavePng(Paint(1040,576,2,delegate(DrawingContext dc) {
                 Backdrop(dc,1040,576,0);
-                dc.DrawImage(logo,new Rect(58,57,73,73));
-                Label(dc,"Orbit",149,38,65,"#FFFFFF",true);
-                dc.DrawRoundedRectangle(Artwork.Ink("#3547CFF8"),null,new Rect(327,71,84,40),20,20);
-                Label(dc,ReleaseInfo.Version,344,76,18,"#90F4F4",true);
-                Label(dc,"Твой агент",56,171,62,"#F7FBFF",true);
-                Label(dc,"для Windows",56,242,65,"#8DF3F5",true);
-                Label(dc,"Попроси Орби помочь в программе.",60,368,22,"#E3EDFF",false);
-                Label(dc,"Он покажет, что собирается сделать.",60,402,22,"#E3EDFF",false);
-                Label(dc,"Windows 10 и 11    ·    x64    ·    Бесплатно",60,492,17,"#9AE9F5",true);
+                dc.DrawImage(logo,new Rect(53,53,52,52));
+                Label(dc,"Melotte",117,57,29,"#F1F4FF",true);
+                Label(dc,"Atleyra",53,144,82,"#FFFFFF",true);
+                Label(dc,"для Windows",56,243,58,"#8DF3F5",true);
+                Label(dc,"Нажми на планету и спроси Айлби.",60,363,23,"#E3EDFF",false);
+                Label(dc,"Чат, музыка и быстрые действия",60,400,23,"#E3EDFF",false);
+                Label(dc,"у края экрана.",60,434,23,"#E3EDFF",false);
+                Label(dc,"Версия "+ReleaseInfo.Version+"    ·    Windows 10 и 11 x64",60,507,17,"#9AE9F5",true);
                 DrawPanelShot(dc,chat,629,31,Wide*.85,AssistantTall*.85);
-            }),Path.Combine(docs,"hero-22.png"));
+            }),Path.Combine(docs,"hero-23.png"));
             WriteTour(rootPath,true);
-            ReviewIllustration(rootPath,docs,DemoRequest,DemoBody,"review-22.png",true);
-            ArchiveGallery();
-#endif
+            ReviewIllustration(rootPath,docs,DemoRequest,DemoBody,"review-23.png",true);
+            ProductGallery();
         }
         void ReviewIllustration(string rootPath,string docs,string request,string body,string output,bool animate) {
             var text=new TaskText(request);
@@ -75,7 +72,7 @@ namespace Orbit {
             grant.Record(new DeskAction {View=window,Item=note,Op=Operation.Type,Argument=body});
             var action=new DeskAction {View=window,Op=Operation.Click,Item=new ControlView {Enabled=true,Name="Отправить",Clickable=true}};
             Review("Отправить сообщение?",ApprovalBody(action,request,"","",grant),
-                "Проверь адресата и текст. Орби нажмёт «Отправить» один раз.","Отправить",Orbi.Mood.Review);
+                "Проверь адресата и текст. Айлби нажмёт «Отправить» один раз.","Отправить",Orbi.Mood.Review);
             Settle();return View();
         }
         static BitmapSource DemoWindow(bool open,bool filled) {
@@ -170,7 +167,7 @@ namespace Orbit {
                         dc.PushOpacity(1-blend);
                         DrawPanelShot(dc,progress,originX,originY,Wide*scale,136*scale);
                         Label(dc,"Действия",44,254,36,"#FFFFFF",true);
-                        Label(dc,"Орби показывает каждый шаг.",46,323,19,"#BFD1E9",false);
+                        Label(dc,"Айлби показывает каждый шаг.",46,323,19,"#BFD1E9",false);
                         Label(dc,"Перед отправкой он попросит",46,368,19,"#BFD1E9",false);
                         Label(dc,"сверить имя и текст.",46,397,19,"#BFD1E9",false);
                         dc.DrawImage(perimeter,new Rect(0,0,W22,H22));

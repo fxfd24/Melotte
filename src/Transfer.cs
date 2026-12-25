@@ -47,7 +47,7 @@ namespace Orbit {
                 cancel.ThrowIfCancellationRequested();
                 if (!Trusted(uri,model)) throw new InvalidDataException("Сервер загрузки не подтверждён.");
                 var request=(HttpWebRequest)WebRequest.Create(uri);
-                request.UserAgent="Orbit/"+ReleaseInfo.Version;
+                request.UserAgent="Atleyra/"+ReleaseInfo.Version;
                 request.Timeout=30000;request.ReadWriteTimeout=45000;
                 request.AllowAutoRedirect=false;
                 request.UseDefaultCredentials=false;

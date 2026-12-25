@@ -64,7 +64,7 @@ namespace Orbit {
             reviewBadge=UI.Put(reviewHead,new Orbi(true),-9,2);
             reviewBadge.RenderTransform=new ScaleTransform(.94,.94);
             reviewBadge.Set(Model.Neural(BrainKey),Orbi.Mood.Review,false);
-            UI.Text(reviewHead,"Орби",49,-1,154,19.5,UI.White,true);
+            UI.Text(reviewHead,"Айлби",49,-1,154,19.5,UI.White,true);
             reviewStatus=UI.Text(reviewHead,"",50,24,209,12.5,Accent,true);
             UI.Symbol(reviewHead,276,4,38,"back","Вернуться к задаче",EditCommand,UI.Grey);
             UI.Symbol(reviewHead,322,4,38,"close","Остановить и свернуть",ClosePanel,UI.Grey);
@@ -78,7 +78,7 @@ namespace Orbit {
             draftBox.Margin=new Thickness(10,8,10,6);
             preview=UI.Text(reviewPage,"",5,439,350,14,UI.Grey);
             preview.TextWrapping=TextWrapping.Wrap;preview.Height=85;
-            clarification=Edit(reviewPage,443,55,200,"Ответь на вопрос Орби",out clarifyPanel);
+            clarification=Edit(reviewPage,443,55,200,"Ответь на вопрос Айлби",out clarifyPanel);
             UI.Show(clarifyPanel,false);
             returnButton=UI.Button(reviewPage,0,531,111,48,"Изменить","Вернуться к фразе",EditCommand,UI.Soft);
             applyPlan=UI.Button(reviewPage,118,531,242,48,"Выполнить","Подтвердить действие",RunPlan,Accent);

@@ -116,7 +116,7 @@ namespace Orbit {
                                 object body;
                                 if(ollama) body=new {model="qwen3.5:4b",think=false,stream=true,
                                     options=new {temperature=.65,num_ctx=4096,num_predict=960},messages=messages,keep_alive="2m"};
-                                else body=new {model="orbit",temperature=.65,max_tokens=960,stream=true,
+                                else body=new {model="aylbi",temperature=.65,max_tokens=960,stream=true,
                                     chat_template_kwargs=new {enable_thinking=false},messages=messages};
                                 using(var req=new HttpRequestMessage(HttpMethod.Post,url)) {
                                     req.Content=new StringContent(serializer.Serialize(body),Encoding.UTF8,"application/json");

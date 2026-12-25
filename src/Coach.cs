@@ -24,10 +24,10 @@ namespace Orbit {
         static string GuideTopic(string input,string text) {
             if(text.Length==0 || text.Length>170) return "";
             if(Mini.WantsTour(text)) return "tour";
-            if(Regex.IsMatch(text,@"^(привет|приветик|привет орби|орби привет|здравствуй|здравствуйте|даров|добрый день|помоги|помощь|что умеешь|как начать)$")) return "hi";
-            if(Regex.IsMatch(text,@"^(спасибо|благодарю|спасибо орби)$")) return "thanks";
+            if(Regex.IsMatch(text,@"^(привет|приветик|привет " + Brand.Agent + @"|" + Brand.Agent + @" привет|здравствуй|здравствуйте|даров|добрый день|помоги|помощь|что умеешь|как начать)$")) return "hi";
+            if(Regex.IsMatch(text,@"^(спасибо|благодарю|спасибо " + Brand.Agent + @")$")) return "thanks";
             if(Regex.IsMatch(text,@"\b(пиш[иу]|напиши|составь|переведи|сочини|прочитай|отправь|перешли|найди (?:чат|контакт))\b")) return "";
-            if(Regex.IsMatch(text,@"^(?:орби )?(?:покажи |открой |где |какая у (?:тебя|нас) )?(?:лицензи\w*|условия (?:орби|orbit)|об (?:орби|orbit)|авторские права|источники и лицензии)(?: (?:орби|orbit))?$")) return "about";
+            if(Regex.IsMatch(text,@"^(?:" + Brand.Agent + @" )?(?:покажи |открой |где |какая у (?:тебя|нас) )?(?:лицензи\w*|условия " + Brand.Either + @"|об " + Brand.Either + @"|авторские права|источники и лицензии)(?: " + Brand.Either + @")?$")) return "about";
             if(Regex.IsMatch(text,@"\b(коротки\w* режим|режим муз\w*|винил\w*|пластинк\w*|вместо обложк\w*|вид круга|стиль круга|внутри круж\w*|быстр\w* плеер|музыкальн\w* остров\w*|дизайн плеер\w*|кнопк\w* при наведении|назван\w* при наведении|управлен\w* при наведении)\b") ||
                 Regex.IsMatch(text,@"\b(песн\w*|музык\w*|плеер\w*|трек\w*|обложк\w*)\b") &&
                 Regex.IsMatch(text,@"круж|круг|назван|коротк|нав[её]д|удерж|вид|настр|волну|волна|строк[ау]|переключать|кнопк|стрелк|по клику|по щелчку|управлен|задерж|начал|на паузе|после паузы|при паузе|плеер.+пауз")) return "music";
@@ -41,26 +41,26 @@ namespace Orbit {
             if(Regex.IsMatch(text,@"\b(шрифт\w*|букв[ыау])\b") && (chat || adjust || Regex.IsMatch(text,@"\b(настрой|[0-9]{2,3})\b")) ||
                 Regex.IsMatch(text,@"\bтекст\w*\b") && adjust && (chat || Regex.IsMatch(text,@"\b(крупн\w*|мельче|мелк\w*|размер\w*)\b"))) return "chatZoom";
             if(chat && (adjust || Regex.IsMatch(text,@"\b((?:по)?шире|(?:по)?уже|расшир\w*|суз\w*|растян\w*|узк\w*|широк\w*|обычн\w* чат)\b"))) return "chatSize";
-            if(Regex.IsMatch(text,@"\b(глаз(?:а|к\w*|ами)?|моргани\w*|морга\w*|(?:следи|смотри)\w* за (?:курсор\w*|мыш\w*)|жив\w* орби|движени\w* орби)\b") &&
-                Regex.IsMatch(text,@"\b(орби|планет\w*|глазк\w*|перестань|выключи|включи|не (?:двигай|моргай|следи|смотри))\b")) return "face";
+            if(Regex.IsMatch(text,@"\b(глаз(?:а|к\w*|ами)?|моргани\w*|морга\w*|(?:следи|смотри)\w* за (?:курсор\w*|мыш\w*)|жив\w* " + Brand.Agent + @"|движени\w* " + Brand.Agent + @")\b") &&
+                Regex.IsMatch(text,@"\b(" + Brand.Agent + @"|планет\w*|глазк\w*|перестань|выключи|включи|не (?:двигай|моргай|следи|смотри))\b")) return "face";
             if(Regex.IsMatch(text,@"\b(внизу|справа|слева|снизу|сверху|прав\w* уг\w*|лев\w* уг\w*|положение|вверх\w*|в центр\w*|по центру|посередине)\b") ||
                 Regex.IsMatch(text,@"\b(перетащ\w*|передвиг\w*|двигать|перемест\w*|подвин\w*|перетаскив\w*)\b") &&
-                Regex.IsMatch(text,@"\b(тебя|чат\w*|остров\w*|окно|планет\w*|орби|orbit)\b")) return "position";
+                Regex.IsMatch(text,@"\b(тебя|чат\w*|остров\w*|окно|планет\w*|" + Brand.Either + @")\b")) return "position";
             if(Regex.IsMatch(text,@"\b(монитор\w*|другой экран|экран [1234])\b")) return "monitor";
-            if(Regex.IsMatch(text,@"\b(масштаб\w*|размер\w* (?:орби|остров\w*)|поменьше|покрупнее|увеличь остров\w*|уменьши остров\w*)\b")) return "scale";
+            if(Regex.IsMatch(text,@"\b(масштаб\w*|размер\w* (?:" + Brand.Agent + @"|остров\w*)|поменьше|покрупнее|увеличь остров\w*|уменьши остров\w*)\b")) return "scale";
             if(Regex.IsMatch(text,@"\b(сирен\w*|мятн\w*|персик\w*|бирюз\w*|цвет\w*|перекрась)\b")) return "colour";
             if(Regex.IsMatch(text,@"\b(скры\w* час\w*|убер\w* врем\w*|без (?:час\w*|времени)|планет\w*|часы|внешн\w* вид\w*|свернут\w* вид)\b")) return "design";
             if(Regex.IsMatch(text,@"\b(голос\w*|диктовк\w*|микрофон\w*|распознаван\w* речи)\b")) return "voice";
             if(Regex.IsMatch(text,@"\b(автозапуск\w*|при входе|при старте|вместе с windows)\b")) return "start";
             if(Regex.IsMatch(text,@"\b(наведени\w*|навод\w* м\w*)\b")) return "hover";
             if(Regex.IsMatch(text,@"\b(полноэкран\w*|игр\w*|в игре)\b")) return "games";
-            if(Regex.IsMatch(text,@"\b(анимаци\w*|движени\w* орби)\b")) return "motion";
+            if(Regex.IsMatch(text,@"\b(анимаци\w*|движени\w* " + Brand.Agent + @")\b")) return "motion";
             if(Regex.IsMatch(text,@"\b(громкост\w*|звука)\b") && Regex.IsMatch(text,@"индикатор|показыв|баннер|уведомлен")) return "level";
             if(Regex.IsMatch(text,@"\b(трек\w*|музык\w*|песн\w*)\b") && Regex.IsMatch(text,@"смен\w* трек|показыв|баннер|уведомлен")) return "tracks";
             if(Regex.IsMatch(text,@"\b(уведомлен\w*|личн\w* сообщен\w*|текст сообщен\w*)\b")) return "notices";
             if(Regex.IsMatch(text,@"\b(истори\w* (?:чат\w*|разговор\w*|диалог\w*)|^история$|сохраня\w* чаты|сохранени\w* чат\w*)\b")) return "history";
             if(Regex.IsMatch(text,@"\b(навык\w*|скилл?\w*|обучени\w*|учись на повторах)\b")) return "skills";
-            if(Regex.IsMatch(text,@"\b(обновлени\w*|автообновлени\w*|обнови орби|обнови orbit|новая версия)\b")) return "updates";
+            if(Regex.IsMatch(text,@"\b(обновлени\w*|автообновлени\w*|обнови " + Brand.Agent + @"|обнови " + Brand.App + @"|новая версия)\b")) return "updates";
             if(Regex.IsMatch(text,@"\b(закрепи\w*|открепи\w*|поверх окон)\b")) return "pin";
             if(Regex.IsMatch(text,@"\b(lite|лайт|слаб\w* (?:пк|комп\w*|желез\w*)|режим производительности|режим работы|экономн\w*)\b")) return "lite";
             if(Regex.IsMatch(text,@"\b(выб\w* (?:нейросет\w*|модел\w*)|модели|модель выбрать|каталог|мозг\w*|какая (?:модель|нейросеть) (?:мне )?подойдет|подбери модель|скачай модель|подключи модель|большую модель|хочу общаться|хочу поговорить)\b")) return "models";
@@ -81,13 +81,13 @@ namespace Orbit {
 
         static bool RelevantToOrbit(string topic,string clean) {
             if(topic=="tour") return Mini.WantsTour(clean);
-            if(topic=="setup") return Regex.IsMatch(clean,@"^(?:орби )?(?:настрой (?:все |меня )?(?:под меня|орби|orbit|островок)|настройки(?: орби| orbit| островка)?|помоги начать|в первый раз|под меня|хочу настроить\w*(?: все)?)$");
+            if(topic=="setup") return Regex.IsMatch(clean,@"^(?:" + Brand.Agent + @" )?(?:настрой (?:все |меня )?(?:под меня|" + Brand.Either + @"|островок)|настройки(?: " + Brand.Agent + @"| " + Brand.App + @"| островка)?|помоги начать|в первый раз|под меня|хочу настроить\w*(?: все)?)$");
             if(topic=="hi") return Regex.IsMatch(clean,@"^(?:помощь|что умеешь|как начать)$");
             if(topic=="thanks" || topic=="") return false;
             if(clean.Length>145 || Regex.IsMatch(clean,@"^(объясни|опиши|сравни|придумай|для чего|что такое|расскажи|перечисли|можно ли|зачем|когда|сколько|в каком|кто|какой (?:цвет|город)|почему (?!компьютер|тормозит|лагает|ноутбук|комп ))\b")) return false;
             if((topic=="chatSize" || topic=="chatZoom") &&
-                Regex.IsMatch(clean,@"\b(?:в|для) (?!чат\w*|переписк\w*|диалог\w*|сообщени\w*|орби\b|orbit\b)\w+")) return false;
-            if(Regex.IsMatch(clean,@"\b(остров\w*|орби|orbit|мини орби)\b")) return true;
+                Regex.IsMatch(clean,@"\b(?:в|для) (?!чат\w*|переписк\w*|диалог\w*|сообщени\w*|" + Brand.Agent + @"\b|" + Brand.App + @"\b)\w+")) return false;
+            if(Regex.IsMatch(clean,@"\b(остров\w*|" + Brand.Either + @"|мини " + Brand.Agent + @")\b")) return true;
             if(Regex.IsMatch(clean,@"^(?:пожалуйста )?(?:настрой\w*|включи|выключи|отключи|активируй|скрой|свернись|скрывай\w*|показывай|закрепи|открепи|убери|оставь|поставь|размести|измен[ия]\w*|перекрась|перемести|увеличь|уменьши|поменяй|открой настройки|выбери|подбери|помоги настроить)\b")) return true;
             switch(topic) {
             case "lag":return Regex.IsMatch(clean,@"\b(комп\w*|ноут\w*|винд\w*|пк|озу|память|mem reduct|система)\b");
@@ -113,12 +113,12 @@ namespace Orbit {
             Ask(input);
             switch(topic) {
                 case "hi":
-                    Say("Привет! Я Орби. Могу настроить островок, проверить нагрузку на ПК и подсказать модель для разговоров. С чего начнём?",
+                    Say("Привет! Я Айлби. Могу настроить островок, проверить нагрузку на ПК и подсказать модель для разговоров. С чего начнём?",
                     NextChoice("Настрой всё под меня",SetupHome),NextChoice("Покажи возможности",delegate{StartTour(false);}),
                     NextChoice("Подобрать модель",delegate{SuggestModel("");}));break;
             case "about":
-                Say("Orbit "+ReleaseInfo.Version+" выпускает fxfd24. Сведения о компонентах, условиях моделей и обработке данных собраны в разделе «Об Orbit».",
-                    SectionButton("Об Orbit",Section.About));break;
+                Say("Atleyra "+ReleaseInfo.Version+" выпускает fxfd24. Сведения о компонентах, условиях моделей и обработке данных собраны в разделе «Об Atleyra».",
+                    SectionButton("Об Atleyra",Section.About));break;
                 case "thanks":Say("Рад помочь!");break;
                 case "tour":
                     Say("Покажу элементы чата. Нажми Esc или просто начни печатать, чтобы закончить.");
@@ -140,7 +140,7 @@ namespace Orbit {
         }
 
         void CreativeTip() {
-            Say("Для 3D попробуй Baku. Он запускает Blender без обычного окна. Агент может собрать сцену, проверить результат и откатить изменения.\n\nЕсть сборка для Windows. Пока Baku не подключён к Orbit, я помогу составить задание.",
+            Say("Для 3D попробуй Baku. Он запускает Blender без обычного окна. Агент может собрать сцену, проверить результат и откатить изменения.\n\nЕсть сборка для Windows. Пока Baku не подключён к Atleyra, я помогу составить задание.",
                 ResourceButton("Baku для Windows","https://anoma.ly/baku/"),
                 Pick("Пример задания",delegate {
                     Say("Попробуй так. «Сделай настольный светильник в форме Сатурна. Радиус шара 9 см, наклон кольца 22°. Белое основание, тёплый свет. Покажи вид сбоку и сверху до экспорта в GLB».",
@@ -181,7 +181,7 @@ namespace Orbit {
                 "\n\nMem Reduct показывает расход памяти и умеет очищать кэш. Ускорение не гарантировано. Сначала проверь причину.",
                 Pick("Открыть «Систему»",delegate {Switch(Page.Stats);},true),
                 ResourceButton("Mem Reduct на GitHub","https://github.com/henrypp/memreduct/releases/latest"),
-                Pick("Как облегчить Orbit?",delegate {Setting("lite","");},true));
+                Pick("Как облегчить Atleyra?",delegate {Setting("lite","");},true));
         }
     }
 }

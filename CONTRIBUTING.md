@@ -1,4 +1,4 @@
-# Как участвовать в Orbit
+# Как участвовать в Melotte
 
 Начни с [концепции](CONCEPT.md) и [карты для разработчика и ИИ](AGENTS.md). Сценарии описаны в [PRODUCT.md](PRODUCT.md), интерфейс в [DESIGN.md](DESIGN.md), работа с данными в [SECURITY.md](SECURITY.md). Для портов есть [план Ubuntu](linux/README.md), [план macOS](macos/README.md) и [общие сценарии](shared/README.md).
 
@@ -9,12 +9,12 @@
 После приглашения прими доступ в GitHub. Для первого окна на Ubuntu уже есть ветка `linux/first-window`. Клонируй её вместе с настройкой отслеживания. На Mac подставь `macos/first-window`.
 
 ```bash
-git clone -b linux/first-window https://github.com/fxfd24/Orbit.git
-cd Orbit
+git clone -b linux/first-window https://github.com/fxfd24/Melotte.git
+cd Melotte
 git status -sb
 ```
 
-Если репозиторий уже есть, выполни `git fetch origin`, затем `git switch linux/first-window` или `git switch macos/first-window`. Для новой задачи создай свою ветку от свежей `main`, например `git switch -c feature/quiet-mode origin/main`. Если работаешь через форк, клонируй его и создай ветку у себя. Для всех вариантов отправляй изменения через pull request в `fxfd24/Orbit` на ветку `main`.
+Если репозиторий уже есть, выполни `git fetch origin`, затем `git switch linux/first-window` или `git switch macos/first-window`. Для новой задачи создай свою ветку от свежей `main`, например `git switch -c feature/quiet-mode origin/main`. Если работаешь через форк, клонируй его и создай ветку у себя. Для всех вариантов отправляй изменения через pull request в `fxfd24/Melotte` на ветку `main`.
 
 Сохраняй код и тесты Linux в `linux/`, клиента Mac в `macos/`. Подставь нужный каталог в `git add` ниже. Один pull request решает одну проверяемую задачу. Предлагай общие изменения продукта или форматов отдельным небольшим коммитом. Проверь автора коммита и адрес Git, привязанный к твоему GitHub. Можно использовать свой GitHub noreply.
 
@@ -23,11 +23,11 @@ git status -sb
 git add -- linux/
 git diff --cached --check
 git diff --cached
-git commit -m "Open the local Orbit chat on Ubuntu"
+git commit -m "Open the local Aylbi chat on Ubuntu"
 git push -u origin HEAD
 ```
 
-Открой [сравнение веток](https://github.com/fxfd24/Orbit/compare), выбери свою ветку и создай pull request. До отправки просмотри содержимое. Не добавляй сборки, веса моделей, свои настройки, токены, переписку и данные рабочего стола. Подробности уязвимостей направляй [закрытым каналом](SECURITY.md).
+Открой [сравнение веток](https://github.com/fxfd24/Melotte/compare), выбери свою ветку и создай pull request. До отправки просмотри содержимое. Не добавляй сборки, веса моделей, свои настройки, токены, переписку и данные рабочего стола. Подробности уязвимостей направляй [закрытым каналом](SECURITY.md).
 
 ## Что приложить
 
@@ -35,7 +35,7 @@ git push -u origin HEAD
 - Опиши действие человека, видимый результат и способ отмены. Приведи пример отказа.
 - Укажи среду запуска, команды, результаты проверок и ограничения. Отделяй имитацию от реальной проверки. Для интерфейса приложи снимок с вымышленными данными.
 - Напиши, что именно сделал каждый автор. Укажи согласованные публичные GitHub-логины. Для совместного изменения перечисли всех участников.
-- Для общей функции опиши, что проверено на каждой из трёх платформ и где ещё нужен перенос. Для обсуждения предложи сценарий в [новой задаче](https://github.com/fxfd24/Orbit/issues/new/choose).
+- Для общей функции опиши, что проверено на каждой из трёх платформ и где ещё нужен перенос. Для обсуждения предложи сценарий в [новой задаче](https://github.com/fxfd24/Melotte/issues/new/choose).
 - Попроси ревью у [@fxfd24](https://github.com/fxfd24). Сверь изменения с текущей `main`. Публикацию приложения ведёт владелец по [инструкции выпуска](RELEASING.md).
 
 ## Как попадают в историю

@@ -1,11 +1,11 @@
-# Как работать над Orbit
+# Как работать над Melotte
 
-Начни с [концепции Orbit](CONCEPT.md). Один щелчок по Орби открывает чат. Начни с вопроса, который человек задаст в чате, и способа отмены действия. Перед правкой прочитай три документа из текущей ветки. Они доступны без сети.
+Начни с [концепции Melotte](CONCEPT.md). Один щелчок по Айлби открывает чат. Начни с вопроса, который человек задаст в чате, и способа отмены действия. Перед правкой прочитай три документа из текущей ветки. Они доступны без сети.
 
 | Документ | На какой вопрос отвечает |
 | --- | --- |
 | [PRODUCT.md](PRODUCT.md) | Какое действие станет проще, что должно работать в Lite и как проверить результат? |
-| [DESIGN.md](DESIGN.md) | Где разместить действие, как Орби показывает состояние и как остановить задачу? |
+| [DESIGN.md](DESIGN.md) | Где разместить действие, как Айлби показывает состояние и как остановить задачу? |
 | [SECURITY.md](SECURITY.md) | Какие данные можно читать, кто разрешает действие и что делать при отказе? |
 
 ## Где работаешь
@@ -32,14 +32,14 @@
 
 | Область | Где смотреть и чем проверять |
 | --- | --- |
-| Орби и окна | `src/ChatLogic.cs`, `src/ChatAnswers.cs`, `src/ChatHandoff.cs`, `src/AgentPlan.cs`, `src/WindowPermit.cs`, `src/Flight.cs`, `src/AgentWindows.cs`, `src/AgentOverlay.cs`, `src/ReviewKeys.cs` и `src/WindowChecks.cs`. Проверь неоднозначность, смену окна, точную цитату, повтор Enter и «Стоп». Интерактивный `-WindowLab` оставь изолированному Windows CI |
+| Айлби и окна | `src/ChatLogic.cs`, `src/ChatAnswers.cs`, `src/ChatHandoff.cs`, `src/AgentPlan.cs`, `src/WindowPermit.cs`, `src/Flight.cs`, `src/AgentWindows.cs`, `src/AgentOverlay.cs`, `src/ReviewKeys.cs` и `src/WindowChecks.cs`. Проверь неоднозначность, смену окна, точную цитату, повтор Enter и «Стоп». Интерактивный `-WindowLab` оставь изолированному Windows CI |
 | Интерфейс | `src/WindowMap.cs`, `src/ChatLayout.cs`, `src/Orbi.cs`, `src/RingPointer.cs`, `src/Tour.cs` и `src/ReplyMarkup.cs`. Проверь перетаскивание, фокус, длинные ответы, статичный режим и отмену в `src/LayoutChecks.cs`, `src/InteractionChecks.cs` и `src/ReplyChecks.cs`. Генераторы галереи перезаписывают иллюстрации |
 | Защита эфира | `src/ShieldCapture.cs`, `src/Shield.cs`, `src/OrbitChecks.cs`. Проверь маски на синтетическом кадре, потерю источника и отказ OCR |
 | Музыка | `src/QuickMusic.cs`, `src/PlayerPage.cs`. Проверь название при смене трека, отмену удержания, паузу и временное скрытие подсказки |
 | Модели и навыки | [Модели](models/README.md), `src/LocalBrain.cs`, `src/SkillBook.cs`. Запусти `python -X utf8 tools/verify_catalog.py`. Проверь отказ от загрузки, отключение обучения и сохранение отказа после обновления |
 | Установка и обновления | После базовой сборки выполни `.\installer\build.ps1 -Check` и `.\tools\Roundtrip.ps1`. Порядок выпуска в [RELEASING.md](RELEASING.md) |
 | Сайт и статьи | `node --check site/static/site.js` и `python -X utf8 site/build.py`, затем `python -X utf8 site/test_team.py`. Статья, карточки и описание выпуска берутся из `releases/<версия>.json` |
-| Правила для агентов | `python -X utf8 tools/guides.py`. Источник правил находится в корне Orbit. Для работы над приложением достаточно этих файлов |
+| Правила для агентов | `python -X utf8 tools/guides.py`. Источник правил находится в корне Melotte. Для работы над приложением достаточно этих файлов |
 
 ## Проверка изменений
 

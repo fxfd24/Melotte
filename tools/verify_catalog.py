@@ -60,7 +60,7 @@ class HuggingFaceRedirect(HTTPRedirectHandler):
 def probe(work):
     model, file = work
     url = f'https://huggingface.co/{model["id"]}/resolve/{model["sha"]}/{file["rfilename"]}'
-    request = Request(url, headers={"Range": "bytes=0-31", "User-Agent": "Orbit-Catalog"})
+    request = Request(url, headers={"Range": "bytes=0-31", "User-Agent": "Atleyra-Catalog"})
     for attempt in range(3):
         try:
             with build_opener(HuggingFaceRedirect()).open(request, timeout=30) as response:

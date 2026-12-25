@@ -180,7 +180,7 @@ namespace Orbit {
                 Assert(Canvas.GetLeft(quickKeys)>=0 &&
                     Canvas.GetLeft(quickKeys)+quickKeys.Width<=Canvas.GetLeft(quickInfo) &&
                     Canvas.GetLeft(quickInfo)+quickInfo.Width<=Canvas.GetLeft(quickFace) &&
-                    Canvas.GetLeft(quickFace)+quickFace.Width==QuickWidth-4,"Transport, track, then Orbi on the right");
+                    Canvas.GetLeft(quickFace)+quickFace.Width==QuickWidth-4,"Transport, track, then Aylbi on the right");
                 Snapshot(x==0?"transport-left":x==1?"transport-right":"transport-center");
                 QuickExit(true);Settle();
             }

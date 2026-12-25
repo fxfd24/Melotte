@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <title>Melotte</title>
+  <defs>
+    <linearGradient id="sky" x1="7" y1="8" x2="38" y2="41" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A3FFF0"/><stop offset=".47" stop-color="#76DAFF"/><stop offset="1" stop-color="#AE96FF"/>
+    </linearGradient>
+  </defs>
+  <path d="M5 36 11 12 23 27 35 9 42 36" stroke="url(#sky)" stroke-width="3.7" stroke-linejoin="round" stroke-linecap="round"/>
+  <g fill="url(#sky)">
+    <circle cx="5" cy="36" r="3.5"/><circle cx="11" cy="12" r="4"/>
+    <circle cx="23" cy="27" r="3.5"/><circle cx="42" cy="36" r="3.5"/>
+    <circle cx="19" cy="39" r="1.75"/><circle cx="23" cy="8" r="1.5"/>
+  </g>
+  <path d="M35 0c1.4 6.4 2.5 7.6 9 9-6.5 1.4-7.6 2.5-9 9-1.4-6.5-2.6-7.6-9-9 6.4-1.4 7.6-2.6 9-9Z" fill="#E4FFFF"/>
+</svg>

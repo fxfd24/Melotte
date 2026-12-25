@@ -7,6 +7,16 @@ using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
 namespace Orbit {
+    // Command grammar only. Never rewrite a person's prompt, recipient or message.
+    internal static class Brand {
+        internal const string Agent = @"(?:айлби|aylbi|орби|orbi)";
+        internal const string App = @"(?:atleyra|атлейра|melotte|мелотт|orbit)";
+        internal const string Either = "(?:" + Agent + "|" + App + ")";
+        internal static string ModelLabel(string source) {
+            return source=="Orbit Mini" ? "Aylbi Mini" : source;
+        }
+    }
+
     internal static class Embedded {
         public static Stream Open(string name) {
             var stream=typeof(Embedded).Assembly.GetManifestResourceStream("Orbit."+name);
@@ -58,7 +68,9 @@ namespace Orbit {
         public string Predict(string text,out double confidence) {
             confidence=0;
             if (Ambiguous(text)) return "other";
-            string phrase=Regex.Replace(Clean(text),@"[0-9]+","0");
+            // The shipped classifier was trained with the original name. Normalize only its copy.
+            string tokens=Regex.Replace(Clean(text),@"\b(?:айлби|aylbi|orbi)\b","орби");
+            string phrase=Regex.Replace(tokens,@"[0-9]+","0");
             var x=new Dictionary<int,int>();
             int all=0,known=0;
             foreach (Match m in Words.Matches(phrase)) {
@@ -121,11 +133,11 @@ namespace Orbit {
         // Presenting a tour interrupts the whole conversation. It requires a
         // standalone request from the user, never a statistical label alone.
         static readonly Regex TourRequest=new Regex(
-            @"^(?:орби )?(?:пожалуйста )?(?:"+
-            @"(?:покажи|расскажи) (?:мне )?(?:что (?:ты )?умеешь|возможности(?: орби| orbit| приложения)?)|"+
+            @"^(?:" + Brand.Agent + @" )?(?:пожалуйста )?(?:"+
+            @"(?:покажи|расскажи) (?:мне )?(?:что (?:ты )?умеешь|возможности(?: " + Brand.Agent + @"| " + Brand.App + @"| приложения)?)|"+
             @"(?:(?:включи|покажи|запусти|открой|начни|повтори|проведи|хочу посмотреть) (?:мне )?)?"+
-            @"(?:обзор|демо|экскурсию|знакомство)(?: приложения| орби| orbit| по (?:чату|приложению|орби|orbit)| с орби)?|"+
-            @"(?:покажи|открой|запусти|повтори) (?:обучение|подсказки (?:орби|orbit))"+
+            @"(?:обзор|демо|экскурсию|знакомство)(?: приложения| " + Brand.Agent + @"| " + Brand.App + @"| по (?:чату|приложению|" + Brand.Either + @")| с " + Brand.Agent + @")?|"+
+            @"(?:покажи|открой|запусти|повтори) (?:обучение|подсказки " + Brand.Either + @")"+
             @")(?: пожалуйста)?$");
         public static bool WantsTour(string clean) {return clean.Length<=100 && TourRequest.IsMatch(clean);}
         public static string Intent(string phrase) {

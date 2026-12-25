@@ -100,7 +100,7 @@ namespace Orbit {
             void AppearancePage() {
                 CancelCitySearch();
                 Heading("Внешний вид","Выбери вид свёрнутого островка. Нажатие на любой из них открывает чат.");
-                Look(0,"Только Орби","Без часов и текста");
+                Look(0,"Только Айлби","Без часов и текста");
                 Look(1,"Погода","Город выбираешь ты");
                 Look(2,"Классика","Часы, таймер и трек");
                 bool on=host.Motion && host.prefs.AnimateOrbi;
@@ -108,15 +108,15 @@ namespace Orbit {
                 var sample=UI.Put(face,new Orbi(true),11,6);
                 sample.Look=host.CursorDirection;
                 sample.Set(Model.Neural(host.BrainKey),Orbi.Mood.Ready,host.FaceMotion);
-                UI.Text(face,"Движение Орби",84,6,350,15.2,UI.White,true);
-                string info=host.Lite?"В Lite Орби всегда неподвижен.":!host.prefs.Animate?"Включи анимации в настройках островка.":
+                UI.Text(face,"Движение Айлби",84,6,350,15.2,UI.White,true);
+                string info=host.Lite?"В Lite Айлби всегда неподвижен.":!host.prefs.Animate?"Включи анимации в настройках островка.":
                     !SystemParameters.ClientAreaAnimation?"Анимации отключены в Windows.":"Моргает и следит глазами за мышью.";
                 UI.Text(face,info,84,28,400,13,UI.Grey);
                 var move=Btn(face,492,9,135,on?"Включено":"Выключено",delegate{
                     host.prefs.AnimateOrbi=!host.prefs.AnimateOrbi;host.Save();host.RefreshFaces();Page(Section.Appearance,false);
                 },on,null,37);
                 move.IsEnabled=host.Motion;
-                UI.Name(move,on?"Выключить движение Орби":"Включить движение Орби");
+                UI.Name(move,on?"Выключить движение Айлби":"Включить движение Айлби");
                 var panel=Card(body,240,258);
                 UI.Put(panel,UI.Icon("cloud",22,cyan),19,15);
                 UI.Text(panel,"Погода",49,13,129,17,UI.White,true);

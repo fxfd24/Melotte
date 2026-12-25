@@ -7,6 +7,7 @@ import subprocess
 import unittest
 from urllib.parse import unquote, urlsplit
 import zipfile
+import xml.etree.ElementTree as ET
 
 from build import OUT, ROOT, VERSION, number, read_post, stamp
 from team import Team, PATH, entries, unique_keys
@@ -37,6 +38,30 @@ class AuthorTest(unittest.TestCase):
         self.data = entries()
         self.post = POSTS[0]
         self.first = self.data["releases"][self.post["version"]][0]
+
+    def test_rename_keeps_feed_identity_and_active_downloads(self):
+        old = "https://fxfd24.github.io/Orbit/"
+        new = "https://fxfd24.github.io/Melotte/"
+        atom = "{http://www.w3.org/2005/Atom}"
+        feed = ET.parse(OUT / "feed.xml")
+        self.assertEqual(feed.findtext(atom + "id"), old + "blog/")
+        seen = set()
+        for entry in feed.findall(atom + "entry"):
+            href = entry.find(atom + "link").get("href")
+            self.assertTrue(href.startswith(new))
+            uid = entry.findtext(atom + "id")
+            self.assertNotIn(uid, seen)
+            seen.add(uid)
+        for version in ("1.0.0", "2.2.1", "smart-mode"):
+            self.assertIn(f"{old}blog/{version}/", seen)
+        self.assertIn(f"{new}blog/2.3.0/", seen)
+        for path in OUT.rglob("index.html"):
+            for url in Document(path).links:
+                if "/releases/latest/download/" in url:
+                    self.assertTrue(url.startswith("https://github.com/fxfd24/Melotte/"), (path, url))
+                    self.assertIn(url.rsplit("/", 1)[1], {"Atleyra.exe", "Atleyra-Lite.exe", "Atleyra-Setup.exe", "SHA256SUMS.txt"})
+        self.assertEqual((OUT / PATH / "melotte-guides.zip").read_bytes(),
+                         (OUT / PATH / "orbit-guides.zip").read_bytes())
 
     def test_exact_coverage(self):
         team = Team(self.data, POSTS)
@@ -118,7 +143,7 @@ class AuthorTest(unittest.TestCase):
                 self.assertIn(unquote(target.fragment), pages[page].ids, (path, href))
 
     def test_offline_handoff(self):
-        with zipfile.ZipFile(OUT / PATH / "orbit-guides.zip") as kit:
+        with zipfile.ZipFile(OUT / PATH / "melotte-guides.zip") as kit:
             self.assertIsNone(kit.testzip())
             names = kit.namelist()
             self.assertEqual(names[0], "CONCEPT.md")

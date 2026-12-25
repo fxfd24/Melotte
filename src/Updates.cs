@@ -40,10 +40,10 @@ namespace Orbit {
                 if(release!=null && prefs.AutoUpdates && !manual && prefs.SkipVersion!=found.Number && prefs.LastNotice!=found.Number) {
                     prefs.LastNotice=found.Number;Save();
                     if(!expanded && !hidden && !alarm && !fullScreen && !hasBanner) {
-                        Banner("drop","Доступен Orbit "+found.Number,found.notes.title,9);
+                        Banner("drop","Доступен Atleyra "+found.Number,found.notes.title,9);
                         bannerLink=Section.Updates;
                     }
-                    Balloon("Доступен Orbit "+found.Number,found.notes.title+"  ·  Посмотреть изменения");
+                    Balloon("Доступен Atleyra "+found.Number,found.notes.title+"  ·  Посмотреть изменения");
                     newsBalloon=true;
                 }
             } catch(System.Security.Cryptography.CryptographicException) {
@@ -78,18 +78,18 @@ namespace Orbit {
             if(prepared==source.Number) {
                 try {
                     if(setup) {
-                        if(MessageBox.Show(center,"Orbit закроется и запустит установщик "+source.Number+". Настройки и навыки сохранятся. Таймер, секундомер и полка сбросятся. Продолжить?",
+                        if(MessageBox.Show(center,"Atleyra закроется и запустит установщик "+source.Number+". Настройки и навыки сохранятся. Таймер, секундомер и полка сбросятся. Продолжить?",
                             "Установить обновление?",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
                         using(var verified=source.VerifyBinary(true)) {
                             Process.Start(new ProcessStartInfo(verified.Name){UseShellExecute=false,WorkingDirectory=source.DirectoryName,Arguments="--upgrade"});
                         }
                         Close();
                     } else {
-                        var picker=new SaveFileDialog {Filter="Приложение Orbit|*.exe",FileName=(Release.LightEdition?"Orbit-Lite-":"Orbit-")+source.Number+".exe",DefaultExt=".exe",OverwritePrompt=false};
+                        var picker=new SaveFileDialog {Filter="Приложение Atleyra|*.exe",FileName=(Release.LightEdition?"Atleyra-Lite-":"Atleyra-")+source.Number+".exe",DefaultExt=".exe",OverwritePrompt=false};
                         if(picker.ShowDialog(center)!=true) return;
                         using(var verified=source.VerifyBinary(false))
                         using(var copy=File.Open(picker.FileName,FileMode.CreateNew,FileAccess.Write)) verified.CopyTo(copy);
-                        updateStatus="Копия сохранена. Закрой Orbit и открой новый файл.";
+                        updateStatus="Копия сохранена. Закрой Atleyra и открой новый файл.";
                         if(center!=null) center.RefreshUpdate();
                     }
                 } catch(IOException) {updateStatus="Файл занят или изменён. Выбери новое имя и повтори.";prepared=null;}
@@ -212,7 +212,7 @@ namespace Orbit {
                         "Скачать  "+Hardware.Bytes(Release.Installed?host.release.installer.size:host.release.PortableFile.size);
                     Btn(top,419,18,202,label,host.GetUpdate,true,null,41).IsEnabled=host.updateCheck==null;
                 } else Btn(top,438,18,184,"Проверить",delegate{host.CheckUpdate(true);},true,null,41).IsEnabled=host.updateCheck==null;
-                UI.Text(body,"Orbit "+news.version+"   /   "+news.title,3,132,516,19,UI.White,true);
+                UI.Text(body,"Atleyra "+news.version+"   /   "+news.title,3,132,516,19,UI.White,true);
                 DateTime date;
                 string printed=DateTime.TryParseExact(news.date,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.None,out date)?date.ToString("d MMM yyyy",Russian):news.date;

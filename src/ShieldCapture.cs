@@ -117,7 +117,7 @@ namespace Orbit {
                 g.FillRectangle(title,0,0,960,90);
                 g.FillEllipse(accent,34,25,40,40);
                 g.FillEllipse(dot,56,35,31,31);
-                g.DrawString("Orbit Studio",small,Brushes.White,104,30);
+                g.DrawString("Atleyra Studio",small,Brushes.White,104,30);
                 g.DrawString("Account preview",hero,title,46,116);
                 g.FillRectangle(Brushes.White,50,197,860,291);
                 g.DrawString("Profile",small,note,82,218);

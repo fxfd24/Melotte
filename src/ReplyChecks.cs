@@ -24,13 +24,13 @@ namespace Orbit {
             var view=new ReplyView("### План\n\n1. **М",true,Accent);
             var heading=view.Document.Blocks.FirstBlock;
             Assert(!view.VisibleText.Contains("*") && view.VisibleText.Contains("М"),"Partial formatting hidden while streaming");
-            string full="### План\n\n1. **Модель**\n   * Открой `Orbit.exe`";
+            string full="### План\n\n1. **Модель**\n   * Открой `Atleyra.exe`";
             for(int i="### План\n\n1. **М".Length;i<=full.Length;i++) view.RenderText(full.Substring(0,i),true);
             view.RenderText(full,false);
             var items=view.Document.Blocks.OfType<Paragraph>().ToArray();
             Assert(items.Length==3 && heading==items[0] && items[0].FontSize>items[1].FontSize &&
                 items[1].Inlines.OfType<Run>().Any(r=>r.Text=="Модель" && r.FontWeight==FontWeights.Bold) &&
-                !view.VisibleText.Contains("*") && view.VisibleText.Contains("Orbit.exe"),"Stream retains earlier blocks and actual bold text");
+                !view.VisibleText.Contains("*") && view.VisibleText.Contains("Atleyra.exe"),"Stream retains earlier blocks and actual bold text");
             string untrusted="<Button Command=\"Paste\"/> ![pic](file:///unused.png)";
             view.RenderText(untrusted,false);
             Assert(view.VisibleText.Trim()==untrusted && view.Document.Blocks.OfType<Paragraph>().All(p=>p.Inlines.All(i=>i is Run)),

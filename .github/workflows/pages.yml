@@ -1,4 +1,4 @@
-name: Orbit website
+name: Melotte website
 
 "on":
   workflow_dispatch:

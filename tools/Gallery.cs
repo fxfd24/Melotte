@@ -114,7 +114,7 @@ namespace Orbit {
             var backdrop=Paint(784,540,1,dc=>Backdrop(dc,784,540,1));
             string[] headings={"Просто спроси","Скажи вслух","Выбери модель","Дай поручение","Загляни в меню","Подстрой окно"};
             string[] first={"Начни с одной фразы.","Диктуй без интернета","Узнай, что подходит","Проверь следующий шаг","Виджеты и настройки","Перемести островок"};
-            string[] second={"Орби подскажет дальше.","после загрузки голоса.","твоему компьютеру.","и подтверди действие.","живут под кнопкой «…».","или растяни чат за угол."};
+            string[] second={"Айлби подскажет дальше.","после загрузки голоса.","твоему компьютеру.","и подтверди действие.","живут под кнопкой «…».","или растяни чат за угол."};
             int frames=smooth?60:30;
             double rate=smooth?25:12;
             for(int i=0;i<6*frames;i++) {
@@ -130,7 +130,7 @@ namespace Orbit {
                 var shot=View();
                 var frame=Paint(784,540,1,delegate(DrawingContext dc) {
                     dc.DrawImage(backdrop,new Rect(0,0,784,540));
-                    dc.DrawImage(logo,new Rect(45,53,40,40));Label(dc,"Orbit",93,50,29,"#FFFFFF",true);
+                    dc.DrawImage(logo,new Rect(45,53,40,40));Label(dc,"Atleyra",93,50,29,"#FFFFFF",true);
                     Label(dc,"0"+(n+1)+"   /   06",48,177,16,"#9BEAF5",true);
                     Label(dc,headings[n],45,205,36,"#FFFFFF",true);
                     Label(dc,first[n],49,279,19,"#E2EAF9",false);
@@ -162,7 +162,7 @@ namespace Orbit {
                     var name=new FormattedText(CoverNames[i],Russian,FlowDirection.LeftToRight,font,21,Artwork.Ink("#F8F9FF"),1);
                     dc.DrawText(name,new Point(cx-name.Width*.5,181));
                 }
-            }),Path.Combine(docs,"looks-21.png"));
+            }),Path.Combine(docs,"looks-23.png"));
             SyncQuick(false,false,null,"","");
         }
         void WriteMusic(string rootPath) {
@@ -193,7 +193,7 @@ namespace Orbit {
                 string[] notes={"Название появится в начале.","Кольцо покажет прогресс.","Наведи мышь на обложку.","Над обложкой идёт отсчёт.","Перематывай и меняй звук."};
                 var frame=Paint(760,460,1,delegate(DrawingContext dc){
                     dc.DrawImage(backdrop,new Rect(0,0,760,460));
-                    dc.DrawImage(logo,new Rect(38,33,38,38));Label(dc,"Orbit",84,30,27,"#FFFFFF",true);
+                    dc.DrawImage(logo,new Rect(38,33,38,38));Label(dc,"Atleyra",84,30,27,"#FFFFFF",true);
                     Label(dc,"Музыка",42,157,17,"#86EEF3",true);
                     Label(dc,titles[step],39,193,29,"#FFFFFF",true);
                     Label(dc,notes[step],42,249,16,"#E0EFFF",false);
@@ -208,7 +208,7 @@ namespace Orbit {
             }
             SyncQuick(false,false,null,"","");ClosePanel();
         }
-        void ArchiveGallery() {
+        void ProductGallery() {
             string rootPath=AppDomain.CurrentDomain.BaseDirectory;
             string docs=Path.GetFullPath(Path.Combine(rootPath,"../docs"));
             prefs.Minutes=25;countdown.Reset(1500);watch=false;TimeMode();
@@ -216,7 +216,7 @@ namespace Orbit {
             prefs.Brain="mini";prefs.LearnSkills=true;
             Rebuild();
             var badge=new Orbi(true);badge.Set(false,Orbi.Mood.Ready,false);
-            SavePng(Raster(badge,60,44,6),Path.Combine(docs,"orbi-badge-21.png"));
+            SavePng(Raster(badge,60,44,6),Path.Combine(docs,"aylbi-badge-23.png"));
             NewChat();GalleryState(Page.Agent);
             planet.Frame(1.25);
             planet.AdvancePose(.5,Orbi.Target(-100,20,124));
@@ -224,36 +224,23 @@ namespace Orbit {
             var chat=View(2);
             SavePng(Paint(462,672,2,delegate(DrawingContext dc) {
                 Backdrop(dc,462,672,1);DrawPanelShot(dc,chat,34,34,Wide,AssistantTall);
-            }),Path.Combine(docs,"chat-21.png"));
-            SavePng(Paint(1040,576,2,delegate(DrawingContext dc) {
-                Backdrop(dc,1040,576,0);
-                dc.DrawImage(logo,new Rect(58,61,73,73));
-                Label(dc,"Orbit",149,43,65,"#FFFFFF",true);
-                dc.DrawRoundedRectangle(Artwork.Ink("#3547CFF8"),null,new Rect(327,76,80,40),20,20);
-                Label(dc,ReleaseInfo.Version,344,81,18,"#90F4F4",true);
-                Label(dc,"Привет,",56,183,59,"#F7FBFF",true);
-                Label(dc,"я Орби",56,255,63,"#8DF3F5",true);
-                Label(dc,"Пиши или говори на русском.",60,368,22,"#E3EDFF",false);
-                Label(dc,"Помогу настроить Orbit на твоём ПК.",60,402,22,"#E3EDFF",false);
-                Label(dc,"Windows 10 и 11    ·    x64    ·    Бесплатно",60,492,17,"#9AE9F5",true);
-                DrawPanelShot(dc,chat,629,31,Wide*.85,AssistantTall*.85);
-            }),Path.Combine(docs,"hero-21.png"));
+            }),Path.Combine(docs,"chat-23.png"));
             NewChat();Request("Хочу сделать 3D-модель");var creative=View();
             NewChat();Request("Почему компьютер тормозит?");var lag=View();
             SavePng(Paint(906,682,2,delegate(DrawingContext dc) {
                 Backdrop(dc,906,682,2);
                 DrawPanelShot(dc,creative,42,38,Wide,AssistantTall);
                 DrawPanelShot(dc,lag,470,38,Wide,AssistantTall);
-            }),Path.Combine(docs,"tips-21.png"));
+            }),Path.Combine(docs,"tips-23.png"));
             NewChat();Request("Настрой всё под меня");var setup=View();
             NewChat();Request("Подбери модель");var suggested=View();
             SavePng(Paint(906,682,2,delegate(DrawingContext dc) {
                 Backdrop(dc,906,682,1);
                 DrawPanelShot(dc,setup,42,38,Wide,AssistantTall);
                 DrawPanelShot(dc,suggested,470,38,Wide,AssistantTall);
-            }),Path.Combine(docs,"guide-21.png"));
+            }),Path.Combine(docs,"guide-23.png"));
             NewChat();ClosePanel();
-            var names=new[]{"player-21","focus-21","files-21","system-21"};
+            var names=new[]{"player-23","focus-23","files-23","system-23"};
             for(int i=0;i<4;i++) {
                 GalleryState((Page)i);
                 var shot=View();
@@ -276,13 +263,12 @@ namespace Orbit {
                 SavePng(Paint(970,736,2,delegate(DrawingContext dc) {
                     Backdrop(dc,970,736,(int)section%4+1);
                     DrawPanelShot(dc,shot,40,40,890,656);
-                }),Path.Combine(docs,name+"-21.png"));
+                }),Path.Combine(docs,name+"-23.png"));
             }
             shield=null;current.Close();
             WriteGaze(docs);
             WriteLive(rootPath);
             WriteLayout(rootPath,docs);
-            WriteTour(rootPath);
             WriteSignals(rootPath);
             WriteMusic(rootPath);
             WriteLooks(docs);

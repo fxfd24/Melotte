@@ -12,10 +12,14 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-[assembly: AssemblyTitle("Orbit — установка и удаление")]
+[assembly: AssemblyTitle("Atleyra — установка и удаление")]
+#if ORBIT_PACKAGE
 [assembly: AssemblyProduct("Orbit")]
+#else
+[assembly: AssemblyProduct("Atleyra")]
+#endif
 [assembly: AssemblyCompany("fxfd24")]
-[assembly: AssemblyCopyright("© 2026 fxfd24 · Orbit")]
+[assembly: AssemblyCopyright("© 2026 fxfd24 · Melotte")]
 
 namespace Orbit
 {
@@ -42,7 +46,7 @@ namespace Orbit
                 {
                     if (!free)
                     {
-                        MessageBox.Show("Установка Orbit уже открыта.", "Orbit");
+                        MessageBox.Show("Установка Atleyra уже открыта.", "Atleyra");
                         return 1;
                     }
                     bool removing = Install.Removing || args.Contains("--remove");
@@ -64,7 +68,7 @@ namespace Orbit
             catch (Exception ex)
             {
                 if (test) File.WriteAllText("check.log", ex.ToString());
-                else MessageBox.Show(ex.Message, "Orbit", MessageBoxButton.OK, MessageBoxImage.Warning);
+                else MessageBox.Show(ex.Message, "Atleyra", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return 1;
             }
         }
@@ -73,7 +77,7 @@ namespace Orbit
         {
             remove = removing;
             update = installed && !removing;
-            Title = remove ? "Удаление Orbit" : "Установка Orbit";
+            Title = remove ? "Удаление Atleyra" : "Установка Atleyra";
             FontFamily = new FontFamily("Segoe UI");
             Icon = Artwork.Logo(64, true);
             WindowStyle = WindowStyle.None;
@@ -91,10 +95,10 @@ namespace Orbit
             shell.Children.Add(Header());
             page.Margin = new Thickness(27, 16, 27, 26);
             shell.Children.Add(page);
-            Heading(remove ? "Удалить Orbit?" : update ? "Обновление Orbit" : "Установка Orbit",
+            Heading(remove ? "Удалить Atleyra?" : update ? "Обновление Atleyra" : "Установка Atleyra",
                 remove ? "Приложение и его ярлыки будут удалены. Ваши настройки и файлы сохранятся."
-                : update ? "Настройки сохранятся. Нажмите на планету после обновления, чтобы открыть чат с Орби."
-                : "Orbit Mini уже внутри. Голос и другие модели можно добавить позже. Ярлык появится в меню «Пуск».");
+                : update ? "Настройки и чаты сохранятся. После обновления ищите Atleyra в меню «Пуск»."
+                : "Aylbi Mini уже внутри. Голос и другие модели можно добавить позже. Ярлык появится в меню «Пуск».");
 
             var rows = new StackPanel();
             page.Children.Add(new Border {
@@ -108,7 +112,7 @@ namespace Orbit
             pathRow.Children.Add(folder);
             var path = new StackPanel();
             path.Children.Add(Text("Папка приложения", 14, "#F2F6FC", true));
-            var location = Text(@"%LocalAppData%\Programs\OrbitIsland", 12.5, "#ADBBD0");
+            var location = Text(@"%LocalAppData%\Programs\" + (installed ? Path.GetFileName(Install.Folder) : "Atleyra"), 12.5, "#ADBBD0");
             location.TextTrimming = TextTrimming.CharacterEllipsis;
             location.TextWrapping = TextWrapping.NoWrap;
             location.ToolTip = Install.Folder;
@@ -122,7 +126,7 @@ namespace Orbit
                     Background = Artwork.Ink("#2B3647"), Height = 1, Margin = new Thickness(16, 0, 16, 4)
                 });
                 rows.Children.Add(desktop = Option("Создать ярлык на рабочем столе", onDesktop));
-                rows.Children.Add(launch = Option("Запустить Orbit после установки", true));
+                rows.Children.Add(launch = Option("Запустить Atleyra после установки", true));
             }
             error.Visibility = Visibility.Collapsed;
             error.Margin = new Thickness(0, 13, 0, 0);
@@ -132,7 +136,7 @@ namespace Orbit
             cancel.Width = 127;
             cancel.Margin = new Thickness(0, 0, 10, 0);
             buttons.Children.Add(cancel);
-            string label = remove ? "Удалить Orbit" : update ? "Обновить Orbit" : "Установить Orbit";
+            string label = remove ? "Удалить Atleyra" : update ? "Обновить Atleyra" : "Установить Atleyra";
             action = ButtonFor(label, true, remove, Apply);
             action.IsDefault = !remove;
             buttons.Children.Add(action);
@@ -195,7 +199,7 @@ namespace Orbit
             };
             var brand = new StackPanel { Orientation = Orientation.Horizontal };
             brand.Children.Add(new Orbi(true) { VerticalAlignment=VerticalAlignment.Center });
-            var name = Text("Orbit", 34, "#FFFFFF", true);
+            var name = Text("Atleyra", 34, "#FFFFFF", true);
             name.Margin = new Thickness(8, -2, 0, 2);
             brand.Children.Add(name);
             var version = Text(Install.Version, 12, "#C2DAEB", true);
@@ -203,7 +207,7 @@ namespace Orbit
             version.Margin = new Thickness(9, 10, 0, 0);
             brand.Children.Add(version);
             mark.Children.Add(brand);
-            var tagline = Text("Орби рядом. Один клик до чата.", 15, "#E4F6FF");
+            var tagline = Text("Melotte  ·  Айлби всегда рядом", 15, "#E4F6FF");
             tagline.Margin = new Thickness(2, 5, 0, 0);
             mark.Children.Add(tagline);
             hero.Children.Add(mark);
@@ -332,10 +336,10 @@ namespace Orbit
         {
             action.IsDefault = false;
             page.Children.Clear();
-            Heading(remove ? "Orbit удалён" : "Orbit установлен",
+            Heading(remove ? "Atleyra удалена" : "Atleyra установлена",
                 remove ? "Ваши настройки сохранены на этом компьютере."
-                : launchFailed ? "Автоматический запуск не удался. Откройте Orbit через меню «Пуск»."
-                : "Откройте Orbit через меню «Пуск». Нажмите на планету и скажите Орби «Настрой всё под меня».");
+                : launchFailed ? "Автоматический запуск не удался. Откройте Atleyra через меню «Пуск»."
+                : "Откройте Atleyra через меню «Пуск». Нажмите на планету и скажите Айлби «Настрой всё под меня».");
             var done = ButtonFor("Готово", true, false, delegate { Close(); });
             done.IsDefault = true;
             page.Children.Add(done);
@@ -347,11 +351,16 @@ namespace Orbit
             using (var output = new MemoryStream())
             {
                 input.CopyTo(output);
-                if (!File.ReadAllBytes(@"..\..\build\Orbit.exe").SequenceEqual(output.ToArray())) throw new Exception("Payload mismatch");
+                if (!File.ReadAllBytes(@"..\..\build\Atleyra.exe").SequenceEqual(output.ToArray())) throw new Exception("Payload mismatch");
             }
             var info = FileVersionInfo.GetVersionInfo(Assembly.GetExecutingAssembly().Location);
-            if (info.OriginalFilename != "Orbit-Setup.exe" || info.ProductName != "Orbit") throw new Exception("Installer metadata");
-            if (Install.OurStartup("\"C:\\other\\Orbit.exe\" --tray") || !Install.OurStartup("\"" + Install.Exe + "\" --tray"))
+#if ORBIT_PACKAGE
+            const string product = "Orbit";
+#else
+            const string product = "Atleyra";
+#endif
+            if (info.OriginalFilename != product + "-Setup.exe" || info.ProductName != product) throw new Exception("Installer metadata");
+            if (Install.OurStartup("\"C:\\other\\Atleyra.exe\" --tray") || !Install.OurStartup("\"" + Install.Exe + "\" --tray"))
                 throw new Exception("Startup ownership");
             var install = new Setup(false, false, false);
             if (install.desktop.IsChecked == true || install.launch.IsChecked != true) throw new Exception("Default choices");
@@ -359,11 +368,12 @@ namespace Orbit
             install.Finish(false);
             install.Snapshot("ready");
             var update = new Setup(false, true, true);
+            update.Snapshot("update");
             update.error.Text = Install.CloseFirst;
             update.error.Visibility = Visibility.Visible;
             update.Snapshot("retry");
             new Setup(true, true, false).Snapshot("remove");
-            File.WriteAllText("check.log", "OK: exact payload, metadata, startup ownership, defaults and 4 WPF views. No installation.");
+            File.WriteAllText("check.log", "OK: exact payload, metadata, startup ownership, defaults and 5 WPF views. No installation.");
         }
 
         void Snapshot(string name)

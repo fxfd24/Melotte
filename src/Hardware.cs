@@ -29,7 +29,7 @@ namespace Orbit {
         public static bool Neural(string key) {return Ollama(key) || Find(key)!=null;}
         public static string Display(string key) {
             var model=Find(key);
-            return model!=null?model.name:Ollama(key)?"Ollama · Qwen 3.5 4B":key=="rules"?"Команды Windows":"Orbit Mini";
+            return model!=null?model.name:Ollama(key)?"Ollama · Qwen 3.5 4B":key=="rules"?"Команды Windows":"Aylbi Mini";
         }
     }
 
