@@ -166,7 +166,7 @@ class Team:
           <div class="crew-intro">
             <div><a class="return-link" href="../">← Блог Melotte</a>
             <h1>Кто делает <em>Melotte</em></h1>
-            <p class="lead">Один островок для трёх систем. Версия для Windows уже вышла. Готовим перенос на Linux и macOS.</p></div>
+            <p class="lead">Делаем Atleyra для Windows и Ubuntu. Перенос на macOS в планах.</p></div>
             <div class="orbit-art" aria-hidden="true"><img src="../../assets/aylbi-badge-23.png" width="360" height="245" alt=""></div>
           </div>
           <div class="makers">{people}</div>
@@ -197,7 +197,9 @@ class Team:
         for post, rows in self.history(login):
             v = post["version"]
             article = f'{base}blog/{v}/'
-            first = post["highlights"][0]
+            visible_parts = {part for row in rows for part in row["parts"]}
+            first = next((card for card in post["highlights"] if Path(card["media"]).stem in visible_parts),
+                         post["highlights"][0])
             thumb = first["media"] + (".png" if first["media"].endswith(".gif") else "")
             same = all(r["by"] == rows[0]["by"] for r in rows)
             signatures = self.signatures(rows[0]["by"], base) if same and (not login or len(rows[0]["by"])>1) else ""
@@ -254,6 +256,6 @@ def mark(kind):
 
 def handoff(base):
     return f'''<aside class="join-melotte"><div><h2>Разработка Melotte</h2>
-        <p>Концепция, дизайн, правила безопасности и первые задачи для Ubuntu и macOS.</p></div>
+        <p>Концепция, дизайн, правила безопасности и проверки Ubuntu и план для macOS.</p></div>
         <div class="kit-actions"><a class="kit" href="{base}{PATH}melotte-guides.zip" download>Скачать материалы <span>ZIP ↓</span></a>
         <a href="{GIT}/blob/main/CONCEPT.md">Концепция на GitHub ↗</a></div></aside>'''

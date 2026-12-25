@@ -1,20 +1,21 @@
 # Как участвовать в Melotte
 
-Начни с [концепции](CONCEPT.md) и [карты для разработчика и ИИ](AGENTS.md). Сценарии описаны в [PRODUCT.md](PRODUCT.md), интерфейс в [DESIGN.md](DESIGN.md), работа с данными в [SECURITY.md](SECURITY.md). Для портов есть [план Ubuntu](linux/README.md), [план macOS](macos/README.md) и [общие сценарии](shared/README.md).
+Начни с [концепции](CONCEPT.md) и [карты для разработчика и ИИ](AGENTS.md). Сценарии описаны в [PRODUCT.md](PRODUCT.md), интерфейс в [DESIGN.md](DESIGN.md), работа с данными в [SECURITY.md](SECURITY.md). Для портов есть [клиент Ubuntu](linux/README.md), [план macOS](macos/README.md) и [общие сценарии](shared/README.md).
 
 ## Своя ветка
 
 В [общих правилах](shared/CONTRACTS.md) указано, кто ведёт каждую платформу и какие технические имена используют действующие версии.
 
-После приглашения прими доступ в GitHub. Для первого окна на Ubuntu уже есть ветка `linux/first-window`. Клонируй её вместе с настройкой отслеживания. На Mac подставь `macos/first-window`.
+После приглашения прими доступ в GitHub. Бери за основу свежую `main`, в ней уже есть клиент Ubuntu. Для каждой задачи создай отдельную ветку.
 
 ```bash
-git clone -b linux/first-window https://github.com/fxfd24/Melotte.git
+git clone https://github.com/fxfd24/Melotte.git
 cd Melotte
+git switch -c linux/quiet-mode origin/main
 git status -sb
 ```
 
-Если репозиторий уже есть, выполни `git fetch origin`, затем `git switch linux/first-window` или `git switch macos/first-window`. Для новой задачи создай свою ветку от свежей `main`, например `git switch -c feature/quiet-mode origin/main`. Если работаешь через форк, клонируй его и создай ветку у себя. Для всех вариантов отправляй изменения через pull request в `fxfd24/Melotte` на ветку `main`.
+Если уже есть клон Orbit, проверь `git remote -v`. Для прежнего адреса основного проекта выполни `git remote set-url origin https://github.com/fxfd24/Melotte.git`. Сохрани свою работу в отдельной ветке, затем выполни `git fetch origin` и `git switch -c linux/quiet-mode origin/main`. Подставь имя задачи, например `macos/first-chat` или `feature/quiet-mode`. Если работаешь через форк, клонируй его и создай ветку у себя. Для всех вариантов отправляй изменения через pull request в `fxfd24/Melotte` на ветку `main`.
 
 Сохраняй код и тесты Linux в `linux/`, клиента Mac в `macos/`. Подставь нужный каталог в `git add` ниже. Один pull request решает одну проверяемую задачу. Предлагай общие изменения продукта или форматов отдельным небольшим коммитом. Проверь автора коммита и адрес Git, привязанный к твоему GitHub. Можно использовать свой GitHub noreply.
 
@@ -23,7 +24,7 @@ git status -sb
 git add -- linux/
 git diff --cached --check
 git diff --cached
-git commit -m "Open the local Aylbi chat on Ubuntu"
+git commit -m "Pause alerts while quiet mode is active on Ubuntu"
 git push -u origin HEAD
 ```
 

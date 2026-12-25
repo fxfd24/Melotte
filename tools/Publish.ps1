@@ -43,33 +43,39 @@ $remoteHead=(Invoke-RestMethod "$api/commits/main" -Headers $h).sha
 if ($remoteHead -ne $head) {throw 'Local main differs from GitHub main.'}
 $matchesRun=Invoke-RestMethod "$api/actions/workflows/build.yml/runs?branch=main&event=push&head_sha=$head" -Headers $h
 $run=$matchesRun.workflow_runs | Where-Object { $_.head_sha -ceq $head -and $_.head_branch -ceq 'main' -and $_.event -eq 'push' } | Select-Object -First 1
-if (!$run -or $run.conclusion -ne 'success') {throw 'Wait for successful Windows x64 CI on this main commit.'}
+if (!$run -or $run.conclusion -ne 'success') {throw 'Wait for successful Windows and Ubuntu CI on this main commit.'}
 $artifacts=Invoke-RestMethod "$api/actions/runs/$($run.id)/artifacts" -Headers $h
-$asset=$artifacts.artifacts | Where-Object { $_.name -ceq 'Atleyra-Windows-x64' -and !$_.expired }
-if (@($asset).Count -ne 1 -or $asset.digest -cnotmatch '^sha256:[a-f0-9]{64}$') {throw 'Missing verified CI package.'}
 $folder=(New-Item -ItemType Directory -Force -Path "build\publisher\$version\$head").FullName
-$zip=Join-Path $folder 'atleyra-ci.zip'
-# PowerShell 7 strips Authorization on redirects to the GitHub artifact storage host.
-Invoke-WebRequest "$api/actions/artifacts/$($asset.id)/zip" -OutFile $zip -Headers $h -TimeoutSec 120
-if (('sha256:'+(Get-FileHash $zip -Algorithm SHA256).Hash) -ne $asset.digest) {throw 'CI artifact digest mismatch.'}
+. .\tools\UpdateManifest.ps1
+function Receive-AtleyraArtifact([string]$Title,[string[]]$Files) {
+    $asset=@($artifacts.artifacts | Where-Object { $_.name -ceq $Title -and !$_.expired })
+    if ($asset.Count -ne 1 -or $asset[0].digest -cnotmatch '^sha256:[a-f0-9]{64}$') {throw "Missing verified CI package $Title"}
+    $zip=Join-Path $folder "$Title-ci.zip"
+    # PowerShell 7 strips Authorization on redirects to the GitHub artifact storage host.
+    Invoke-WebRequest "$api/actions/artifacts/$($asset[0].id)/zip" -OutFile $zip -Headers $h -TimeoutSec 300
+    if (('sha256:'+(Get-FileHash $zip -Algorithm SHA256).Hash) -ne $asset[0].digest) {throw 'CI artifact digest mismatch.'}
+    $archive=[IO.Compression.ZipFile]::OpenRead($zip)
+    try {
+        if ($archive.Entries.Count -ne $Files.Count) {throw "Unexpected artifact entries in $Title."}
+        foreach($name in $Files) {
+            $item=$archive.GetEntry($name)
+            if (!$item -or $item.Length -le 0 -or $item.Length -gt 250MB) {throw "Invalid entry $name"}
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($item,(Join-Path $folder $name),$true)
+        }
+    } finally {$archive.Dispose()}
+}
 $names=@('Atleyra-Setup.exe','Atleyra.exe','Atleyra-News.zip','Atleyra-Lite.exe',
     'Orbit-Setup.exe','Orbit.exe','Orbit-News.zip','Orbit-Lite.exe','SHA256SUMS.txt')
-$archive=[IO.Compression.ZipFile]::OpenRead($zip)
-try {
-    if ($archive.Entries.Count -ne $names.Count) {throw 'Unexpected artifact entries.'}
-    foreach($name in $names) {
-        $item=$archive.GetEntry($name)
-        if (!$item -or $item.Length -le 0 -or $item.Length -gt 250MB) {throw "Invalid entry $name"}
-        [IO.Compression.ZipFileExtensions]::ExtractToFile($item,(Join-Path $folder $name),$true)
-    }
-} finally {$archive.Dispose()}
-. .\tools\UpdateManifest.ps1
-# Validate BOTH groups before signing either. Old readers require their original repository and filenames.
+Receive-AtleyraArtifact 'Atleyra-Windows-x64' $names
+Receive-AtleyraArtifact 'Atleyra-Linux-x86_64' $AtleyraLinuxAssets
+$names+=$AtleyraLinuxAssets
+# Validate all three channels before signing any of them.
 $payloads=@{}
 foreach ($product in 'Atleyra','Orbit') {
     $payloads[$product]=Get-AtleyraPayload -Folder $folder -Version $version -Product $product
 }
-foreach ($product in 'Atleyra','Orbit') {
+$payloads['Atleyra-Linux']=Get-AtleyraLinuxPayload -Folder $folder -Version $version
+foreach ($product in 'Atleyra','Orbit','Atleyra-Linux') {
     $legacy=$product -ceq 'Orbit'
     $data=$payloads[$product]
     $signature=New-OrbitSignature -Data $data
@@ -77,7 +83,11 @@ foreach ($product in 'Atleyra','Orbit') {
     $signed=Join-Path $folder "$product.update.json"
     Set-Content -LiteralPath $signed -Encoding ascii -Value (ConvertTo-Json -InputObject $envelope -Compress)
     if ((Get-Item $signed).Length -gt 65536) {throw 'Update manifest exceeds 64 KiB.'}
-    & .\tools\VerifyRelease.ps1 -Manifest $signed -AsVersion $latest.tag_name.TrimStart('v') -Legacy:$legacy
+    if ($product -ceq 'Atleyra-Linux') {
+        & .\tools\VerifyLinux.ps1 -Folder $folder
+    } else {
+        & .\tools\VerifyRelease.ps1 -Manifest $signed -AsVersion $latest.tag_name.TrimStart('v') -Legacy:$legacy
+    }
     $names+="$product.update.json"
 }
 python -X utf8 site/build.py
@@ -94,6 +104,7 @@ if ($draft -and (!$draft.draft -or $draft.target_commitish -ne $head)) {throw 'V
 if (!$draft) {
     $draft=Submit-OrbitApi 'releases' @{tag_name=$tag;name="Atleyra $tag · Melotte";target_commitish=$head;draft=$true;prerelease=$false;body=$body}
 }
+if ($draft.assets | Where-Object { $names -cnotcontains $_.name }) {throw 'Unexpected file in release draft.'}
 if (!$draft.draft -or $draft.tag_name -cne $tag) {throw 'Could not verify the draft.'}
 foreach ($name in $names) {
     $file=Join-Path $folder $name

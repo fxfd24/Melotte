@@ -13,7 +13,7 @@
       "login": "JohnSili",
       "id": 104621810,
       "role": "Разработчик Linux и macOS",
-      "bio": "Отвечает за перенос Atleyra на Linux и macOS. Первая среда для проверки островка и чата — Ubuntu.",
+      "bio": "Автор Atleyra для Ubuntu на Rust и Slint. Перенёс чат с Айлби, виджеты, локальные модели и работу с окнами. В планах — клиент для macOS.",
       "platforms": [
         "linux",
         "macos"
@@ -33,6 +33,27 @@
         "kind": "fix",
         "text": "Сохранён переход с Orbit на Atleyra с теми же настройками, моделями и автозапуском.",
         "parts": ["change-1", "change-2", "change-3"]
+      },
+      {
+        "by": ["JohnSili"],
+        "kind": "feature",
+        "text": "Первая версия Atleyra для Ubuntu. Клиент на Rust и Slint, локальный чат, Aylbi Mini, виджеты, плеер, модели, навыки, действия в окнах и защита эфира.",
+        "commit": "9f174abeba55f9d70bfba7a93daee0582e1cca7b",
+        "parts": ["ubuntu-23"]
+      },
+      {
+        "by": ["JohnSili"],
+        "kind": "feature",
+        "text": "Сопоставлены возможности Windows, Linux и macOS. Описан выбор Rust для Linux.",
+        "commit": "f0039fa9ce4a4363b071f0cd7fe689459642ba08",
+        "parts": ["change-4"]
+      },
+      {
+        "by": ["fxfd24"],
+        "kind": "fix",
+        "text": "Исправлены фокус клавиатуры и повторный запуск распознавания в Linux. Установку, обновления и выпуск для Ubuntu проверяем вместе с Windows.",
+        "commit": "712f79d060c43545600287dd5eafa457c9231ff8",
+        "parts": ["change-5"]
       }
     ],
     "2.2.1": [

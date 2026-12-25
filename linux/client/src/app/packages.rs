@@ -540,7 +540,7 @@ impl App {
         let r = &mut self.releases;
         if !r.available()
             && r.frames.is_empty()
-            && let Some(pic) = news_picture(update::COVER)
+            && let Some(pic) = news_picture(update::illustration(r.number))
         {
             r.frames.push(pic);
         }

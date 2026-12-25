@@ -35,10 +35,17 @@ const INVALID: &str =
 const CHANNEL: &str = "Подписанный выпуск для Linux недоступен. Проверь сеть или повтори позже.";
 const BINARY: &str = "Версия, формат или редакция файла не совпали с выпуском.";
 const IO: &str = "Не удалось сохранить обновление. Проверь место и права.";
-pub static INSTALLED: LazyLock<News> = LazyLock::new(|| {
-    serde_json::from_slice(include_bytes!("../../../releases/2.3.0.json")).expect("release notes")
-});
-pub const COVER: &[u8] = include_bytes!("../../../docs/hero-23.png");
+const NOTES: &[u8] = include_bytes!(concat!(
+    "../../../releases/",
+    env!("CARGO_PKG_VERSION"),
+    ".json"
+));
+const ART: &[&[u8]] = include!(concat!(env!("OUT_DIR"), "/release_art.rs"));
+pub static INSTALLED: LazyLock<News> =
+    LazyLock::new(|| serde_json::from_slice(NOTES).expect("release notes"));
+pub fn illustration(index: usize) -> &'static [u8] {
+    ART.get(index).copied().unwrap_or_default()
+}
 #[derive(Deserialize, Clone, Debug)]
 pub struct Item {
     pub title: String,
@@ -310,8 +317,7 @@ mod tests {
     use super::*;
     use serde_json::json;
     fn release(data: &[u8]) -> serde_json::Value {
-        let mut notes: serde_json::Value =
-            serde_json::from_slice(include_bytes!("../../../releases/2.3.0.json")).unwrap();
+        let mut notes: serde_json::Value = serde_json::from_slice(NOTES).unwrap();
         notes["version"] = json!("99.0.0");
         let p = json!({"size":data.len(),"sha256":transfer::hash(data)});
         json!({"schema":1,"repository":"fxfd24/Melotte","platform":"linux-x86_64","notes":notes,"portable":p,"lite":p})
@@ -320,6 +326,10 @@ mod tests {
     fn release_guard() {
         assert_eq!(INSTALLED.version, VERSION);
         assert!(INSTALLED.valid());
+        assert_eq!(ART.len(), INSTALLED.highlights.len());
+        for data in ART {
+            assert!(image::load_from_memory_with_format(data, image::ImageFormat::Png).is_ok());
+        }
         for v in [
             "1.00.3",
             "1.2",

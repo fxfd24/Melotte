@@ -1,0 +1,4 @@
+# Keep scripts usable when a Windows checkout is shared with Ubuntu.
+VERSION text eol=lf
+linux/**/*.sh text eol=lf
+linux/**/*.py text eol=lf

@@ -10,6 +10,7 @@
   <b>Windows 10 и 11 · x64 · Бесплатно</b><br>
   <a href="https://github.com/fxfd24/Melotte/releases/latest/download/Atleyra-Lite.exe"><b>Скачать Atleyra Lite для слабых ПК</b></a> ·
   <a href="https://github.com/fxfd24/Melotte/releases/latest/download/Atleyra.exe">Обычная версия без установки</a><br>
+  <a href="https://fxfd24.github.io/Melotte/linux/"><b>Скачать для Ubuntu 24.04</b></a> · Предварительная версия для x86_64<br><br>
   <a href="https://fxfd24.github.io/Melotte/">Попробовать демо</a> ·
   <a href="https://fxfd24.github.io/Melotte/blog/">Блог обновлений</a> ·
   <a href="https://github.com/fxfd24/Melotte/releases/latest">Все файлы выпуска</a> ·
@@ -23,9 +24,9 @@
 
 **[Переход с Orbit на Atleyra 2.3.0](https://fxfd24.github.io/Melotte/blog/2.3.0/)** · Открой в Orbit «Обновления» и подтверди установку. Настройки, скачанные модели, навыки и сохранённая история останутся на этом ПК. Для Orbit 1.0.0 нужен установщик ниже.
 
-**Melotte** объединяет островок **Atleyra** и персонального помощника **Aylbi** (Айлби). Мобильное приложение **Pleyari** пока в планах. Сейчас скачать можно версию для Windows.
+**Melotte** объединяет островок **Atleyra** и персонального помощника **Aylbi** (Айлби). Мобильное приложение **Pleyari** пока в планах. Готовы стабильная версия для Windows и первая [версия для Ubuntu](#atleyra-для-ubuntu).
 
-## Первый запуск
+## Первый запуск в Windows
 
 1. [Скачай Atleyra-Setup.exe](https://github.com/fxfd24/Melotte/releases/latest/download/Atleyra-Setup.exe) и открой файл из папки «Загрузки».
 2. Нажми **«Установить Atleyra»**. Ярлык появится в меню «Пуск». Установка действует только для твоей учётной записи, права администратора не нужны.
@@ -189,6 +190,22 @@
 После перехода с Orbit старое имя папки и файла запуска может сохраняться. Это та же установка. Для удаления открой «Параметры» → «Приложения» → Atleyra → «Удалить». Данные профиля сохранятся. Если они больше не нужны, их можно удалить отдельно после выхода из приложения.
 </details>
 
+## Atleyra для Ubuntu
+
+<p align="center">
+  <a href="https://fxfd24.github.io/Melotte/linux/"><img src="docs/ubuntu-23.png" width="342" alt="Айлби в чате Atleyra на виртуальном рабочем столе Ubuntu 24.04 в режиме Lite"></a>
+</p>
+
+**[Скачать для Ubuntu](https://fxfd24.github.io/Melotte/linux/)** · [Обычная версия](https://github.com/fxfd24/Melotte/releases/latest/download/Atleyra-Linux-x86_64.tar.gz) · [Lite](https://github.com/fxfd24/Melotte/releases/latest/download/Atleyra-Linux-Lite-x86_64.tar.gz) · [SHA-256](https://github.com/fxfd24/Melotte/releases/latest/download/SHA256SUMS-Linux.txt)
+
+Первую версию для Ubuntu 24.04 x86_64 написал [@JohnSili](https://fxfd24.github.io/Melotte/blog/developers/JohnSili/) на Rust и Slint. Она включает чат, локальные команды, виджеты и мини-плеер. Для первого запуска рекомендуем X11. В Wayland нужен XWayland. Сочетания клавиш и действия в других окнах могут быть ограничены.
+
+1. Распакуй архив и открой `Atleyra` или `Atleyra-Lite`. Если нужен терминал, выполни `./Atleyra` или `./Atleyra-Lite` в папке с программой.
+2. Напиши «Верни часы» и выбери «Часы и плеер». Попроси «Оставь только планету», ответь «Нет» и нажми Esc. Часы останутся.
+3. Для ярлыка в меню закрой программу и выполни `./Atleyra --install`. Для Lite используй `./Atleyra-Lite --install`. Права администратора не нужны.
+
+[Возможности и ограничения](linux/PARITY.md) · [Установка и сборка из исходников](linux/README.md) · [Условия компонентов](THIRD_PARTY.md)
+
 ## Условия и сборка
 
 © 2026 fxfd24 · Melotte / Atleyra. Готовые сборки доступны бесплатно. Условия моделей и сторонних компонентов перечислены в [THIRD_PARTY.md](THIRD_PARTY.md). Общая лицензия на распространение модифицированного кода Atleyra пока не выбрана.
@@ -219,7 +236,7 @@ python -X utf8 site/test_team.py
 
 [Кто делает Melotte](https://fxfd24.github.io/Melotte/blog/developers/) · [Концепция за минуту](CONCEPT.md) · [Как предложить изменение](CONTRIBUTING.md)
 
-Начни с [инструкции для разработчиков и ИИ-агентов](AGENTS.md). В ней есть карта исходников и команды проверок для каждой части приложения. Готовые сборки доступны для Windows x64. Для портов на [Linux с Ubuntu](linux/README.md) и [macOS](macos/README.md) подготовлены [общие сценарии](shared/README.md).
+Начни с [инструкции для разработчиков и ИИ-агентов](AGENTS.md). В ней есть карта исходников и команды проверок для каждой части приложения. Начни новую ветку от свежей `main`. Для Windows, [клиента Ubuntu](linux/README.md) и [будущего клиента macOS](macos/README.md) есть [общие сценарии](shared/README.md).
 
 | Документ | Что в нём искать |
 | --- | --- |

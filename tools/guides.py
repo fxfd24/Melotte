@@ -16,7 +16,8 @@ GUIDES = {
 }
 HANDOFF = ("CONCEPT.md", "AGENTS.md", "CLAUDE.md", *GUIDES, "CONTRIBUTING.md",
            "MANUAL_REVIEW.md", "shared/CONTRACTS.md",
-           "linux/README.md", "macos/README.md", "shared/README.md", "shared/scenarios.json",
+           "linux/README.md", "linux/AGENTS.md", "linux/CLAUDE.md", "linux/PARITY.md",
+           "linux/docs/PR.md", "linux/docs/adr/0001-rust.md", "macos/README.md", "shared/README.md", "shared/scenarios.json",
            "RELEASING.md", "THIRD_PARTY.md", "models/README.md", "models/catalog.json",
            "models/runtimes.json", "site/team.json")
 LINK = re.compile(r'\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"')
@@ -80,11 +81,11 @@ def bundle(target, images):
 
 
 def check():
-    if read("CLAUDE.md").read_text("utf-8").strip() != "@AGENTS.md":
+    if any(read(p).read_text("utf-8").strip() != "@AGENTS.md" for p in ("CLAUDE.md", "linux/CLAUDE.md")):
         raise ValueError("CLAUDE.md must import the shared AGENTS.md")
     images = {name: set() for name in GUIDES}
     local_links = set()
-    for name in ("README.md", *(p for p in HANDOFF if p.endswith(".md") and p != "CLAUDE.md")):
+    for name in ("README.md", *(p for p in HANDOFF if p.endswith(".md") and Path(p).name != "CLAUDE.md")):
         text = read(name).read_text("utf-8")
         if name not in ("README.md", "models/README.md") and not (text.startswith("# ") and "\n## " in text):
             raise ValueError(f"Missing title or sections in {name}")

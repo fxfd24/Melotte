@@ -1,0 +1,35 @@
+<section class="hero ubuntu-hero">
+  <div class="wrap hero-grid">
+    <div class="intro">
+      <a class="release" href="../blog/@VERSION@/"><strong>@VERSION@</strong><span>Предварительная версия</span></a>
+      <h1>Atleyra<br>для <em>Ubuntu</em></h1>
+      <p class="lead">Айлби теперь рядом и в Linux. Открой чат, настрой островок или переключи трек. Для первых команд не нужны интернет и отдельная модель.</p>
+      <div class="actions"><a class="download" href="@FULL@">Скачать для Ubuntu</a><a class="lite-link" href="@SMALL@">Скачать Lite</a></div>
+      <p class="fine">Ubuntu 24.04 · x86_64 · tar.gz &nbsp;·&nbsp; <a href="#start">Как запустить</a></p>
+      <div class="linux-by"><a href="../blog/developers/JohnSili/">Порт @JohnSili</a>
+        <a href="https://slint.dev/"><img src="../assets/MadeWithSlint-logo-whitebg.png" alt="Made with Slint" width="106" height="49"></a></div>
+    </div>
+    <figure class="ubuntu-shot">
+      <a href="../assets/ubuntu-23.png" aria-label="Увеличить снимок чата в Ubuntu"><img src="../assets/ubuntu-23.png" alt="Айлби в окне Atleyra на Ubuntu" fetchpriority="high"></a>
+      <figcaption>Atleyra в Ubuntu · X11</figcaption>
+    </figure>
+  </div>
+</section>
+<section class="wrap linux-start" id="start">
+  <div><p class="eyebrow">Первый запуск</p><h2>Открой чат<br>с Айлби</h2>
+  <p>Обычная версия поддерживает выбор языковых моделей. В Lite остаются быстрые команды и виджеты. Декоративные анимации и подключение больших моделей отключены.</p>
+  <a class="underline" href="@SUMS@">Контрольные суммы SHA-256</a></div>
+  <ol>
+    <li><h3>Распакуй архив</h3><p>Открой загрузки и выбери «Извлечь». В распакованной папке запусти <code>Atleyra</code> или <code>Atleyra-Lite</code>. Если система спросит, выбери «Запустить».</p></li>
+    <li><h3>Попроси «Верни часы»</h3><p>Выбери «Часы и плеер». Теперь напиши «Оставь только планету». Ответь «Нет», чтобы оставить часы, или выбери «Только Айлби». Нажми Esc, чтобы свернуть чат.</p></li>
+    <li><h3>Добавь в меню приложений</h3><p>Это по желанию. Закрой островок и открой терминал в распакованной папке. Выполни <code>./Atleyra --install</code>. Для Lite используй <code>./Atleyra-Lite --install</code>. Права администратора не нужны.</p></li>
+  </ol>
+</section>
+<section class="wrap linux-hints">
+  <h2>Перед началом</h2>
+  <details open><summary>X11 и Wayland</summary><p>Для первого запуска рекомендуем сеанс X11. В Wayland нужен XWayland. Окно поверх других программ, доступ к выбранному окну, сочетания клавиш и захват экрана зависят от окружения. В чистом Wayland без XWayland островок не откроется.</p></details>
+  <details><summary>Можно ли пользоваться Айлби без сети?</summary><p>Да. Aylbi Mini встроена в приложение. Погода, проверка обновлений и загрузка дополнительных моделей требуют сети. Для диктовки сначала скачай голосовой пакет. Часть функций зависит от системных служб.</p></details>
+  <details><summary>Что проверить перед эфиром?</summary><p>Проверь маски на вымышленном примере. Показывай только отдельное окно «Orbit — Эфир» с точным совпадением заголовка. Исходное окно и монитор остаются видимыми. Распознавание может пропустить текст.</p></details>
+  <details><summary>Как удалить программу?</summary><p>Для переносной версии закрой приложение и удали распакованную папку. Для установленной запусти <code>./Atleyra --uninstall</code> или <code>./Atleyra-Lite --uninstall</code> в папке с распакованным файлом. Профиль останется на компьютере.</p></details>
+  <p class="fine"><a href="@GIT@/tree/main/linux">Исходники и системные требования</a> &nbsp;·&nbsp; <a href="@GIT@/issues">Сообщить об ошибке</a> &nbsp;·&nbsp; <a href="../">Версия для Windows</a></p>
+</section>

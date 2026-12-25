@@ -30,3 +30,44 @@ function Get-AtleyraPayload {
     }
     return ,([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $release -Depth 16 -Compress)))
 }
+
+# The native Linux client accepts a platform-specific manifest and the same release notes.
+$AtleyraLinuxAssets=@('Atleyra-Linux-x86_64','Atleyra-Linux-Lite-x86_64',
+    'Atleyra-Linux-x86_64.tar.gz','Atleyra-Linux-Lite-x86_64.tar.gz',
+    'Atleyra-Linux-Notices.txt','SHA256SUMS-Linux.txt')
+function Get-AtleyraLinuxPayload {
+    param([Parameter(Mandatory)][string]$Folder, [Parameter(Mandatory)][string]$Version)
+    python -X utf8 tools/verify_linux.py $Folder $Version | Out-Host
+    if ($LASTEXITCODE) {throw 'Bad Linux package, marker, or archive.'}
+    $sums=@(Get-Content -LiteralPath (Join-Path $Folder 'SHA256SUMS-Linux.txt'))
+    if ($sums.Count -ne ($AtleyraLinuxAssets.Count - 1)) {throw 'Wrong number of Linux hashes'}
+    $packages=@{}
+    foreach ($name in $AtleyraLinuxAssets + 'Atleyra-News.zip') {
+        $path=Get-Item -LiteralPath (Join-Path $Folder $name)
+        $hash=(Get-FileHash -LiteralPath $path.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($name -eq 'Atleyra-News.zip') {
+            if ($path.Length -gt 10MB) {throw 'Oversized update artwork'}
+            $list=Get-Content -LiteralPath (Join-Path $Folder 'SHA256SUMS.txt')
+            if ($list -cnotcontains "$hash  $name") {throw 'Wrong artwork hash'}
+        } elseif ($name -ne 'SHA256SUMS-Linux.txt' -and $sums -cnotcontains "$hash  $name") {
+            throw "Wrong Linux checksum for $name"
+        }
+        $packages[$name]=[ordered]@{size=$path.Length;sha256=$hash}
+    }
+    $notes=Get-Content "releases/$Version.json" -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable -DateKind String
+    if ($notes.version -cne $Version) {throw 'Wrong Linux release notes'}
+    $release=[ordered]@{
+        schema=1
+        repository='fxfd24/Melotte'
+        platform='linux-x86_64'
+        notes=$notes
+        portable=$packages['Atleyra-Linux-x86_64']
+        lite=$packages['Atleyra-Linux-Lite-x86_64']
+        art=$packages['Atleyra-News.zip']
+        archive=$packages['Atleyra-Linux-x86_64.tar.gz']
+        liteArchive=$packages['Atleyra-Linux-Lite-x86_64.tar.gz']
+        notices=$packages['Atleyra-Linux-Notices.txt']
+        checksums=$packages['SHA256SUMS-Linux.txt']
+    }
+    return ,([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $release -Depth 16 -Compress)))
+}

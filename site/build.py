@@ -102,6 +102,8 @@ def download(label="Скачать для Windows"):
 
 def write(url, title, description, main, page_class=""):
     base = "../" * url.count("/") or "./"
+    target = (GIT + "/releases/latest/download/Atleyra-Linux-x86_64.tar.gz"
+              if url == "linux/" else SETUP)
     name = OUT / url / "index.html"
     name.parent.mkdir(parents=True, exist_ok=True)
     brand = f'<a class="brand" href="{base}"><img width="42" height="42" src="{base}assets/melotte.svg" alt="">Melotte</a>'
@@ -115,7 +117,7 @@ def write(url, title, description, main, page_class=""):
 <meta property="og:type" content="{"article" if page_class=="story" else "website"}">
 <meta property="og:url" content="{BASE}{url}">
 <meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(description)}">
-<meta property="og:image" content="{BASE}assets/hero-23.png">
+<meta property="og:image" content="{BASE}assets/{"ubuntu-23" if url == "linux/" else "hero-23"}.png">
 <meta property="og:site_name" content="Melotte">
 <link rel="icon" type="image/svg+xml" href="{base}assets/melotte.svg">
 <link rel="alternate" type="application/atom+xml" title="Блог Melotte" href="{base}feed.xml">
@@ -126,10 +128,10 @@ def write(url, title, description, main, page_class=""):
 <a href="#main" class="skip">Перейти к содержанию</a>
 <header><nav class="wrap">{brand}
 <div class="links"><a href="{base}#features">Возможности</a><a href="{base}#models">Модели</a><a href="{base}blog/">Блог</a><a class="crew-link" href="{base}{TEAM_PATH}">Команда</a><a href="{GIT}">GitHub</a></div>
-<a class="small-cta" href="{SETUP}">Скачать</a></nav></header>
+<a class="small-cta" href="{target}">Скачать</a></nav></header>
 <main id="main">{main}</main>
-<footer class="wrap">{brand}<span>Для Windows 10 и 11 · x64</span><div class="links">
-<a href="{base}blog/">Обновления</a><a href="{base}{TEAM_PATH}">Разработчики</a><a href="{base}feed.xml">Atom</a><a href="{GIT}/blob/main/THIRD_PARTY.md">Лицензии</a><a href="{GIT}/issues">Помощь</a><a href="{GIT}">GitHub</a></div></footer>
+<footer class="wrap">{brand}<span>Windows и Ubuntu · x64</span><div class="links">
+<a href="{base}linux/">Ubuntu</a><a href="{base}blog/">Обновления</a><a href="{base}{TEAM_PATH}">Разработчики</a><a href="{base}feed.xml">Atom</a><a href="{GIT}/blob/main/THIRD_PARTY.md">Лицензии</a><a href="{GIT}/issues">Помощь</a><a href="{GIT}">GitHub</a></div></footer>
 </body></html>'''
     name.write_text(content, encoding="utf-8")
 
@@ -139,12 +141,24 @@ def homepage(posts):
     page = (template.replace("@DOWNLOAD@", download()).replace("@SETUP@", SETUP).replace("@EXE@", EXE)
             .replace("@GIT@", GIT).replace("@LITE@", LITE).replace("@VERSION@", VERSION).replace("@ARTICLE@", article(posts[0]))
             .replace("@RECENT@", post_links(posts[:1], "")).replace("@COUNT@", str(len(json.loads((ROOT / "models" / "catalog.json").read_text(encoding="utf-8"))))))
-    write("", "Atleyra для Windows · Айлби от Melotte", "Общайся с Айлби, подбери локальную модель и поручай задачи в приложениях Windows. Бесплатно для Windows 10 и 11, есть лёгкая версия Lite.", page, "home")
+    write("", "Atleyra для Windows и Ubuntu · Айлби от Melotte", "Общайся с Айлби, подбери локальную модель и поручай задачи в приложениях Windows. Бесплатно для Windows 10 и 11, есть лёгкая версия Lite.", page, "home")
+
+
+def ubuntu():
+    template = (ROOT / "site" / "linux.html").read_text(encoding="utf-8")
+    files = f"{GIT}/releases/latest/download/"
+    page = (template.replace("@FULL@", files + "Atleyra-Linux-x86_64.tar.gz")
+            .replace("@SMALL@", files + "Atleyra-Linux-Lite-x86_64.tar.gz")
+            .replace("@SUMS@", files + "SHA256SUMS-Linux.txt")
+            .replace("@GIT@", GIT).replace("@VERSION@", VERSION))
+    write("linux/", "Atleyra для Ubuntu · Melotte",
+          "Скачать предварительную версию Atleyra для Ubuntu 24.04 x86_64. Чат с Айлби, виджеты и Lite.",
+          page, "home linux")
 
 
 def developers(team):
     write(TEAM_PATH, "Кто делает Melotte — команда и история изменений",
-          "Разработчики Atleyra, их профили на GitHub и вклад в каждую версию. Планы для Linux и macOS.",
+          "Разработчики Atleyra, их профили на GitHub и вклад в каждую версию. Версии для Windows и Ubuntu, планы для macOS.",
           team.landing(stamp), "blog crew")
     for login, person in team.people.items():
         write(f"{TEAM_PATH}{login}/", f'@{login} — {person["role"]} · Atleyra', person["bio"],
@@ -160,7 +174,7 @@ def blog(posts, team):
     roadmap = (ROOT / "site" / "roadmap.html").read_text(encoding="utf-8")
     write("blog/smart-mode/", "Вечерние подсказки — в планах Atleyra",
           "Как Айлби сможет предлагать навыки для повторяющихся действий. Это идея для будущего релиза.", roadmap, "story")
-    write("blog/", title + " — новые версии для Windows", "Новые возможности, примеры команд и изменения в каждом выпуске Atleyra.",
+    write("blog/", title + " — обновления для Windows и Ubuntu", "Новые возможности, примеры команд и изменения в каждом выпуске Atleyra.",
           f'''<div class="wrap reading"><div class="eyebrow">Журнал обновлений</div><h1>{title}</h1>
           <p class="lead">Что нового в островке и как это попробовать.</p>
           <div class="blog-paths">{team.teaser()}
@@ -187,7 +201,7 @@ def blog(posts, team):
                 f'<li id="change-{n}">{escape(text)}{team.section_credit(version, f"change-{n}", multiple)}</li>'
                 for n, text in enumerate(post["fixes"], 1)) + "</ul></section>"
         story += f'''<div class="byline">{download("Скачать последнюю версию")}
-            <a href="{LITE}">Скачать Lite</a>
+            <a href="{LITE}">Lite для Windows</a><a href="../../linux/">Ubuntu</a>
             <a href="{GIT}/releases/tag/v{post["version"]}">Файлы версии {post["version"]}</a></div></article>'''
         related = posts[idx+1:idx+2] or posts[:1]
         if related and related[0] != post:
@@ -229,6 +243,8 @@ def markdown(post):
     lite = f' · [Lite для слабых ПК]({url}/Atleyra-Lite.exe)' if number(post["version"]) >= (1, 2, 0) else ''
     body = [f'## {post["title"]}', post["summary"],
             f'[Скачать для Windows x64]({url}/Atleyra-Setup.exe){lite} · [Без установки]({url}/Atleyra.exe) · [Подробности в блоге]({BASE}{article(post)})']
+    body.append(f'[Ubuntu x86_64 · предварительная версия]({BASE}linux/) · [Обычная]({url}/Atleyra-Linux-x86_64.tar.gz) · [Lite]({url}/Atleyra-Linux-Lite-x86_64.tar.gz) · [SHA-256 для Linux]({url}/SHA256SUMS-Linux.txt)')
+    body.append(f'Порт для Ubuntu подготовил [@JohnSili](https://github.com/JohnSili). [![Made with Slint]({BASE}assets/MadeWithSlint-logo-whitebg.png)](https://slint.dev/)')
     for part in post["highlights"]:
         src = f'https://raw.githubusercontent.com/fxfd24/Melotte/v{post["version"]}/docs/{part["media"]}'
         body.extend([f'### {part["title"]}', part["body"], '> ' + part["example"],
@@ -283,6 +299,7 @@ def build():
             if path.suffix in {".png", ".gif", ".webp", ".svg", ".js", ".css"}:
                 shutil.copyfile(path, ASSETS / path.name)
     homepage(posts)
+    ubuntu()
     blog(posts, team)
     developers(team)
     feed(posts, team)

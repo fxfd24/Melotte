@@ -2,11 +2,19 @@
 
 © 2026 fxfd24 · Melotte / Atleyra
 
-[Сборки для Windows](https://github.com/fxfd24/Melotte/releases/latest) доступны бесплатно. В этом репозитории пока нет общей лицензии на изменение и распространение исходного кода Atleyra. Открытый доступ на GitHub регулируют также [условия GitHub](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#d-user-generated-content). Условия сторонних компонентов относятся к соответствующим компонентам.
+[Сборки для Windows и Ubuntu](https://github.com/fxfd24/Melotte/releases/latest) доступны бесплатно. В этом репозитории пока нет общей лицензии на изменение и распространение исходного кода Atleyra. Открытый доступ на GitHub регулируют также [условия GitHub](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#d-user-generated-content). Условия сторонних компонентов относятся к соответствующим компонентам.
 
 ## Что входит в загрузку
 
-В приложении есть интерфейс Atleyra, [Aylbi Mini и корпус фраз](models/README.md) для коротких команд. Приложение использует установленные в Windows .NET Framework 4.8, WPF и системные API. Для распознавания текста в окне нужен подходящий [языковой пакет OCR Windows](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr.ocrengine). В Atleyra нет весов Blink и нет обращения к этому сервису.
+В приложении есть интерфейс Atleyra, [Aylbi Mini и корпус фраз](models/README.md) для коротких команд. Клиент Windows использует установленные в Windows .NET Framework 4.8, WPF и системные API. Для распознавания текста в окне нужен подходящий [языковой пакет OCR Windows](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr.ocrengine). В Atleyra нет весов Blink и нет обращения к этому сервису.
+
+## Ubuntu
+
+Клиент на Rust для Linux разработал [JohnSili](https://github.com/JohnSili). Интерфейс создан с помощью [Slint](https://slint.dev/) на условиях [Slint Royalty-Free License 2.0](https://slint.dev/legal/royalty-free/2.0/).
+
+[![Made with Slint](https://fxfd24.github.io/Melotte/assets/MadeWithSlint-logo-whitebg.png)](https://slint.dev/)
+
+Версии зависимостей зафиксированы в [linux/Cargo.lock](https://github.com/fxfd24/Melotte/blob/main/linux/Cargo.lock). Названия, версии, ссылки, лицензии и доступные тексты уведомлений собраны в `NOTICES.txt` внутри архива и в [Atleyra-Linux-Notices.txt](https://github.com/fxfd24/Melotte/releases/latest/download/Atleyra-Linux-Notices.txt). Для системных служб и дополнительных загрузок действуют собственные условия.
 
 ## Что можно подключить
 

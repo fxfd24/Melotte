@@ -4,7 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$PWD/target/packages"
 mkdir -p "$out"
-version=$(cat ../VERSION)
+version=$(tr -d '\r\n' < ../VERSION)
+export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+test -n "$SOURCE_DATE_EPOCH"
+python3 tests/notices.py "$out/Atleyra-Linux-Notices.txt"
 for variant in full lite; do
     suffix=''
     flags=()
@@ -27,6 +30,15 @@ assert f'Atleyra/Linux/x86_64/{sys.argv[2]}/{sys.argv[3]}\0'.encode() in exe
 assert 0 < len(exe) < 200 * 1024 * 1024
 PY
     timeout 60s tests/isolated.sh bash tests/installed.sh "$out/$bin" "$suffix"
+    stage="$PWD/target/linux-$variant"
+    mkdir -p "$stage"
+    install -m755 "$out/$bin" "$stage/Atleyra$suffix"
+    install -m644 "$out/Atleyra-Linux-Notices.txt" "$stage/NOTICES.txt"
+    install -m644 ../THIRD_PARTY.md "$stage/THIRD_PARTY.md"
+    sed "s/@EXE@/Atleyra$suffix/g" docs/START.txt > "$stage/README.txt"
+    chmod 644 "$stage/README.txt"
+    tar -C "$stage" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
+        -cf - "Atleyra$suffix" README.txt NOTICES.txt THIRD_PARTY.md | gzip -n > "$out/$bin.tar.gz"
 done
 cd "$out"
-sha256sum Atleyra-Linux-x86_64 Atleyra-Linux-Lite-x86_64 > SHA256SUMS-Linux.txt
+sha256sum Atleyra-Linux-{,Lite-}x86_64{,.tar.gz} Atleyra-Linux-Notices.txt > SHA256SUMS-Linux.txt

@@ -59,9 +59,27 @@ class AuthorTest(unittest.TestCase):
             for url in Document(path).links:
                 if "/releases/latest/download/" in url:
                     self.assertTrue(url.startswith("https://github.com/fxfd24/Melotte/"), (path, url))
-                    self.assertIn(url.rsplit("/", 1)[1], {"Atleyra.exe", "Atleyra-Lite.exe", "Atleyra-Setup.exe", "SHA256SUMS.txt"})
+                    self.assertIn(url.rsplit("/", 1)[1], {"Atleyra.exe", "Atleyra-Lite.exe", "Atleyra-Setup.exe", "SHA256SUMS.txt",
+                        "Atleyra-Linux-x86_64.tar.gz", "Atleyra-Linux-Lite-x86_64.tar.gz", "SHA256SUMS-Linux.txt"})
         self.assertEqual((OUT / PATH / "melotte-guides.zip").read_bytes(),
                          (OUT / PATH / "orbit-guides.zip").read_bytes())
+
+    def test_ubuntu_downloads_and_credit(self):
+        path = OUT / "linux" / "index.html"
+        page = path.read_text(encoding="utf-8")
+        links = Document(path).links
+        self.assertIn("ubuntu-23.png", page)
+        self.assertIn("MadeWithSlint-logo-whitebg.png", page)
+        self.assertIn("../blog/developers/JohnSili/", links)
+        self.assertFalse(any(link.lower().endswith(".exe") for link in links))
+        release = "https://github.com/fxfd24/Melotte/releases/latest/download/"
+        for suffix in ("", "-Lite"):
+            self.assertIn(f"{release}Atleyra-Linux{suffix}-x86_64.tar.gz", links)
+        self.assertIn(f"{release}SHA256SUMS-Linux.txt", links)
+        john = (OUT / PATH / "JohnSili" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("ubuntu-23.png", john)
+        for sha in ("f0039fa9ce4a4363b071f0cd7fe689459642ba08", "9f174abeba55f9d70bfba7a93daee0582e1cca7b"):
+            self.assertIn("/commit/" + sha, john)
 
     def test_exact_coverage(self):
         team = Team(self.data, POSTS)
@@ -150,7 +168,8 @@ class AuthorTest(unittest.TestCase):
             self.assertEqual(len(names), len(set(names)))
             for required in ("AGENTS.md", "CLAUDE.md", "SECURITY.md", "DESIGN.md",
                              "PRODUCT.md", "CONTRIBUTING.md", "shared/scenarios.json",
-                             "linux/README.md", "macos/README.md",
+                             "linux/README.md", "linux/AGENTS.md", "linux/CLAUDE.md", "linux/PARITY.md",
+                             "linux/docs/PR.md", "linux/docs/adr/0001-rust.md", "macos/README.md",
                              "MANUAL_REVIEW.md", "shared/CONTRACTS.md"):
                 self.assertIn(required, names)
             for name in names:
