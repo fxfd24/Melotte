@@ -285,6 +285,7 @@ def build():
         raise ValueError("VERSION must match the newest release article")
     OUT.mkdir(exist_ok=True)
     ASSETS.mkdir(exist_ok=True)
+    shutil.copyfile(ROOT / "shared" / "chat-sky.svg", ASSETS / "chat-sky.svg")
     team = Team(entries(), posts)
     published_assets = {"hero-23.png", "aylbi-gaze-23.png", "aylbi-badge-23.png"}
     for post in posts:

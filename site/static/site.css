@@ -196,7 +196,7 @@ blockquote{border-left:2px solid var(--aqua);padding-left:1.2rem;margin-top:1.65
 .island.chatting #fold{color:#f3f5ff}
 #chat{height:16em;text-align:center;position:relative}
 #chat-intro{display:grid;grid-template-columns:1fr;gap:.32em;justify-items:stretch}
-#chat-intro .aylbi-face{width:6em;margin:auto;filter:drop-shadow(0 .15em 1.6em #866cf68c)}
+#chat-intro .chat-sky{display:block;width:100%;height:4.4em;object-fit:contain}
 #chat-intro strong{font-weight:620;font-size:1.26em;margin:0 0 .4em}
 #chat-intro button,#back-tips{display:flex;align-items:center;text-align:left;background:#191c25;color:#eff4ff;
   min-height:2.93em;font-size:.88em;padding:.35em 1em;border-radius:1em;font-weight:500;transition:background .14s,color .14s}
