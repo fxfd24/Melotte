@@ -1,0 +1,23 @@
+<figure class="ml-demo" data-ml-demo="@ID@" data-clip="@CLIP@" aria-label="@TITLE@">
+  <div class="ml-frame" aria-hidden="true">
+    @SCENE@
+    <div class="ml-pointer"><svg viewBox="-20 -20 40 40"><polygon points="0,0 10,23 14,14 23,10"/></svg></div>
+  </div>
+  <figcaption>
+    <span class="ml-alt">@DESCRIPTION@</span>
+    <span class="ml-stage" aria-hidden="true"><i></i><span>@STEP@</span></span>
+    <div class="ml-buttons" hidden>
+      <button type="button" class="ml-toggle" aria-label="Смотреть пример">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="ml-pause" d="M7 5v14M17 5v14"/><path class="ml-run" d="M6 4l13 8-13 8Z"/></svg>
+      </button>
+      <input type="range" min="0" max="@DURATION@" step="50" value="@POSTER@" aria-label="Позиция в примере">
+      <span class="ml-time" aria-hidden="true"></span>
+      <button type="button" class="ml-replay" title="С начала" aria-label="Начать пример сначала">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3.3 10.1a9 9 0 1 1 1.8 7.6"/></svg>
+      </button>
+      <button type="button" class="ml-enlarge" title="Увеличить" aria-label="Увеличить пример">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="ml-out" d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/><path class="ml-in" d="M4 4l16 16M20 4 4 20"/></svg>
+      </button>
+    </div>
+  </figcaption>
+</figure>

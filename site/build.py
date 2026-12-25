@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
+import galaxy
 from team import product_name, Team, PATH as TEAM_PATH, entries
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -107,6 +108,8 @@ def write(url, title, description, main, page_class=""):
     name = OUT / url / "index.html"
     name.parent.mkdir(parents=True, exist_ok=True)
     brand = f'<a class="brand" href="{base}"><img width="42" height="42" src="{base}assets/melotte.svg" alt="">Melotte</a>'
+    effects = (galaxy.head() + '<link rel="stylesheet" href="assets/home.css">') if page_class == "home" else ""
+    features = '<a href="#actions">Демо</a>' if page_class == "home" else f'<a href="{base}#features">Возможности</a>'
     content = f'''<!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -123,11 +126,12 @@ def write(url, title, description, main, page_class=""):
 <link rel="alternate" type="application/atom+xml" title="Блог Melotte" href="{base}feed.xml">
 <link rel="stylesheet" href="{base}assets/site.css">
 <link rel="stylesheet" href="{base}assets/team.css">
+{effects}
 <script src="{base}assets/site.js" defer></script>
 </head><body class="{page_class}">
 <a href="#main" class="skip">Перейти к содержанию</a>
 <header><nav class="wrap">{brand}
-<div class="links"><a href="{base}#features">Возможности</a><a href="{base}#models">Модели</a><a href="{base}blog/">Блог</a><a class="crew-link" href="{base}{TEAM_PATH}">Команда</a><a href="{GIT}">GitHub</a></div>
+<div class="links">{features}<a href="{base}#models">Модели</a><a href="{base}blog/">Блог</a><a class="crew-link" href="{base}{TEAM_PATH}">Команда</a><a href="{GIT}">GitHub</a></div>
 <a class="small-cta" href="{target}">Скачать</a></nav></header>
 <main id="main">{main}</main>
 <footer class="wrap">{brand}<span>Windows и Ubuntu · x64</span><div class="links">
@@ -136,8 +140,9 @@ def write(url, title, description, main, page_class=""):
     name.write_text(content, encoding="utf-8")
 
 
-def homepage(posts):
+def homepage(posts, presets):
     template = (ROOT / "site" / "home.html").read_text(encoding="utf-8")
+    template = galaxy.fill(template, presets)
     page = (template.replace("@DOWNLOAD@", download()).replace("@SETUP@", SETUP).replace("@EXE@", EXE)
             .replace("@GIT@", GIT).replace("@LITE@", LITE).replace("@VERSION@", VERSION).replace("@ARTICLE@", article(posts[0]))
             .replace("@RECENT@", post_links(posts[:1], "")).replace("@COUNT@", str(len(json.loads((ROOT / "models" / "catalog.json").read_text(encoding="utf-8"))))))
@@ -285,7 +290,6 @@ def build():
         raise ValueError("VERSION must match the newest release article")
     OUT.mkdir(exist_ok=True)
     ASSETS.mkdir(exist_ok=True)
-    shutil.copyfile(ROOT / "shared" / "chat-sky.svg", ASSETS / "chat-sky.svg")
     team = Team(entries(), posts)
     published_assets = {"hero-23.png", "aylbi-gaze-23.png", "aylbi-badge-23.png"}
     for post in posts:
@@ -299,7 +303,7 @@ def build():
                 continue
             if path.suffix in {".png", ".gif", ".webp", ".svg", ".js", ".css"}:
                 shutil.copyfile(path, ASSETS / path.name)
-    homepage(posts)
+    homepage(posts, galaxy.package(OUT))
     ubuntu()
     blog(posts, team)
     developers(team)

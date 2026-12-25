@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Melotte · рендер планет для пресетов</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; base-uri 'none'">
+<style>
+body{color-scheme:dark;max-width:62rem;background:#070c1e;color:#eef6ff;font:1rem/1.6 "Segoe UI",sans-serif;padding:2rem;margin:auto}
+input,a{font:inherit;color:#9fcfff}
+img{display:block;width:100%;height:auto}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:1.75rem}
+a{border:1px solid #6c85b555;border-radius:1rem;padding:1rem;text-align:center}
+</style></head>
+<body><h1>Планеты Melotte</h1>
+<p>Выбери <code>presets/registry.json</code>. Сохрани кадр нужной планеты в <code>site/presets</code> под предложенным именем. Для генерации нужен WebGL.</p>
+<label>Реестр <input type="file" accept=".json,application/json"></label>
+<p role="status"></p><section></section>
+<script src="presets/planet.js"></script>
+<script>
+'use strict';
+const statusEl=document.querySelector('[role=status]'),gallery=document.querySelector('section');
+const canvas=document.createElement('canvas');
+let engine;
+document.querySelector('input').addEventListener('change',async event=>{
+  const file=event.target.files[0];
+  if (!file) return;
+  event.target.disabled=true;
+  try {
+    if (file.size>128*1024) throw Error('Слишком большой файл.');
+    const data=JSON.parse(await file.text());
+    if (data.version!==1 || !data.worlds) throw Error('Нужен реестр версии 1.');
+    if (!engine) engine=MelottePlanet.create(canvas,true);
+    if (!engine) throw Error('WebGL недоступен.');
+    for (const link of gallery.querySelectorAll('a')) URL.revokeObjectURL(link.href);
+    gallery.replaceChildren();
+    for (const [id,preset] of Object.entries(data.worlds)) {
+      if (!/^[a-z][a-z0-9-]{0,40}$/.test(id)) throw Error('Проверь идентификатор планеты.');
+      statusEl.textContent='Рендерим «'+preset.title+'»…';
+      canvas.width=preset.rings?1536:1280;
+      canvas.height=canvas.width*5/8;
+      if (!engine.draw(preset)) throw Error('Потерян контекст WebGL.');
+      const blob=await new Promise(r=>canvas.toBlob(r,'image/webp',.915));
+      if (!blob || blob.type!=='image/webp') throw Error('Нужна поддержка WebP.');
+      const link=document.createElement('a'),img=document.createElement('img');
+      link.download=id+'.webp';
+      img.src=link.href=URL.createObjectURL(blob);
+      img.alt=preset.title;
+      link.append(img,'Скачать '+link.download);
+      gallery.append(link);
+    }
+    statusEl.textContent='Готово. Выбери нужный кадр.';
+  } catch(e) {statusEl.textContent='Не удалось создать кадры. '+e.message;}
+  finally {event.target.disabled=false;}
+});
+</script></body></html>

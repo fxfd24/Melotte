@@ -48,6 +48,8 @@ jobs:
           git diff --exit-code --quiet "$release" HEAD -- VERSION releases docs models/catalog.json
           python3 -X utf8 site/build.py
           python3 -X utf8 site/test_team.py
+          for script in site/presets/*.js; do node --check "$script"; done
+          python3 -X utf8 site/test_presets.py
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site/dist

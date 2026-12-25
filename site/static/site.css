@@ -207,14 +207,12 @@ blockquote{border-left:2px solid var(--aqua);padding-left:1.2rem;margin-top:1.65
 #chat-reply{font-size:.98em;line-height:1.43;margin:.9em .2em .5em;color:#e0e9fa}
 #chat-link{font-size:.94em;margin-left:.2em;color:var(--aqua)}
 #back-tips{font-size:.86em;margin-top:1em;min-height:2.55em}
-.tour-art{display:grid;justify-items:center;gap:1em;color:var(--aqua)}
-.tour-art img{max-height:32rem;object-fit:contain}
-.tour-art span,.motion-switch{font-size:.94rem;font-weight:600;color:var(--aqua);padding:.55rem .95rem;
+.motion-switch{font-size:.94rem;font-weight:600;color:var(--aqua);padding:.55rem .95rem;
   display:inline-flex;align-items:center;gap:.56rem;border:1px solid #6cbbdd5c;border-radius:20rem}
-.tour-art:hover span,.motion-switch:hover{border-color:var(--aqua)}
+.motion-switch:hover{border-color:var(--aqua)}
 .motion-switch{margin-top:1.2rem}
-.tour-art span:before,.motion-switch:before{content:"";border-block:5px solid transparent;border-left:8px solid currentColor}
-.tour-art[data-playing] span:before,.motion-switch[data-playing]:before{border:0;width:10px;height:10px;background:currentColor;border-radius:2px}
+.motion-switch:before{content:"";border-block:5px solid transparent;border-left:8px solid currentColor}
+.motion-switch[data-playing]:before{border:0;width:10px;height:10px;background:currentColor;border-radius:2px}
 .feature[id]{scroll-margin-top:1rem}
 .island button:focus-visible,.island a:focus-visible{outline:2px solid #fff;outline-offset:-3px}
 .lite-band{border-block:1px solid var(--line);display:flex;gap:8%;align-items:center;justify-content:space-between;padding-block:3.6rem}

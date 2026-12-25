@@ -170,7 +170,8 @@ class AuthorTest(unittest.TestCase):
                              "PRODUCT.md", "CONTRIBUTING.md", "shared/scenarios.json",
                              "linux/README.md", "linux/AGENTS.md", "linux/CLAUDE.md", "linux/PARITY.md",
                              "linux/docs/PR.md", "linux/docs/adr/0001-rust.md", "macos/README.md",
-                             "MANUAL_REVIEW.md", "shared/CONTRACTS.md"):
+                             "MANUAL_REVIEW.md", "shared/CONTRACTS.md", "site/AGENTS.md", "site/CLAUDE.md",
+                             "site/presets/AGENTS.md", "site/presets/registry.json"):
                 self.assertIn(required, names)
             for name in names:
                 self.assertFalse(Path(name).is_absolute())

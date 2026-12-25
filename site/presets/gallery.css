@@ -1,0 +1,23 @@
+*{box-sizing:border-box}
+html{background:#070c1e;color:#eff4ff;font:100%/1.5 "Segoe UI Variable","Segoe UI",sans-serif;color-scheme:dark}
+body{margin:0;isolation:isolate;overflow-wrap:anywhere}
+main{width:min(90%,70rem);margin-inline:auto}
+a{color:#a1faff;text-underline-offset:.25em}
+a:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+h1,h2{font-weight:620;letter-spacing:-.045em;line-height:1.04;text-wrap:balance;margin:.27em 0}
+h1{font-size:clamp(2.6rem,6.6vw,5.8rem)}
+h2{font-size:clamp(2.1rem,3.8vw,3.55rem)}
+p{color:#c6d6f1;font-size:1.13rem;max-width:38rem;text-wrap:pretty}
+code,.kit-intro strong{font-size:1rem;color:#97f2fc}
+.kit-intro{padding:clamp(3rem,8vw,7.5rem) 0 1rem}
+.kit-world,.kit-clip{display:grid;grid-template-columns:1fr 1.65fr;align-items:center;gap:6%}
+.kit-world{position:relative;isolation:isolate;min-height:clamp(26rem,46vw,37rem);--world-size:min(49rem,70vw);--world-x:67%}
+.kit-world>:last-child{grid-column:1}
+.kit-world:has([data-ml-world="cinder"]),.kit-world:has([data-ml-world="glacier"]),.kit-world:has([data-ml-world="umbra"]){--world-size:min(62rem,91vw)}
+.kit-clip{padding:5.5rem 0;border-top:1px solid #aac2fc38}
+body{overflow-x:clip}
+@media (max-width:800px){
+  .kit-clip,.kit-world{grid-template-columns:minmax(0,1fr);gap:1rem;padding:3rem 0}
+  .kit-world{min-height:calc(68vw + 10rem);align-items:end;text-align:center}
+  .kit-world .ml-world{--world-size:105vw;--world-x:50%;--world-y:34%}
+}

@@ -28,10 +28,6 @@
     reduce.addEventListener('change', () => {if (reduce.matches) show(false);});
     show(active);
   }
-  for (const replay of document.querySelectorAll('[data-replay]')) {
-    const image = replay.querySelector('img');
-    motionControl(image, replay, replay.querySelector('span'), image.src, replay.href, replay.dataset.replay, false);
-  }
   for (const image of document.querySelectorAll('.feature .post-image picture img')) {
     const control = document.createElement('button');
     control.type = 'button';
@@ -87,6 +83,18 @@
   const island = $('island');
   if (!island) return;
   const tabs = [...document.querySelectorAll('[data-tab]')];
+  const noMotion = () => window.MelotteMotion?.paused ?? reduce.matches;
+  // Keep the universal pause away from preview controls on small screens.
+  const motionButton = document.querySelector('.ml-motion');
+  const nav = document.querySelector('header nav');
+  const small = matchMedia('(max-width:1180px)');
+  function placeMotion() {
+    if (!motionButton) return;
+    if (small.matches) nav.insertBefore(motionButton, nav.querySelector('.small-cta'));
+    else document.querySelector('.ml-sky').after(motionButton);
+  }
+  small.addEventListener('change',placeMotion);
+  placeMotion();
   let total = 25 * 60, left = total, end = 0;
   const pad = n => String(n).padStart(2, '0');
   function paint() {
@@ -149,7 +157,7 @@
       for (const face of faces) face.style.backgroundPosition = '';
     };
     const closeEyes = () => {
-      if (reduce.matches || document.hidden) return;
+      if (noMotion() || document.hidden) return;
       for (const face of faces) face.style.backgroundPositionY = '100%';
       restore = setTimeout(() => {
         for (const face of faces) face.style.backgroundPositionY = face.dataset.row || '40%';
@@ -157,10 +165,10 @@
       },110);
     };
     region.addEventListener('pointerenter', event => {
-      if (event.pointerType !== 'touch' && !reduce.matches) blink = setTimeout(closeEyes, 2450);
+      if (event.pointerType !== 'touch' && !noMotion()) blink = setTimeout(closeEyes, 2450);
     });
     region.addEventListener('pointermove', ({clientX, clientY, pointerType}) => {
-      if (pointerType === 'touch' || reduce.matches || document.hidden) return;
+      if (pointerType === 'touch' || noMotion() || document.hidden) return;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         for (const face of faces) {
@@ -178,6 +186,7 @@
     region.addEventListener('pointercancel', reset);
     document.addEventListener('visibilitychange', reset);
     reduce.addEventListener('change', reset);
+    window.addEventListener('melotte-motion',reset);
   }
   let peek = false, closeTimer, openedAt = 0;
   function expand(open) {
@@ -241,7 +250,7 @@
     showTab(tabs[0]);
     expand(true);
     fold.focus({preventScroll:true});
-    island.scrollIntoView({block:'center',behavior:reduce.matches ? 'instant' : 'smooth'});
+    island.scrollIntoView({block:'center',behavior:noMotion() ? 'instant' : 'smooth'});
   });
   const examples = [
     {title:'Дорога к перевалу', by:'Полевая запись', length:232},
@@ -276,9 +285,17 @@
   }
   function announce() {
     clearTimeout(introTimer);
+    if (noMotion()) return;
     mini.classList.add('starting');
     introTimer = setTimeout(() => mini.classList.remove('starting'),4000);
   }
+  window.addEventListener('melotte-motion', () => {
+    if (noMotion()) {
+      clearTimeout(introTimer);
+      mini.classList.remove('starting');
+      cancelHold();
+    }
+  });
   if ('IntersectionObserver' in window) {
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) {
@@ -383,7 +400,7 @@
     button.addEventListener('click', () => playback(Number(button.dataset.transport)));
   progress();
   setInterval(() => {
-    if (document.hidden || !playing || (!hasFull && $('music').hidden && !mini.classList.contains('open'))) return;
+    if (document.hidden || noMotion() || !playing || (!hasFull && $('music').hidden && !mini.classList.contains('open'))) return;
     if (++position >= examples[song].length) playback(1);
     else progress();
   }, 1000);

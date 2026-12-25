@@ -1,13 +1,28 @@
-<section class="hero">
+@SKY@
+<nav class="ml-route" aria-label="Разделы страницы">
+  <a href="#start" aria-label="Atleyra"><span>Atleyra</span></a>
+  <a href="#actions" aria-label="Действия"><span>Действия</span></a>
+  <a href="#workspace" aria-label="Рабочий стол"><span>Рабочий стол</span></a>
+  <a href="#tour" aria-label="Обзор чата"><span>Обзор чата</span></a>
+  <a href="#models" aria-label="Модели"><span>Модели</span></a>
+  <a href="#player" aria-label="Музыка"><span>Музыка</span></a>
+  <a href="#features" aria-label="Возможности"><span>Возможности</span></a>
+  <a href="#stream" aria-label="Эфир"><span>Эфир</span></a>
+  <a href="#blog" aria-label="Блог"><span>Блог</span></a>
+  <a href="#help" aria-label="Установка"><span>Установка</span></a>
+</nav>
+<section class="hero" id="start">
+  <noscript><style>.home #hero-hint,.home .ml-route,.home .mini-stage,.home .demo-caption{display:none}.home #fold{pointer-events:none}.home .player-demo{background:transparent;border:none}</style></noscript>
   <div class="wrap hero-grid">
     <div class="intro">
-      <a class="release" href="@ARTICLE@"><strong>Версия @VERSION@</strong><span>Что нового</span></a>
-      <h1>Atleyra<br>для <em>Windows</em></h1>
-      <p class="lead">Локальный помощник Айлби живёт в островке у края экрана. Нажми на планету, чтобы спросить совета, переключить трек или поручить задачу в приложении.</p>
+      <a class="release" href="@ARTICLE@"><strong>Версия @VERSION@</strong><span>Что нового</span><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h11m-5-5 5 5-5 5"/></svg></a>
+      <h1>Atleyra<br><span>для <em>Windows</em></span></h1>
+      <p class="lead">Айлби — локальный ИИ в островке на рабочем столе. Попроси его настроить компьютер, открыть программу или подготовить сообщение.</p>
       <div class="actions">@DOWNLOAD@<a class="lite-link" href="@LITE@">Lite для слабых ПК</a></div>
-      <p class="fine">Бесплатно &nbsp;·&nbsp; Windows 10 и 11 x64 &nbsp;·&nbsp; <a href="@EXE@">Без установки</a> &nbsp;·&nbsp; <a href="linux/">Для Ubuntu</a></p>
+      <p class="fine"><span>Бесплатно · Windows 10 и 11 x64</span><span><a href="@EXE@">Без установки</a> · <a href="linux/">Для Ubuntu</a></span></p>
     </div>
     <div class="preview">
+      @WORLD:pleiades:origin@
       <div id="island" class="island folded chatting" role="group" aria-label="Интерактивный пример Atleyra">
         <button id="fold" aria-expanded="false" aria-controls="panes"><span class="aylbi-face" aria-hidden="true"></span><b id="clock">Айлби</b><span id="today">Aylbi Mini</span>
           <svg class="soundwave" aria-hidden="true" viewBox="0 0 32 24"><path d="M3 9v6m6-11v16m6-11v6m6-13v20m6-15v10"/></svg>
@@ -16,7 +31,7 @@
         <div id="panes" inert>
           <div class="screen" id="chat">
             <div id="chat-intro">
-              <img class="chat-sky" src="assets/chat-sky.svg" width="360" height="112" alt="">
+              <img class="chat-sky" src="presets/chat-sky.svg" width="360" height="112" alt="">
               <strong>Чем помочь?</strong>
               <button data-tip="Попробуй Baku. Он запускает Blender без обычного окна и помогает агентам создавать сцены. Есть сборка для Windows x64." data-url="https://anoma.ly/baku/" data-action="Открыть Baku">Хочу сделать 3D-модель</button>
               <button data-tip="Открой раздел «Система» и проверь загрузку процессора и памяти. Для наблюдения за памятью есть Mem Reduct. Очистка кэша помогает не всегда." data-url="https://github.com/henrypp/memreduct/releases/latest" data-action="Открыть Mem Reduct">Почему компьютер тормозит?</button>
@@ -51,27 +66,47 @@
           </div>
         </div>
       </div>
-      <p class="hint" id="hero-hint"><span class="hover-hint">Наведи курсор на Айлби</span><span class="tap-hint">Нажми на Айлби</span> · Демо без звука</p>
+      <p class="hint" id="hero-hint"><span class="hover-hint">Наведи курсор на Айлби</span><span class="tap-hint">Нажми на Айлби</span></p>
     </div>
   </div>
+  <a class="explore" href="#actions"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14m-6-6 6 6 6-6"/></svg>Посмотреть в деле</a>
 </section>
-<section class="wrap section duo" id="actions">
-  <div><div class="eyebrow">Действия в окне</div><h2>Покажи, куда нажмёшь</h2>
-  <p>Выбери локальную модель, нажми «Действия» и дай поручение. Например, «Открой Блокнот и введи „План на пятницу“».</p>
-  <p>Проверь окно и нажми <kbd>Enter</kbd>. Синее свечение и стрелка покажут, где работает Айлби. Перед отправкой сообщения сверь адресата и текст. В любой момент можно нажать «Стоп».</p>
-  <a class="underline" href="assets/review-23.png">Как Айлби готовит черновик</a></div>
-  <a class="tour-art" href="assets/agent-23.gif" data-replay="Показать задачу" aria-label="Посмотреть пример с вымышленной перепиской"><img loading="lazy" width="896" height="524" src="assets/agent-23.gif.png" alt="Указатель Айлби над полем сообщения в вымышленном окне"><span>Показать задачу</span></a>
+<section class="wrap section duo route-stop" id="actions">
+  <div class="story-copy">
+    <div class="eyebrow"><span>01</span>Действия в окне</div>
+    <h2>Проверь <em>перед отправкой</em></h2>
+    <p>Нажми «Действия» и попроси Айлби написать Роману. Подтверди окно чата. Синяя рамка покажет, где Айлби ищет поле и набирает текст.</p>
+    <p>Перед отправкой проверь имя и сообщение. Подтверди клавишей <kbd>Enter</kbd> или нажми «Стоп».</p>
+    <p class="scene-note">В примере вымышленная переписка. Сайт ничего не отправляет.</p>
+  </div>
+  @DEMO:draft@
+  @WORLD:cinder:poster@
 </section>
-<section class="wrap section duo reverse" id="workspace">
-  <div><div class="eyebrow">Рабочий стол</div><h2>Чат там, где удобно</h2>
-  <p>Потяни за шапку чата или плеера в любую сторону. Atleyra запомнит место. В островке Айлби справа, а в открытом чате слева.</p>
-  <p>Растяни окно за угол с тремя точками. Чтобы увеличить только текст, зажми <kbd>Ctrl</kbd> и покрути колесо. В меню «…» есть готовые размеры, виджеты и настройки.</p>
-  <a class="underline" href="assets/resize-23.png">Посмотреть меню чата</a></div>
-  <a class="tour-art" href="assets/layout-23.gif" data-replay="Посмотреть перемещение" aria-label="Посмотреть перемещение и изменение размера"><img loading="lazy" width="800" height="510" src="assets/layout-23.gif.png" alt="Изменение размера чата за угол"><span>Посмотреть перемещение</span></a>
+<section class="wrap section duo reverse route-stop" id="workspace">
+  <div class="story-copy">
+    <div class="eyebrow"><span>02</span>Рабочий стол</div>
+    <h2>Чат там, <em>где удобно</em></h2>
+    <p>Потяни за шапку чата в любую сторону. Чтобы увидеть больше текста, растяни окно за нижний угол. Atleyra запомнит размер и место.</p>
+    <p>Хочешь увеличить только буквы? Зажми <kbd>Ctrl</kbd> и прокрути колесо. Готовые размеры и виджеты найдёшь в меню «…».</p>
+    <a class="underline" href="assets/resize-23.png">Посмотреть меню чата</a>
+  </div>
+  @DEMO:layout@
+  @WORLD:glacier@
 </section>
-<section class="wrap section duo" id="models">
-  <div><div class="eyebrow">Локальный чат</div><h2>@COUNT@ моделей на выбор</h2>
-  <p>Открой чат и нажми на название модели. Atleyra оценит ОЗУ, видеопамять и свободное место. Введи название или выбери подборку. До скачивания ты увидишь размер и источник.</p>
+<section class="wrap section duo route-stop" id="tour">
+  <div class="story-copy">
+    <div class="eyebrow"><span>03</span>Знакомство</div>
+    <h2>Айлби <em>покажет сам</em></h2>
+    <p>В меню «…» выбери «Обзор». Кольцо Айлби превратится в стрелку. Она покажет, где задать вопрос, выбрать модель и включить действия в окне.</p>
+    <p>Начни печатать или нажми <kbd>Esc</kbd>, чтобы закончить обзор. Указатель Айлби остаётся внутри чата.</p>
+    <a class="underline" href="blog/2.2.0/#tour-22">Как устроен обзор</a>
+  </div>
+  @DEMO:tour@
+  @WORLD:iris@
+</section>
+<section class="wrap section duo reverse route-stop" id="models">
+  <div><div class="eyebrow"><span>04</span>Локальный чат</div><h2>Модели для <em>твоего ПК</em></h2>
+  <p>В каталоге @COUNT@ моделей. Нажми на название модели в чате. Atleyra оценит память, видеокарту и место на диске. Размер и источник увидишь до загрузки.</p>
   <p>Начни с компактной модели для разговора. Для действий в приложениях попробуй 4B или крупнее. Встроенная Aylbi Mini уже умеет показывать возможности Atleyra и выполнять короткие команды.</p>
   <a class="underline" href="@ARTICLE@">Что нового в Atleyra @VERSION@</a></div>
   <a href="assets/catalog-23.png" aria-label="Увеличить каталог моделей"><img loading="lazy" src="assets/catalog-23.png" alt="Каталог с поиском, фильтрами и оценкой памяти компьютера"></a>
@@ -81,13 +116,15 @@
   <p>Atleyra Lite запускается без установки. Встроенный Айлби понимает простые команды и подсказывает инструменты. Большие языковые модели и фоновые анимации отключены.</p></div>
   <a class="download" href="@LITE@">Скачать Atleyra Lite</a>
 </section>
-<section class="wrap section duo reverse" id="player">
-  <div><div class="eyebrow">Музыка</div><h2>Смени трек одним кликом</h2>
+<section class="wrap section duo route-stop" id="player">
+  <div><div class="eyebrow"><span>05</span>Музыка</div><h2>Другой трек <em>в один клик</em></h2>
   <p>В коротком режиме название появляется в начале трека. Через 2, 4 или 6 секунд останется круг с обложкой, винилом или Айлби. Наведи мышь, чтобы переключить трек или поставить его на паузу.</p>
   <p>Задержи курсор над обложкой, чтобы раскрыть плеер. Для настройки скажи Айлби «Включи короткий режим музыки».</p>
   <a class="underline" href="assets/controls-23.png">Сравнить четыре вида</a></div>
   <div class="player-demo" role="group" aria-label="Пример управления плеером без звука">
+    <noscript><img src="assets/player-23.png" alt="Плеер Atleyra с перемоткой и регулировкой громкости" loading="lazy"></noscript>
     <div class="mini-stage">
+      @WORLD:umbra@
       <div id="mini-player" class="mini-player">
         <div id="mini-keys" inert>
           <button id="mini-prev" data-transport="-1" aria-label="Предыдущий трек"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h3v14H4zm16 0L8 12l12 7z"/></svg></button>
@@ -121,22 +158,13 @@
         <h3>Проверь нагрузку</h3><p>Взгляни на загрузку процессора и памяти. Заряд ноутбука виден в верхней строке панели.</p></article>
   </div>
 </section>
-<section class="wrap section duo">
-  <div><div class="eyebrow">Знакомство</div>
-  <h2>Попроси показать</h2>
-  <p>Открой «…» → «Обзор». Айлби превратит кольцо в стрелку и покажет, где задать вопрос, выбрать модель и включить действия. Чтобы закончить обзор, просто начни печатать.</p>
-  <p>Нажми <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Пробел</kbd>, чтобы вызвать Айлби. Для голоса один раз загрузи русский пакет Vosk. После настройки это сочетание включает запись.</p>
-  <p>Когда переносишь вопрос в «Действия», Айлби подсветит кнопку. Проверь текст и реши, когда начать. Во время обзора стрелка остаётся в чате.</p>
-  <a class="underline" href="blog/2.2.0/#tour-22">Что изменилось в обзоре</a></div>
-  <a class="tour-art" data-replay="Смотреть знакомство" href="assets/tour-23.gif" aria-label="Открыть анимацию знакомства с Айлби"><img loading="lazy" width="784" height="540" src="assets/tour-23.gif.png" alt="Курсор Айлби показывает выбор модели"><span>Смотреть знакомство</span></a>
-</section>
-<section class="wrap section duo reverse">
+<section class="wrap section duo reverse" id="appearance">
   <div><div class="eyebrow">Внешний вид</div><h2>Одна планета вместо часов</h2>
   <p>Оставь только Айлби или добавь температуру в выбранном городе. Можно вернуть классические часы и панель плеера. Начальный масштаб 85%.</p>
   <p>Айлби переводит взгляд вслед за мышью и иногда моргает. Если хочешь оставить планету неподвижной, нажми правой кнопкой, открой «Вид» и отключи «Движение Айлби».</p></div>
   <a href="assets/appearance-23.png" aria-label="Увеличить настройки внешнего вида"><img loading="lazy" src="assets/appearance-23.png" alt="Настройки компактной планеты, погоды и часов"></a>
 </section>
-<section class="wrap section duo">
+<section class="wrap section duo" id="skills">
   <div><div class="eyebrow">Навыки</div><h2>Одна фраза вместо двух</h2>
   <p>Трижды установи громкость на 20% и запусти таймер на 25 минут. Айлби предложит навык. Назови его «Время писать» и вызывай одной фразой.</p>
   <p>На новом компьютере обучение включено. Айлби запоминает только поддерживаемые действия. Можно посмотреть шаги, отключить обучение и очистить память.</p></div>
@@ -164,6 +192,13 @@
     <div><dt>Pleyari</dt><dd>Мобильное приложение в планах. Скачать его пока нельзя.</dd></div>
   </dl>
 </section>
+<section class="wrap kit-link" id="presets">
+  <div><h2>Галактика Melotte</h2>
+    <p>Пять планет и три примера Atleyra для твоей страницы. Внутри архива есть автономная галерея, код и подсказки для ИИ.</p></div>
+  <div><a class="underline" href="presets/">Открыть галерею</a>
+    <a class="underline" href="presets/melotte-presets.zip" download>Скачать пресеты · ZIP</a></div>
+  @WORLD:pleiades:poster@
+</section>
 <section class="wrap section faq" id="help"><h2>Перед установкой</h2>
   <details open><summary>У меня уже есть Orbit. Как перейти на Atleyra?</summary><p>Открой «Обновления» в Orbit и выбери версию @VERSION@. Настройки, сохранённые чаты и локальные модели останутся на компьютере. После установки ищи Atleyra в меню «Пуск». <a href="@ARTICLE@">Прочитать об изменениях</a></p></details>
   <details><summary>Как запустить Atleyra?</summary><p>Скачай Atleyra-Setup.exe, открой его и нажми «Установить Atleyra». Права администратора не нужны. Нажми на Айлби или вызови панель через Ctrl + Alt + O. Для настроек нажми правой кнопкой мыши.</p></details>
@@ -172,6 +207,7 @@
   <details><summary>Как выбрать между Lite и обычной версией?</summary><p><a href="@LITE@">Atleyra Lite</a> работает с музыкой, файлами, таймером, встроенной Aylbi Mini и простыми командами Windows. Для диалога с большой моделью скачай обычную версию. При объёме оперативной памяти меньше 6 ГБ или на процессоре с одним или двумя логическими ядрами она сама включает Lite. Изменить это можно в разделе «Режим работы».</p></details>
   <details><summary>Чем Aylbi Mini отличается от модели для чата?</summary><p>Aylbi Mini встроена в Atleyra. Она знает короткие команды и предлагает подсказки. Для свободного диалога выбери и скачай модель или подключи локальную Ollama. После загрузки модели для общения интернет не нужен.</p></details>
   <details><summary>Какие данные остаются на ПК?</summary><p>Чат, распознавание речи и управление приложениями работают локально. Историю можно сохранять в профиле Windows по своему выбору. Для проверки обновлений и загрузок нужен интернет. Погода по запросу передаёт город и координаты Open-Meteo. Поиск передаёт запрос Google. Сторонние приложения могут отправлять введённый текст в сеть.</p></details>
+  <details><summary>Как говорить с Айлби?</summary><p>Нажми <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Пробел</kbd> и загрузи русский пакет Vosk. После настройки это сочетание включает запись.</p></details>
   <details><summary>Как приходят обновления?</summary><p>Atleyra проверяет стабильные выпуски при запуске и затем каждые шесть часов. Открой «Обновления» в настройках, прочитай изменения и выбери, когда установить. Автопроверку можно отключить. Если у тебя Orbit 1.0.0, скачай новый установщик вручную.</p></details>
   <details><summary>Что делать, если Windows показывает предупреждение?</summary><p>У файла пока нет сертификата издателя Windows. Скачивай Atleyra из <a href="@GIT@/releases/latest">официального релиза</a> и сверяй SHA-256 с опубликованными суммами. Встроенная проверка обновлений использует отдельную подпись Atleyra.</p></details>
   <details><summary>Какие условия у моделей?</summary><p>Для каждой модели действуют условия её авторов. В каталоге нажми на название, чтобы открыть закреплённую версию источника. <a href="@GIT@/blob/main/THIRD_PARTY.md">Компоненты и лицензии</a></p></details>

@@ -54,6 +54,8 @@ jobs:
           python -X utf8 site/build.py
           if ($LASTEXITCODE) {throw 'Site build failed'}
           python -X utf8 site/test_team.py
+          if ($LASTEXITCODE) {throw 'Team checks failed'}
+          python -X utf8 site/test_presets.py
 
       - name: Collect Windows binaries and SHA-256 checksums
         run: |
@@ -111,3 +113,5 @@ jobs:
           node --check site/static/site.js
           python3 -X utf8 site/build.py
           python3 -X utf8 site/test_team.py
+          for script in site/presets/*.js; do node --check "$script"; done
+          python3 -X utf8 site/test_presets.py

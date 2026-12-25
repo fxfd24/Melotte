@@ -33,3 +33,5 @@ jobs:
           node --check site/static/site.js
           python3 -X utf8 site/build.py
           python3 -X utf8 site/test_team.py
+          for script in site/presets/*.js; do node --check "$script"; done
+          python3 -X utf8 site/test_presets.py

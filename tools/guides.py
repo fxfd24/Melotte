@@ -19,7 +19,9 @@ HANDOFF = ("CONCEPT.md", "AGENTS.md", "CLAUDE.md", *GUIDES, "CONTRIBUTING.md",
            "linux/README.md", "linux/AGENTS.md", "linux/CLAUDE.md", "linux/PARITY.md",
            "linux/docs/PR.md", "linux/docs/adr/0001-rust.md", "macos/README.md", "shared/README.md", "shared/scenarios.json",
            "RELEASING.md", "THIRD_PARTY.md", "models/README.md", "models/catalog.json",
-           "models/runtimes.json", "site/team.json")
+           "models/runtimes.json", "site/team.json", "site/AGENTS.md", "site/CLAUDE.md",
+           "site/presets/AGENTS.md", "site/presets/CLAUDE.md", "site/presets/README.md",
+           "site/presets/registry.json")
 LINK = re.compile(r'\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"')
 REFERENCE = re.compile(
     r"`(?:(?:python -X utf8|node --check) )?(?:\.\\)?"
@@ -81,7 +83,7 @@ def bundle(target, images):
 
 
 def check():
-    if any(read(p).read_text("utf-8").strip() != "@AGENTS.md" for p in ("CLAUDE.md", "linux/CLAUDE.md")):
+    if any(read(p).read_text("utf-8").strip() != "@AGENTS.md" for p in HANDOFF if Path(p).name == "CLAUDE.md"):
         raise ValueError("CLAUDE.md must import the shared AGENTS.md")
     images = {name: set() for name in GUIDES}
     local_links = set()
