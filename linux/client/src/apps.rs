@@ -4,7 +4,7 @@ use crate::{
     target::{FOCUS, Guard, Target},
     transfer::{self, Cancel, Result},
 };
-use orbit_core::{
+use atleyra_core::{
     skills::Utility,
     task::{self, Shortcut},
 };
@@ -95,6 +95,7 @@ fn desktop(path: &Path) -> Option<App> {
         || !id
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+        || id.starts_with("io.github.fxfd24.Atleyra")
         || id.starts_with("io.github.fxfd24.Orbit")
     {
         return None;

@@ -1,5 +1,5 @@
 use super::*;
-use orbit_core::shield;
+use atleyra_core::shield;
 
 impl App {
     pub(super) fn shield_command(&mut self, cmd: &str) {

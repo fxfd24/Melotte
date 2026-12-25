@@ -1,6 +1,6 @@
 use super::*;
+use atleyra_core::{settings::Look, time};
 use chrono::Datelike;
-use orbit_core::{settings::Look, time};
 
 pub(super) struct Banner {
     pub icon: &'static str,
@@ -358,7 +358,7 @@ impl App {
                 self.alarm = true;
                 self.banner("timer", "Время вышло", "Нажми, чтобы закрыть", 0);
             } else {
-                self.toast("Время вышло. Таймер Orbit завершён.");
+                self.toast("Время вышло. Таймер Atleyra завершён.");
             }
         }
         if !self.alarm && self.banner.as_ref().is_some_and(|b| self.now >= b.until) {

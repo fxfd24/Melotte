@@ -1,4 +1,4 @@
-import {Host,Label,Action,Orbi,Drag,Icon,Note} from "base.slint";
+import {Host,Label,Action,Aylbi,Drag,Icon,Note} from "base.slint";
 import {Talk,Transcript,Threads,Tools} from "conversation.slint";
 import {Download} from "library.slint";
 
@@ -21,15 +21,15 @@ component Welcome inherits Rectangle {
             width:100%;height:100%;source:@image-url("satellites.svg");
             transform-rotation:2deg*sin(Host.phase*31deg);
         }
-        Orbi {travelling:Talk.tour && Host.orbi-motion;x:110px*root.unit; y:23px*root.unit; width:140px*root.unit; height:100px*root.unit;}
+        Aylbi {travelling:Talk.tour && Host.orbi-motion;x:110px*root.unit; y:23px*root.unit; width:140px*root.unit; height:100px*root.unit;}
         if !Talk.tour: TouchArea {mouse-cursor:pointer;clicked=>{Host.act("tour",0);}}
     }
     if !tiny || !Talk.tour: Label {
-        y:root.pad + (root.tiny ? 3px : root.small ? 67px : 105px);height:39px;text:"Привет, я Орби";
+        y:root.pad + (root.tiny ? 3px : root.small ? 67px : 105px);height:39px;text:"Привет, я Айлби";
         horizontal-alignment:center;font-size:root.small ? 20px : 25.5px;font-weight:600;
     }
     if !small: Note {
-        y:root.pad+147px;height:22px;text:"Помогу разобраться и настроить Orbit";
+        y:root.pad+147px;height:22px;text:"Помогу разобраться и настроить Atleyra";
         horizontal-alignment:center;font-size:14.5px;color:#bdc7da;
     }
     if !Talk.tour: Rectangle {
@@ -61,7 +61,7 @@ component Tour inherits Rectangle {
     property <[{title:string,note:string}]> steps:[
         {title:"С чего начнём?",note:"Напиши, что хочешь сделать. Например, «Оставь только планетку». Я помогу с настройкой."},
         {title:"Можно голосом",note:"Нажми на микрофон. При первом запуске предложу скачать распознавание русской речи. Запись останется на ПК."},
-        {title:"Выбери модель",note:"Orbit Mini уже здесь. Для беседы я подберу модель по памяти твоего компьютера."},
+        {title:"Выбери модель",note:"Aylbi Mini уже здесь. Для беседы я подберу модель по памяти твоего компьютера."},
         {title:"Работа в приложениях",note:"Включи «Действия» и опиши задачу. Перед работой покажу окно и спрошу разрешение. Esc останавливает задачу."},
         {title:"Всё под рукой",note:"Нажми на три точки. Здесь собраны виджеты, навыки, защита эфира и этот обзор. Здесь же можно менять размер текста."},
         {title:"Удобное место",note:"Потяни за шапку, чтобы перенести островок. За угол с точками можно растянуть чат. Ctrl и колесо меняют размер текста."}
@@ -127,8 +127,8 @@ export component ChatPanel inherits FocusScope {
     }
     scope := FocusScope {
         x:17px;width:root.w;enabled:!Talk.tools;focus-on-tab-navigation:false;
-        Orbi {x:-9px;y:12px;width:56px;height:42px;}
-        Label {x:49px;y:7px;height:29px;width:parent.width - 45px - root.step-w*5;text:"Орби";font-size:19.5px;font-weight:600;}
+        Aylbi {x:-9px;y:12px;width:56px;height:42px;}
+        Label {x:49px;y:7px;height:29px;width:parent.width - 45px - root.step-w*5;text:"Айлби";font-size:19.5px;font-weight:600;}
         Label {x:50px;y:34px;height:17px;width:parent.width - 49px - root.step-w*5;text:Talk.tour ? "Обзор" : Talk.status;font-size:12px;color:Host.accent;}
         Drag {x:-7px;y:2px;width:parent.width - root.step-w*5+10px;height:56px;}
         for item[i] in [
@@ -175,7 +175,7 @@ export component ChatPanel inherits FocusScope {
                     width:draft-scroll.width;height:draft-scroll.viewport-height;single-line:false;wrap:word-wrap;
                     vertical-alignment:self.height>draft-scroll.height ? top : center;
                     text <=> Talk.draft;color:#f6f8fd;font-size:16px*Talk.zoom;selection-background-color:#395c78;
-                    accessible-label:"Сообщение Орби. Enter отправляет, Shift и Enter для новой строки.";
+                    accessible-label:"Сообщение Айлби. Enter отправляет, Shift и Enter для новой строки.";
                     edited=>{Host.act("edited",0);}
                     cursor-position-changed(p)=>{
                         draft-scroll.viewport-y=clamp(draft-scroll.viewport-y,draft-scroll.height - p.y - 20px*Talk.zoom,-p.y);

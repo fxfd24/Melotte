@@ -1,11 +1,11 @@
 [package]
-name = "orbit-linux"
-version = "2.2.1"
+name = "atleyra-linux"
+version = "2.3.0"
 edition = "2024"
 publish = false
 
 [dependencies]
-orbit-core = {path = "../core"}
+atleyra-core = {path = "../core"}
 slint = {version = "=1.15.1", default-features = false, features = ["std", "backend-winit-x11", "renderer-femtovg", "accessibility", "compat-1-2", "unstable-winit-030", "raw-window-handle-06"]}
 # Slint 1.15 parses StyledText without this flag but the renderer skips it.
 i-slint-core = {version = "=1.15.1", default-features = false, features = ["experimental-rich-text"]}
@@ -34,6 +34,9 @@ resvg = {version = "0.46", default-features = false}
 fontdue = "0.9"
 ash = {version = "0.38", default-features=false, features=["loaded","std"]}
 flate2 = "1"
+
+[build-dependencies]
+serde_json = "1"
 
 [features]
 lite = []

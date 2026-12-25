@@ -8,7 +8,7 @@ pub(super) enum Pending {
     Prepare(Box<flight::Prepared>),
     NextStep(u64),
     City,
-    Cities(Vec<orbit_core::settings::City>),
+    Cities(Vec<atleyra_core::settings::City>),
     Notices,
     Extension,
     RevealNotices,
@@ -201,7 +201,7 @@ impl App {
                 }
             }
             Pending::City => {
-                if !orbit_core::settings::City::valid_query(&field) {
+                if !atleyra_core::settings::City::valid_query(&field) {
                     self.toast("Введи название города буквами. Например, Казань.");
                     return;
                 }
@@ -211,7 +211,7 @@ impl App {
                 self.sync_chat();
             }
             Pending::Extension => match notices::install() {
-                Ok(()) => self.ask(Pending::Information, "Расширение скопировано", "Войди в сеанс GNOME заново и включи Orbit в «Расширениях». Затем вернись в настройки Orbit и разреши приём. Приём пока выключен.", ""),
+                Ok(()) => self.ask(Pending::Information, "Расширение скопировано", "Войди в сеанс GNOME заново и включи Atleyra в «Расширениях». Затем вернись в настройки Atleyra и разреши приём. Приём пока выключен.", ""),
                 Err(_) => self.toast("Расширение не установлено. Проверь каталог расширений GNOME."),
             },
             Pending::Notices => self.chat.settings.notices = true,
@@ -280,7 +280,7 @@ impl App {
             self.ask(
                 Pending::SaveHistory(false),
                 "Отключить сохранение?",
-                "Удалю зашифрованную историю с диска. До выхода из Orbit чаты останутся в памяти.",
+                "Удалю зашифрованную историю с диска. До выхода из Atleyra чаты останутся в памяти.",
                 "Удалить и отключить",
             );
         }

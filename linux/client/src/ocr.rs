@@ -1,11 +1,11 @@
 //! Tesseract 5 C API. The only input is the selected in-memory frame.
 //! Missing dictionaries, unsupported ABI and partial results all fail closed.
 use crate::transfer::{Cancel, Result};
-use libloading::Library;
-use orbit_core::{
+use atleyra_core::{
     layout::Area,
     shield::{self, EMPTY, Line},
 };
+use libloading::Library;
 use std::{
     ffi::{CStr, CString, c_char, c_int, c_void},
     path::Path,

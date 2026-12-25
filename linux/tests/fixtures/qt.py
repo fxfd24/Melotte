@@ -3,7 +3,7 @@ import os
 from PyQt5 import QtCore, QtWidgets
 
 assert os.getenv("ORBIT_TEST_X11") == "1"
-app = QtWidgets.QApplication(["OrbitExampleQt"])
+app = QtWidgets.QApplication(["AtleyraExampleQt"])
 window = QtWidgets.QMainWindow()
 window.setWindowTitle("Роман")
 body = QtWidgets.QWidget(window)

@@ -27,7 +27,7 @@ pub(super) enum Signal {
     Pointer(bool),
     Middle,
     Right,
-    Left,
+    Left(Option<(i32, i32)>),
     Wheel(i8, bool),
     Tools,
     Drop(PathBuf),
@@ -101,7 +101,8 @@ impl Dispatch {
         });
         let d = self.clone();
         let mut ctrl = false;
-        w.on_winit_window_event(move |_, e| {
+        let mut cursor = None;
+        w.on_winit_window_event(move |window, e| {
             match e {
                 WindowEvent::ModifiersChanged(m) => ctrl = m.state().control_key(),
                 WindowEvent::KeyboardInput { event, .. }
@@ -124,8 +125,13 @@ impl Dispatch {
                     d.queue(Signal::Pointer(true))
                 }
                 WindowEvent::CursorLeft { .. } if place == Place::Island => {
+                    cursor = None;
                     d.queue(Signal::Pointer(false))
                 }
+                WindowEvent::CursorMoved { position, .. } if place == Place::Island => {
+                    cursor = Some((position.x.round() as i32, position.y.round() as i32));
+                }
+                WindowEvent::Moved(_) | WindowEvent::Resized(_) => cursor = None,
                 WindowEvent::MouseInput {
                     button: MouseButton::Middle,
                     state: ElementState::Pressed,
@@ -140,7 +146,15 @@ impl Dispatch {
                     button: MouseButton::Left,
                     state: ElementState::Pressed,
                     ..
-                } if place == Place::Island => d.queue(Signal::Left),
+                } if place == Place::Island => {
+                    // Use the position from the event stream. A pointer query after
+                    // dispatch may already see the far end of a fast drag.
+                    let press = cursor.map(|(x, y)| {
+                        let origin = window.position();
+                        (origin.x + x, origin.y + y)
+                    });
+                    d.queue(Signal::Left(press));
+                }
                 WindowEvent::MouseWheel { delta, .. } if place == Place::Island => {
                     let n = match delta {
                         MouseScrollDelta::LineDelta(_, y) => *y,
@@ -225,7 +239,8 @@ impl App {
             {
                 self.chat_command("tools", 0)
             }
-            Signal::Left => {
+            Signal::Left(press) => {
+                self.pressed_at = press;
                 self.hover_open = false;
                 self.blur_at = None;
             }

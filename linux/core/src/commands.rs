@@ -143,7 +143,7 @@ pub fn local(input: &str, neural: bool) -> Option<Command> {
     if mini::ambiguous(input) {
         return None;
     }
-    let clean = mini::clean(input);
+    let clean = mini::command(input);
     let s = clean.as_str();
     if s.is_empty() || (neural && (s.split_whitespace().count() > 6 || !clear(s))) {
         return None;
@@ -228,7 +228,7 @@ pub fn can_offer_task(text: &str) -> bool {
     if text.encode_utf16().count() > 900 {
         return false;
     }
-    let clean = mini::clean(text);
+    let clean = mini::command(text);
     static OFFER: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"\b(можешь|сможешь|умеешь|поможешь|помоги|помочь|способен|сумеешь|получится)\b")
             .unwrap()
@@ -255,7 +255,7 @@ pub fn is_task(text: &str) -> bool {
     static TASK: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"^(?:орби )?(?:пожалуйста )?(?:открой|запусти|включи программу|переключись|сверни|разверни|восстанови окно|следующая вкладка|новая вкладка|предыдущая вкладка|отправь|напиши (?:в|через|[^ ]+ (?:в|через))|заполни|перейди в|найди (?:в|на пк)|нажми|вставь|напечатай)\b").unwrap()
     });
-    text.chars().count() <= 900 && TASK.is_match(&mini::clean(text))
+    text.chars().count() <= 900 && TASK.is_match(&mini::command(text))
 }
 
 #[cfg(test)]

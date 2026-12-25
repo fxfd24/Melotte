@@ -1,11 +1,11 @@
 use super::*;
 
 const LINKS: [&str; 8] = [
-    "https://fxfd24.github.io/Orbit/",
-    "https://github.com/fxfd24/Orbit",
-    "https://github.com/fxfd24/Orbit/blob/main/SECURITY.md",
-    "https://github.com/fxfd24/Orbit/security/advisories/new",
-    "https://github.com/fxfd24/Orbit/blob/main/THIRD_PARTY.md",
+    "https://fxfd24.github.io/Melotte/",
+    "https://github.com/fxfd24/Melotte",
+    "https://github.com/fxfd24/Melotte/blob/main/SECURITY.md",
+    "https://github.com/fxfd24/Melotte/security/advisories/new",
+    "https://github.com/fxfd24/Melotte/blob/main/THIRD_PARTY.md",
     "https://open-meteo.com/",
     "https://www.geonames.org/",
     "https://obsproject.com/kb/window-capture-sources",
@@ -141,7 +141,7 @@ impl App {
             }
             "remove-model" => {
                 if let Some(m) = catalog::ALL.get(i) {
-                    self.ask(Pending::DeleteModel(i), "Удалить модель?", &format!("Удалю файлы {} и незавершённую загрузку. Если эта модель выбрана, вернусь к Orbit Mini. Чаты останутся.", m.name), "Удалить");
+                    self.ask(Pending::DeleteModel(i), "Удалить модель?", &format!("Удалю файлы {} и незавершённую загрузку. Если эта модель выбрана, вернусь к Aylbi Mini. Чаты останутся.", m.name), "Удалить");
                 }
             }
             "ollama" => self.pick_brain(catalog::OLLAMA),

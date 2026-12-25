@@ -11,9 +11,7 @@ mod tasks;
 mod widgets;
 mod window;
 
-use dialogs::Pending;
-use events::{Dispatch, Place, Signal};
-use orbit_core::{
+use atleyra_core::{
     Chat, Settings, View,
     coach::{Effect, Environment, Menu, Section},
     commands::{Command, MediaCommand, Widget},
@@ -24,7 +22,7 @@ use orbit_core::{
     task::ReviewKeys,
     time::Counter,
 };
-use orbit_linux::{
+use atleyra_linux::{
     apps, brain, capture, catalog,
     desktop::{self, Desktop, Hotkey},
     flight,
@@ -39,6 +37,8 @@ use orbit_linux::{
     ui::*,
     update, voice, weather,
 };
+use dialogs::Pending;
+use events::{Dispatch, Place, Signal};
 use packages::{Job, Transfer, Worker};
 use slint::{
     ComponentHandle, Image, ModelRc, SharedString, Timer, TimerMode, VecModel,
@@ -70,7 +70,7 @@ enum Page {
 }
 
 struct App {
-    ui: Orbit,
+    ui: Atleyra,
     center: Option<Center>,
     output: Option<Output>,
     glass: Option<Glass>,
@@ -101,6 +101,7 @@ struct App {
     obscured: bool,
     system_motion: bool,
     grabbed: Option<i32>,
+    pressed_at: Option<(i32, i32)>,
     hover_at: Option<u64>,
     hover_lock: bool,
     hovering: bool,
@@ -175,7 +176,7 @@ impl App {
             settings.brain = "mini".into();
         }
         let auto = paths.auto();
-        let ui = Orbit::new()?;
+        let ui = Atleyra::new()?;
         let (dispatch, receiver) = Dispatch::new();
         let (send, work) = mpsc::channel();
         let page = if compact { Page::Compact } else { Page::Chat };
@@ -217,6 +218,7 @@ impl App {
             obscured: false,
             system_motion: settings::motion(),
             grabbed: None,
+            pressed_at: None,
             hover_at: None,
             hover_lock: false,
             hovering: false,
@@ -361,7 +363,7 @@ impl App {
     fn toast(&mut self, message: impl Into<SharedString>) {
         let s = message.into();
         if self.page == Page::Compact && self.center.is_none() {
-            self.banner("info", "Orbit", &s, 4800);
+            self.banner("info", "Atleyra", &s, 4800);
         } else {
             self.toast_until = self.now + 4900;
             self.host().set_toast(s);
@@ -420,7 +422,7 @@ pub fn run(
     let weak = Rc::downgrade(&app);
     let _ready = slint::spawn_local(async move {
         if let Err(e) = ui.window().winit_window().await {
-            eprintln!("Orbit X11: {e}");
+            eprintln!("Atleyra X11: {e}");
             let _ = slint::quit_event_loop();
         } else if let Some(app) = weak.upgrade() {
             app.borrow_mut().ready();

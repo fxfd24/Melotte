@@ -4,7 +4,7 @@ import GLib from 'gi://GLib';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-export default class OrbitNotices extends Extension {
+export default class AtleyraNotices extends Extension {
     enable() {
         this._sources = new Map();
         this._added = Main.messageTray.connect('source-added', (_tray, source) => this._watch(source));
@@ -30,7 +30,7 @@ export default class OrbitNotices extends Extension {
     _send(source, notice) {
         if (Main.sessionMode.isLocked || Main.sessionMode.isGreeter || !source.policy?.showBanners)
             return;
-        const root = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'orbit']);
+        const root = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'atleyra']);
         // An absent socket means no access. Don't even read title/body in private mode.
         for (const mode of ['private', 'preview']) {
             const path = GLib.build_filenamev([root, mode + '.sock']);

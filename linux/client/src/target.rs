@@ -1,7 +1,7 @@
 //! Only enumerate client windows at the user's request. Require a local XRes
 //! identity, process start time and EWMH metadata. An XID alone is never a grant.
 use crate::desktop::Desktop;
-use orbit_core::{
+use atleyra_core::{
     layout::Area,
     shield::{self, LOST},
 };

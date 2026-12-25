@@ -1,7 +1,7 @@
 //! Window placement, click-through geometry and three fixed shortcuts.
 //! No XRecord listener. The compact island only needs the work area and a
 //! fullscreen bit. Reading window contents belongs to a separately approved task.
-use orbit_core::layout::{Area, Layout, Placement, Surface};
+use atleyra_core::layout::{Area, Layout, Placement, Surface};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::{
     PhysicalPosition, PhysicalSize, Window, platform::WindowEvent, winit_030::WinitWindowAccessor,
@@ -189,7 +189,7 @@ impl Desktop {
         }
         Ok(code)
     }
-    // Outside the Orbit window, Esc is only registered while an approved
+    // Outside the Atleyra window, Esc is only registered while an approved
     // task is live. Other keystrokes remain with the foreground application.
     pub fn escape(&mut self, enable: bool) -> bool {
         if enable {
@@ -420,11 +420,12 @@ impl Desktop {
     pub fn dragging(&self) -> bool {
         self.drag.is_some()
     }
-    pub fn start(&mut self, layout: Layout, handle: i32) {
-        if let (Some((x, y, _)), Some(bounds)) = (self.cursor(), self.last) {
+    pub fn start(&mut self, layout: Layout, handle: i32, press: Option<(i32, i32)>) {
+        let start = press.or_else(|| self.cursor().map(|(x, y, _)| (x, y)));
+        if let (Some(start), Some(bounds)) = (start, self.last) {
             self.drag = Some(Gesture {
                 handle,
-                start: (x, y),
+                start,
                 saved: layout,
                 bounds,
                 moved: false,

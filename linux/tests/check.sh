@@ -19,12 +19,12 @@ if [[ -z "${1:-}" ]]; then
     rust_suite() {
         cargo clippy --locked --workspace --all-targets "$@" -- -D warnings
         cargo test --locked --workspace "$@"
-        cargo test --locked --lib -p orbit-linux "$@" update::tests::signed_manifest_roundtrip -- --ignored --exact
+        cargo test --locked --lib -p atleyra-linux "$@" update::tests::signed_manifest_roundtrip -- --ignored --exact
     }
     rust_suite
     rust_suite --features lite
     if [[ -s "$ORBIT_OCR_FIXTURES/rus.traineddata" && -s "$ORBIT_OCR_FIXTURES/eng.traineddata" ]]; then
-        cargo test --locked --lib -p orbit-linux synthetic_text -- --ignored
+        cargo test --locked --lib -p atleyra-linux synthetic_text -- --ignored
     else
         echo 'Skipping Tesseract tests. Set ORBIT_OCR_FIXTURES to the directory of rus+eng data.'
     fi
@@ -33,12 +33,15 @@ if [[ -z "${1:-}" ]]; then
     else
         echo 'Skipping engine tests. See ORBIT_ENGINE_FIXTURES in README.md.'
     fi
-    tests/build-pair.sh
+    bash tests/package.sh
+    if [[ -f ../tools/verify_linux.py ]]; then
+        python3 ../tools/verify_linux.py target/packages "$(cat ../VERSION)"
+    fi
 fi
-export ORBIT_BIN=$PWD/target/test/Orbit
+export ORBIT_BIN=$PWD/target/test/Atleyra
 [[ -x "$ORBIT_BIN" && -x "$ORBIT_BIN-Lite" ]] || { echo 'Run tests/build-pair.sh first' >&2; exit 2; }
 for name in install-roundtrip x11-smoke window-lab accessibility reading desktop widgets file-shelf \
-    music-hover voice private-skills catalog local-conversation handoff shortcuts planner task-review \
+    music-hover voice private-skills profile-compat catalog local-conversation handoff shortcuts planner task-review \
     access-lab stream-mask lite; do
     echo "== $name =="
     "tests/$name.sh"
@@ -53,4 +56,4 @@ echo '== standalone Lite =='
 ORBIT_BIN="$ORBIT_BIN-Lite" tests/lite.sh
 python3 tests/idle.py "$ORBIT_BIN"
 python3 tests/idle.py "$ORBIT_BIN-Lite"
-echo 'Orbit Linux checks completed.'
+echo 'Atleyra Linux checks completed.'

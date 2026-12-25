@@ -68,7 +68,7 @@ sleep .3
 tap 151 205
 geometry 335x417
 tap 170 57
-center=$(timeout 8 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Orbit .' | head -1)
+center=$(timeout 8 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Atleyra .' | head -1)
 sleep .5
 tap 763 273 "$center"
 wait_for grep -q '"performance": "Lite"' "$profile"

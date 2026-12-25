@@ -60,7 +60,7 @@ sleep .2
 xdotool key Ctrl+comma
 sleep .35
 tap 156 139
-center=$(timeout 8 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Orbit .' | head -1)
+center=$(timeout 8 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Atleyra .' | head -1)
 sleep .45
 snapshot xway-stream "$center"
 tap 350 287 "$center"

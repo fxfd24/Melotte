@@ -1,4 +1,4 @@
-"""Read the AT-SPI tree of our own Orbit process in the private test bus."""
+"""Read the AT-SPI tree of our own Atleyra process in the private test bus."""
 import os
 import sys
 import time
@@ -31,6 +31,10 @@ def inspect():
             continue
         tree = list(nodes(app))
         names = {node.get_name() for node in tree}
+        if expected.startswith("turns-"):
+            turns = int(expected.removeprefix("turns-"))
+            return ("Отправить" in names and "Стоп" not in names and
+                    sum(n.get_name() == "Скопировать" for n in tree) == 2 * turns)
         if expected in ("offer", "no-offer"):
             return ("Действия" in names and
                     ("Перенести в «Действия»" in names) == (expected == "offer"))
@@ -42,14 +46,14 @@ def inspect():
             continue
         focus = focused[0]
         if expected == "compact":
-            if focus.get_name() == "Открыть чат с Орби":
+            if focus.get_name() == "Открыть чат с Айлби":
                 assert focus.get_role() == Atspi.Role.PUSH_BUTTON
                 return "Отправить" not in names
         elif expected == "editor":
-            if focus.get_name().startswith("Сообщение Орби"):
+            if focus.get_name().startswith("Сообщение Айлби"):
                 assert focus.get_role() == Atspi.Role.ENTRY
                 controls = {"Действия", "Смена модели", "Микрофон", "Отправить"}
-                return controls <= names and "Открыть чат с Орби" not in names
+                return controls <= names and "Открыть чат с Айлби" not in names
         elif expected == "tab" and focus.get_role() == Atspi.Role.PUSH_BUTTON:
             return True
     return False
@@ -59,7 +63,7 @@ Atspi.init()
 try:
     # AccessKit publishes visibility changes after the next painted frame.
     time.sleep(.4)
-    for _ in range(20):
+    for _ in range(1200 if expected.startswith("turns-") else 20):
         if inspect():
             print(f"AT-SPI · {expected} OK")
             break

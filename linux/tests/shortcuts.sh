@@ -7,7 +7,7 @@ tests/isolated.sh tests/fixtures/gtk.sh single bash <<'LAB'
 source tests/fixtures/lab.sh
 echo '{"met_orbi":true,"motion":false,"brain":"rules"}' >"$profile"
 mkdir -p "$XDG_DATA_HOME/applications"
-app="$XDG_DATA_HOME/applications/org.example.OrbitFixture.desktop"
+app="$XDG_DATA_HOME/applications/org.example.AtleyraFixture.desktop"
 cat > "$app" <<EOF
 [Desktop Entry]
 Name=Примерник

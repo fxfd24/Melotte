@@ -1,6 +1,6 @@
 //! Only the entered city goes to geocoding. The weather request contains city
 //! coordinates rounded to two decimals. The caller cancels stale generations.
-use orbit_core::{Settings, View, settings::City};
+use atleyra_core::{Settings, View, settings::City};
 use serde::Deserialize;
 use std::time::Duration;
 
@@ -98,7 +98,7 @@ fn read(url: &str) -> Option<Vec<u8>> {
         .max_redirects(0)
         .timeout_global(Some(Duration::from_secs(15)))
         .https_only(true)
-        .user_agent(concat!("Orbit/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Atleyra/", env!("CARGO_PKG_VERSION")))
         .build();
     let mut res = ureq::Agent::new_with_config(config).get(url).call().ok()?;
     if !res.status().is_success() {

@@ -24,7 +24,7 @@ class Watcher(dbus.service.Object):
 class Extensions(dbus.service.Object):
     @dbus.service.method(EXTENSIONS, in_signature="s", out_signature="a{sv}")
     def GetExtensionInfo(self, name):
-        assert name == "orbit-notices@fxfd24.github.io"
+        assert name == "atleyra-notices@fxfd24.github.io"
         return {"state": dbus.Double(1)}
 
 
@@ -39,7 +39,7 @@ else:
     owner = REGISTRATION.read_text()
     item = bus.get_object(owner, "/StatusNotifierItem")
     props = dbus.Interface(item, "org.freedesktop.DBus.Properties")
-    assert props.Get("org.kde.StatusNotifierItem", "Title") == "Orbit"
+    assert props.Get("org.kde.StatusNotifierItem", "Title") == "Atleyra"
     if sys.argv[1] == "activate":
         dbus.Interface(item, "org.kde.StatusNotifierItem").Activate(1, 1)
     else:

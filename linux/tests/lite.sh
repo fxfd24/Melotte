@@ -7,7 +7,7 @@ tests/isolated.sh --loopback bash <<'LAB'
 source tests/fixtures/lab.sh
 start_wm
 flags=()
-if ! "$binary" --version | grep -q '^Orbit Lite '; then flags+=(--lite); fi
+if ! "$binary" --version | grep -q '^Atleyra Lite '; then flags+=(--lite); fi
 printf '{"layout":' >"$profile"
 start_client "${flags[@]}"
 geometry 335x513
@@ -31,7 +31,7 @@ sleep .3
 tap 143 205
 geometry 335x417
 tap 171 58
-center=$(timeout 8 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Orbit .' | head -1)
+center=$(timeout 8 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Atleyra .' | head -1)
 sleep .45
 snapshot fixed-lite "$center"
 tap 760 383 "$center"

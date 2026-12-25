@@ -6,7 +6,7 @@ set -euo pipefail
 export SLINT_SCALE_FACTOR=1
 profile=$XDG_CONFIG_HOME/orbit/settings.json
 mkdir -p "$(dirname "$profile")"
-binary=$(realpath "${ORBIT_BIN:-target/debug/orbit-linux}")
+binary=$(realpath -m "${ORBIT_BIN:-target/debug/atleyra-linux}")
 stop_client() {
     if [[ -n "${pid:-}" ]]; then
         kill "$pid" 2>/dev/null || true
@@ -20,6 +20,7 @@ cleanup_lab() {
     if [[ $status != 0 ]]; then
         echo "Test failed in $0" >&2
         if [[ -f "$HOME/client.log" ]]; then tail -40 "$HOME/client.log" >&2; fi
+        if [[ -f "$HOME/wm.log" ]]; then tail -10 "$HOME/wm.log" >&2; fi
     fi
     for child in $(jobs -pr); do kill "$child" 2>/dev/null || true; done
 }
@@ -44,9 +45,10 @@ wait_for() {
     return 1
 }
 start_client() {
+    [[ -x "$binary" ]] || { echo "Missing desktop executable $binary" >&2; return 1; }
     "$binary" "$@" >>"$HOME/client.log" 2>&1 &
     pid=$!
-    win=$(timeout 15 xdotool search --all --sync --onlyvisible --pid "$pid" --name '^Orbit$' | head -1)
+    win=$(timeout 15 xdotool search --all --sync --onlyvisible --pid "$pid" --name "^${client_title:-Atleyra}$" | head -1)
     [[ -n "$win" ]]
     # Openbox can report a mapped XID while the first Slint frame is still drawing.
     sleep .55
@@ -58,17 +60,29 @@ geometry_is() { [[ $(size) == "$1" ]]; }
 geometry() { wait_for geometry_is "$1"; }
 active() { [[ $(xdotool getactivewindow) == "$win" ]]; }
 # Read the known client window directly. An xdotool tree search can fail on
-# a disappearing WM decoration, which is not evidence that Orbit was hidden.
+# a disappearing WM decoration, which is not evidence that Atleyra was hidden.
 is_visible() { LC_ALL=C xwininfo -id "$win" | grep -q 'Map State: IsViewable'; }
 is_hidden() { LC_ALL=C xwininfo -id "$win" | grep -Eiq 'Map State: IsUn(mapped|viewable)'; }
 tap() {
     xdotool mousemove --window "${3:-$win}" "$1" "$2" click 1
     sleep .2
 }
+get_clipboard() {
+    if command -v xclip >/dev/null; then
+        xclip -selection clipboard -o
+    else
+        /usr/bin/python3 tests/fixtures/clipboard.py
+    fi
+}
 paste() {
-    printf %s "$1" | xclip -selection clipboard
+    # X11 pastes are asynchronous. Replacing the clipboard on a timer
+    # can make a busy client paste the next answer twice.
+    local dir
+    dir=$(mktemp -d "$HOME/clipboard.XXXXXXXX")
+    /usr/bin/python3 tests/fixtures/clipboard.py "$dir" "$1" &
+    wait_for test -f "$dir/ready"
     xdotool key Ctrl+v
-    sleep .12
+    wait_for test -f "$dir/served"
 }
 submit() {
     paste "$1"

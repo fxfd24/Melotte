@@ -1,6 +1,6 @@
 use super::*;
+use atleyra_core::{coach::Answer, commands, dialogue::MAX_TEXT, markup, task};
 use i_slint_core::styled_text::{StyledText, get_raw_text};
-use orbit_core::{coach::Answer, commands, dialogue::MAX_TEXT, markup, task};
 use slint::Model;
 
 pub(super) struct Generation {
@@ -21,7 +21,7 @@ impl Suggestion {
                 format!("{} · {}", m.name, system::bytes(m.size()))
             }
             Self::Page(p) => p.title().into(),
-            Self::Setup => "Настроить Orbit".into(),
+            Self::Setup => "Настроить Atleyra".into(),
         }
     }
 }
@@ -88,7 +88,7 @@ fn message(s: &str, identifier: i32, user: bool, rich: bool) -> MessageView {
     }
     MessageView {
         user,
-        caption: if user { "Вы" } else { "Орби" }.into(),
+        caption: if user { "Вы" } else { "Айлби" }.into(),
         identifier,
         copyable: identifier >= 0,
         paragraphs: rows(paragraphs),
@@ -376,7 +376,7 @@ impl App {
                         Suggestion::Page(page) => self.open_center(page),
                         Suggestion::Setup => {
                             let a = self.chat.show(Menu::Setup, self.env());
-                            self.consume("Настроить Orbit", a);
+                            self.consume("Настроить Atleyra", a);
                         }
                         Suggestion::Model(index, q) => self.request_model(index, Some(q)),
                     }
@@ -562,7 +562,7 @@ impl App {
     fn recommend(&mut self, q: &str) -> String {
         if self.lite() {
             self.suggestions = vec![Suggestion::Page(Section::Performance), Suggestion::Setup];
-            return "В Lite я настраиваю Orbit и понимаю короткие команды. Для свободного разговора нужна обычная версия и локальная модель.".into();
+            return "В Lite я настраиваю Atleyra и понимаю короткие команды. Для свободного разговора нужна обычная версия и локальная модель.".into();
         }
         self.hardware.refresh(&self.packages);
         let h = &self.hardware;
@@ -571,7 +571,7 @@ impl App {
             .iter()
             .enumerate()
             .find(|(_, m)| fits(m) && m.state(&self.packages, h).ready);
-        let mut answer = "Для свободного разговора нужна локальная модель. Можешь подобрать её в каталоге или настроить Orbit.".to_string();
+        let mut answer = "Для свободного разговора нужна локальная модель. Можешь подобрать её в каталоге или настроить Atleyra.".to_string();
         if let Some((i, m)) = installed {
             self.suggestions.push(Suggestion::Model(i, q.to_string()));
             answer = format!(

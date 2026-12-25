@@ -26,7 +26,7 @@ def generate(path):
     n = len(tokens)
     metadata = [
         ("general.architecture", 8, string("llama")),
-        ("general.name", 8, string("Orbit fixture")),
+        ("general.name", 8, string("Atleyra fixture")),
         ("llama.context_length", 4, pack("I", 4096)),
         ("llama.embedding_length", 4, pack("I", 32)),
         ("llama.block_count", 4, pack("I", 1)),

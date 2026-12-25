@@ -59,7 +59,7 @@ class Player(dbus.service.Object):
 
 
 DBusGMainLoop(set_as_default=True)
-name = dbus.service.BusName('org.mpris.MediaPlayer2.OrbitFixture', dbus.SessionBus())
+name = dbus.service.BusName('org.mpris.MediaPlayer2.AtleyraFixture', dbus.SessionBus())
 fixture = Player(name, '/org/mpris/MediaPlayer2')
 print('ready', flush=True)
 GLib.MainLoop().run()

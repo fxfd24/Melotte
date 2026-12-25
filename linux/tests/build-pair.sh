@@ -8,10 +8,10 @@ trap 'rm -rf -- "$temp"' EXIT
 build() {
     local name=$1
     shift
-    cargo build --locked --release --target-dir target --bin orbit-linux "$@"
-    install -m 755 target/release/orbit-linux "$temp/$name"
+    cargo build --locked --release --target-dir target --bin atleyra-linux "$@"
+    install -m 755 target/release/atleyra-linux "$temp/$name"
     "$temp/$name" --version
 }
-build Orbit-Lite --features lite
-build Orbit
-mv -f "$temp/Orbit-Lite" "$temp/Orbit" target/test/
+build Atleyra-Lite --features lite
+build Atleyra
+mv -f "$temp/Atleyra-Lite" "$temp/Atleyra" target/test/

@@ -1,7 +1,7 @@
 //! MPRIS over the user's session bus. No URL is opened, no audio is read.
 //! Commands never start an application and are bound to a live unique owner.
 use crate::system::{Sound, Volume};
-use orbit_core::commands::MediaCommand;
+use atleyra_core::commands::MediaCommand;
 use std::{
     collections::HashMap,
     io::Cursor,

@@ -5,7 +5,7 @@ use crate::{
     target::{Guard, Target},
     transfer::{Cancel, Result},
 };
-use orbit_core::{
+use atleyra_core::{
     layout::Area,
     shield::{self, Frame, LOST, Line, Masks, Session},
 };
@@ -65,7 +65,7 @@ pub(crate) fn example() -> Result<(Vec<u8>, Vec<Line>)> {
     }
     let mut lines = vec![];
     for (label, x, y, size, ink) in [
-        ("Orbit Studio", 104, 29, 25, white),
+        ("Atleyra Studio", 104, 29, 25, white),
         ("Account preview", 46, 113, 42, dark),
         ("Profile", 82, 215, 22, [86, 100, 130, 255]),
         ("Email     roman@example.com", 82, 265, 28, dark),

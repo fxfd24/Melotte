@@ -44,8 +44,8 @@ else
 fi
 if [[ "$mode" == overlay ]]; then
     # The pointer must be click-through and must not steal focus or Esc.
-    pointer=$(timeout 5 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Orbit .' | head -1)
-    [[ $(xdotool getwindowname "$pointer") == 'Orbit — Указатель' ]]
+    pointer=$(timeout 5 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Atleyra .' | head -1)
+    [[ $(xdotool getwindowname "$pointer") == 'Atleyra — Указатель' ]]
     [[ $(xdotool getactivewindow) == "$ORBIT_FIXTURE_ID" ]]
     xdotool mousemove --window "$ORBIT_FIXTURE_ID" 220 165
     if xdotool getmouselocation --shell | grep -qx "WINDOW=$pointer"; then exit 1; fi

@@ -47,7 +47,7 @@ tap 119 247
 [[ ! -e "$file" ]]
 tap 249 292
 xdotool key Escape
-bridge=$XDG_DATA_HOME/gnome-shell/extensions/orbit-notices@fxfd24.github.io/extension.js
+bridge=$XDG_DATA_HOME/gnome-shell/extensions/atleyra-notices@fxfd24.github.io/extension.js
 [[ ! -e "$bridge" ]]
 tap 249 292
 xdotool key Return
@@ -55,7 +55,7 @@ wait_for test -e "$bridge"
 xdotool key Escape
 tap 249 292
 xdotool key Return
-wait_for test -S "$XDG_RUNTIME_DIR/orbit/private.sock"
+wait_for test -S "$XDG_RUNTIME_DIR/atleyra/private.sock"
 xdotool key Escape
 geometry 58x41
 # Use the actual GJS datagram sender with synthetic objects. In private mode
@@ -64,7 +64,7 @@ sed -e 's/^import {Extension} .*/class Extension {}/' \
     -e 's/^import \* as Main .*/const Main = {sessionMode: {isLocked: true}};/' \
     "$bridge" >"$HOME/test.js"
 cat >>"$HOME/test.js" <<'GJS'
-const extension = new OrbitNotices();
+const extension = new AtleyraNotices();
 const app = {title: 'Пример', policy: {showBanners: true}};
 let accessed = false;
 const notification = { get title() { accessed = true; return 'Тест'; },
@@ -81,7 +81,7 @@ tray 'Настройки'
 geometry 335x417
 tap 249 292
 wait_for grep -q '"notices": false' "$profile"
-[[ ! -S "$XDG_RUNTIME_DIR/orbit/private.sock" ]]
+[[ ! -S "$XDG_RUNTIME_DIR/atleyra/private.sock" ]]
 tray 'Выйти'
 wait "$pid"
 unset pid

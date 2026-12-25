@@ -1,4 +1,4 @@
-"""Measure compact Orbit on a private Xvfb server, with no user profile."""
+"""Measure compact Atleyra on a private Xvfb server, with no user profile."""
 import argparse
 import os
 from pathlib import Path
@@ -28,14 +28,14 @@ def measure(binary, seconds, lite):
     try:
         time.sleep(3)
         subprocess.run(["xdotool", "search", "--onlyvisible", "--all", "--pid",
-                        str(proc.pid), "--name", "^Orbit$"], check=True,
+                        str(proc.pid), "--name", "^Atleyra$"], check=True,
                        stdout=subprocess.DEVNULL)
         start, cpu = time.monotonic(), ticks(proc.pid)
         samples = []
         for _ in range(seconds):
             time.sleep(1)
             if proc.poll() is not None:
-                raise SystemExit("Orbit exited during measurement")
+                raise SystemExit("Atleyra exited during measurement")
             samples.append(rss(proc.pid))
         elapsed = time.monotonic() - start
         busy = (ticks(proc.pid) - cpu) / os.sysconf("SC_CLK_TCK")
@@ -52,7 +52,7 @@ def measure(binary, seconds, lite):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("binary", nargs="?", type=Path, default=Path("target/debug/orbit-linux"))
+    parser.add_argument("binary", nargs="?", type=Path, default=Path("target/debug/atleyra-linux"))
     parser.add_argument("--seconds", type=int, default=15)
     parser.add_argument("--lite", action="store_true")
     parser.add_argument("--lab", action="store_true", help=argparse.SUPPRESS)

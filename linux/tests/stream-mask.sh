@@ -12,7 +12,7 @@ wait_for active
 xdotool key Ctrl+comma
 sleep .33
 tap 156 139
-center=$(timeout 8 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Orbit .' | head -1)
+center=$(timeout 8 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Atleyra .' | head -1)
 sleep .45
 shot() { snapshot "$1" "$center"; }
 in_output() {

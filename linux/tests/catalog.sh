@@ -34,7 +34,7 @@ tap 207 135
 geometry 335x417
 wait_for grep -q '"scale": 85' "$profile"
 tap 148 364
-center=$(timeout 8 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Orbit .' | head -1)
+center=$(timeout 8 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Atleyra .' | head -1)
 sleep .5
 ctap() { tap "$1" "$2" "$center"; }
 shot() { snapshot "$1" "$center"; }
@@ -59,7 +59,7 @@ geometry 335x513
 xdotool key Ctrl+comma
 sleep .25
 tap 143 139
-center=$(timeout 8 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Orbit .' | head -1)
+center=$(timeout 8 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Atleyra .' | head -1)
 sleep .5
 ctap 90 325
 ctap 765 266

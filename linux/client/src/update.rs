@@ -17,20 +17,35 @@ use std::{
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const LITE: bool = cfg!(feature = "lite");
 pub const MARKER: &str = if LITE {
-    concat!("Orbit/Linux/x86_64/", env!("CARGO_PKG_VERSION"), "/lite\0")
+    concat!(
+        "Atleyra/Linux/x86_64/",
+        env!("CARGO_PKG_VERSION"),
+        "/lite\0"
+    )
 } else {
-    concat!("Orbit/Linux/x86_64/", env!("CARGO_PKG_VERSION"), "/full\0")
+    concat!(
+        "Atleyra/Linux/x86_64/",
+        env!("CARGO_PKG_VERSION"),
+        "/full\0"
+    )
 };
-const ROOT: &str = "https://github.com/fxfd24/Orbit/releases";
+const ROOT: &str = "https://github.com/fxfd24/Melotte/releases";
 const INVALID: &str =
-    "Не удалось проверить выпуск Orbit для Linux. Текущая версия остаётся на месте.";
+    "Не удалось проверить выпуск Atleyra для Linux. Текущая версия остаётся на месте.";
 const CHANNEL: &str = "Выпуск Linux недоступен. Проверь сеть.";
 const BINARY: &str = "Версия, формат или редакция файла не совпали с выпуском.";
 const IO: &str = "Не удалось сохранить обновление. Проверь место и права.";
-pub static INSTALLED: LazyLock<News> = LazyLock::new(|| {
-    serde_json::from_slice(include_bytes!("../../../releases/2.2.1.json")).expect("release notes")
-});
-pub const COVER: &[u8] = include_bytes!("../../../docs/message-221.png");
+const NOTES: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/",
+    env!("ATLEYRA_NOTES")
+));
+const ART: &[&[u8]] = include!(concat!(env!("OUT_DIR"), "/release_art.rs"));
+pub static INSTALLED: LazyLock<News> =
+    LazyLock::new(|| serde_json::from_slice(NOTES).expect("release notes"));
+pub fn illustration(index: usize) -> &'static [u8] {
+    ART.get(index).copied().unwrap_or_default()
+}
 #[derive(Deserialize, Clone, Debug)]
 pub struct Item {
     pub title: String,
@@ -79,6 +94,20 @@ fn version(s: &str) -> Option<[u16; 3]> {
     parts.next().is_none().then_some(number)
 }
 impl News {
+    // Keep the signed article and archive in source order. Only the Linux
+    // presentation moves its own card to the front.
+    pub fn card_index(&self, page: usize) -> usize {
+        let first = self
+            .highlights
+            .iter()
+            .position(|item| item.media.starts_with("ubuntu-") || item.media.starts_with("linux-"))
+            .unwrap_or(0);
+        match page {
+            0 => first,
+            n if n <= first => n - 1,
+            n => n,
+        }
+    }
     fn valid(&self) -> bool {
         let clean = |s: &str, n: usize| {
             !s.trim().is_empty()
@@ -135,7 +164,7 @@ fn parse(bytes: &[u8]) -> Result<Release> {
     };
     let r: Release = serde_json::from_slice(bytes).map_err(|_| INVALID)?;
     if r.schema != 1
-        || r.repository != "fxfd24/Orbit"
+        || r.repository != "fxfd24/Melotte"
         || r.platform != "linux-x86_64"
         || !r.notes.valid()
         || !package(&r.portable, 200)
@@ -148,7 +177,7 @@ fn parse(bytes: &[u8]) -> Result<Release> {
 }
 pub fn check(cancel: &Cancel) -> Result<Release> {
     let bytes = transfer::metadata(
-        &format!("{ROOT}/latest/download/Orbit-Linux.update.json"),
+        &format!("{ROOT}/latest/download/Atleyra-Linux.update.json"),
         65536,
         cancel,
     )
@@ -179,9 +208,9 @@ impl Release {
             paths,
             self.package(),
             if LITE {
-                "Orbit-Linux-Lite-x86_64"
+                "Atleyra-Linux-Lite-x86_64"
             } else {
-                "Orbit-Linux-x86_64"
+                "Atleyra-Linux-x86_64"
             },
         )
     }
@@ -199,7 +228,7 @@ impl Release {
         }
         let mut file = self.binary(paths).checked(cancel)?;
         let mark = format!(
-            "Orbit/Linux/x86_64/{}/{}\0",
+            "Atleyra/Linux/x86_64/{}/{}\0",
             self.notes.version,
             if LITE { "lite" } else { "full" }
         );
@@ -263,10 +292,11 @@ impl Release {
     }
     pub fn artwork(&self, paths: &Paths, index: usize, cancel: &Cancel) -> Result<Vec<Vec<u8>>> {
         let package = self.art.as_ref().ok_or(INVALID)?;
-        let asset = self.asset(paths, package, "Orbit-News.zip");
+        let asset = self.asset(paths, package, "Atleyra-News.zip");
         if !self.available() || index >= self.notes.highlights.len() {
             return Err(INVALID);
         }
+        let index = self.notes.card_index(index);
         asset.download(cancel, |_| {})?;
         let mut zip = zip::ZipArchive::new(asset.checked(cancel)?).map_err(|_| INVALID)?;
         if zip.len() > 128 {
@@ -302,16 +332,19 @@ mod tests {
     use super::*;
     use serde_json::json;
     fn release(data: &[u8]) -> serde_json::Value {
-        let mut notes: serde_json::Value =
-            serde_json::from_slice(include_bytes!("../../../releases/2.2.1.json")).unwrap();
-        notes["version"] = json!("2.3.0");
+        let mut notes: serde_json::Value = serde_json::from_slice(NOTES).unwrap();
+        notes["version"] = json!("99.0.0");
         let p = json!({"size":data.len(),"sha256":transfer::hash(data)});
-        json!({"schema":1,"repository":"fxfd24/Orbit","platform":"linux-x86_64","notes":notes,"portable":p,"lite":p})
+        json!({"schema":1,"repository":"fxfd24/Melotte","platform":"linux-x86_64","notes":notes,"portable":p,"lite":p})
     }
     #[test]
     fn release_guard() {
         assert_eq!(INSTALLED.version, VERSION);
         assert!(INSTALLED.valid());
+        assert_eq!(ART.len(), INSTALLED.highlights.len());
+        for data in ART {
+            assert!(image::load_from_memory_with_format(data, image::ImageFormat::Png).is_ok());
+        }
         for v in [
             "1.00.3",
             "1.2",
@@ -387,13 +420,34 @@ mod tests {
     }
 
     #[test]
+    fn linux_card_keeps_the_signed_media_index() {
+        let mut notes = INSTALLED.clone();
+        let card = notes.highlights[0].clone();
+        notes.highlights = vec![card; 4];
+        for item in &mut notes.highlights {
+            item.media = "shared.png".into();
+        }
+        let order = |n: &News| {
+            (0..n.highlights.len())
+                .map(|page| n.card_index(page))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(order(&notes), [0, 1, 2, 3]);
+        notes.highlights[3].media = "ubuntu-check.png".into();
+        assert_eq!(order(&notes), [3, 0, 1, 2]);
+        notes.highlights[1].media = "linux-setup.png".into();
+        assert_eq!(order(&notes), [1, 0, 2, 3]);
+        notes.highlights[0].media = "ubuntu-start.png".into();
+        assert_eq!(order(&notes), [0, 1, 2, 3]);
+    }
+    #[test]
     fn update_review() {
         let dir = tempfile::tempdir().unwrap();
         let paths = Paths::at(dir.path(), dir.path(), dir.path());
         let mut fake = b"\x7fELF\x02\x01".to_vec();
         fake.resize(16, 0);
         fake.extend([3, 0, 62, 0]);
-        fake.extend_from_slice(MARKER.replace(VERSION, "2.3.0").as_bytes());
+        fake.extend_from_slice(MARKER.replace(VERSION, "99.0.0").as_bytes());
         let r = parse(release(&fake).to_string().as_bytes()).unwrap();
         assert!(r.available() && !r.notes.highlights[0].example.is_empty());
         let package = r.binary(&paths);

@@ -6,7 +6,7 @@ use crate::{
     system::Hardware,
     transfer::{Cancel, Result, STOP, hex},
 };
-use orbit_core::{dialogue::Line, stream::Stream};
+use atleyra_core::{dialogue::Line, stream::Stream};
 use reqwest::{Client, Response};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde_json::{Value, json};
@@ -24,7 +24,7 @@ const FAILED: &str =
 const UNAVAILABLE: &str =
     "Не удалось запустить llama.cpp. Проверь файлы модели и свободную память.";
 const OLLAMA_OFF: &str =
-    "В запущенной Ollama нужна локальная модель qwen3.5:4b. Можно вернуться к Orbit Mini.";
+    "В запущенной Ollama нужна локальная модель qwen3.5:4b. Можно вернуться к Aylbi Mini.";
 
 pub fn kill_on_exit(program: &mut Command) {
     // SAFETY: this pre-exec callback uses only prctl(2), no allocation or locks.
@@ -83,7 +83,7 @@ impl Server {
             .stderr(Stdio::null())
             .arg("--model")
             .arg(model_path)
-            .args(["--alias", "orbit", "--host", "127.0.0.1", "--port"])
+            .args(["--alias", "atleyra", "--host", "127.0.0.1", "--port"])
             .arg(port.to_string())
             .args(["--ctx-size", "4096", "--parallel", "1", "--threads"])
             .arg((job.machine.threads / 2).clamp(1, 8).to_string())
@@ -235,13 +235,13 @@ fn body(messages: &[Line], ollama: bool, mode: &Mode) -> Value {
     let mut value = if ollama {
         json!({"model":OLLAMA_MODEL,"messages":messages,"think":false,"stream":chat,"options":{"temperature":temp,"num_ctx":4096,"num_predict":count},"keep_alive":"2m"})
     } else {
-        json!({"model":"orbit","messages":messages,"chat_template_kwargs":{"enable_thinking":false},"temperature":temp,"max_tokens":count,"stream":chat})
+        json!({"model":"atleyra","messages":messages,"chat_template_kwargs":{"enable_thinking":false},"temperature":temp,"max_tokens":count,"stream":chat})
     };
     if let Mode::Plan(schema) = mode {
         if ollama {
             value["format"] = schema.clone();
         } else {
-            value["response_format"] = json!({"type":"json_schema","json_schema":{"name":"orbit","strict":true,"schema":schema}});
+            value["response_format"] = json!({"type":"json_schema","json_schema":{"name":"atleyra","strict":true,"schema":schema}});
         }
     }
     value

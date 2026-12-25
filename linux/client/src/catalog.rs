@@ -16,7 +16,7 @@ pub fn brain_name(key: &str) -> &'static str {
     match key {
         OLLAMA => "Ollama · Qwen 3.5 4B",
         "rules" => "Команды Linux",
-        _ => find(key).map_or("Orbit Mini", |m| m.name.as_str()),
+        _ => find(key).map_or("Aylbi Mini", |m| m.name.as_str()),
     }
 }
 pub fn neural(key: &str) -> bool {

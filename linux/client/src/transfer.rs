@@ -280,7 +280,7 @@ fn request(
         .max_redirects(0)
         .max_redirects_will_error(false)
         .https_only(true)
-        .user_agent(concat!("Orbit/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Atleyra/", env!("CARGO_PKG_VERSION")))
         .timeout_connect(Some(Duration::from_secs(12)))
         .timeout_recv_response(Some(Duration::from_secs(25)))
         .timeout_per_read(Some(Duration::from_secs(12)))

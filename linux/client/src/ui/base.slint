@@ -1,4 +1,4 @@
-// Orbit 2.2.1, from the palette and metrics in src/Widgets.cs.
+// Atleyra 2.3.0, from the palette and metrics in src/Widgets.cs.
 export struct Preferences {
     view:int, accent:int, scale:int, zoom:int, dock:string, bottom:bool, monitor:int, monitors:int,
     motion:bool, face:bool, system-motion:bool, performance:int, forced-lite:bool, lite:bool,
@@ -145,7 +145,7 @@ export component Action inherits Rectangle {
         clicked => { root.activate(); }
     }
 }
-export component Orbi inherits Rectangle {
+export component Aylbi inherits Rectangle {
     in property <bool> alive: true;
     in property <bool> travelling;
     property <Mood> mood: !alive ? Mood.ready : Host.modal ? Mood.review : Host.mood;
@@ -159,7 +159,7 @@ export component Orbi inherits Rectangle {
     property <length> side: min(self.width / 1.4,self.height);
     property <length> u: side/100;
     property <angle> tilt: 2.4deg*sin(phase*46deg)+dx*1.6deg;
-    accessible-role: image; accessible-label: planning ? "Орби думает" : "Орби";
+    accessible-role: image; accessible-label: planning ? "Айлби думает" : "Айлби";
     body := Rectangle {
         width: root.side * 1.4; height: root.side;
         x: (parent.width - self.width)/2;
@@ -293,7 +293,7 @@ export component Confirm inherits FocusScope {
         x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
         border-width: 1px; border-color: #465474; border-radius: Host.dialog.critical ? 33px : 21px;
         background: Host.dialog.critical ? #090a0e : #181d26;
-        if Host.dialog.critical: Orbi {x:9px;y:10px;width:57px;height:42px;}
+        if Host.dialog.critical: Aylbi {x:9px;y:10px;width:57px;height:42px;}
         Label { x: Host.dialog.critical ? 70px : 18px; y: 15px; width: parent.width - self.x - 14px; height: 29px; text: Host.dialog.title; font-size: 18px; font-weight: 600; }
         scroll := Flickable {
             x: 18px; y: Host.dialog.critical ? 60px : 51px; width: parent.width - 36px;

@@ -14,6 +14,7 @@ pulseaudio --daemonize=no --use-pid-file=no --disable-shm=yes --exit-idle-time=-
     --load="module-null-sink sink_name=other" >"$HOME/pa.log" 2>&1 &
 wait_for test -S "$HOME/no-audio"
 wait_for test -S "$XDG_RUNTIME_DIR/keyring/control"
+gdbus wait --session --timeout 15 org.freedesktop.secrets
 pactl set-default-sink example
 echo '{"met_orbi":true,"motion":false}' >"$profile"
 start_client
@@ -38,7 +39,7 @@ done
 xdotool key Ctrl+comma
 sleep .15
 tap 160 106
-center=$(timeout 8 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Orbit .' | head -1)
+center=$(timeout 8 xdotool search --all --onlyvisible --sync --pid "$pid" --name '^Atleyra .' | head -1)
 sleep .45
 snapshot skills "$center"
 skill_file=$(find "$XDG_DATA_HOME/orbit" -name skills.dat -type f -print -quit)

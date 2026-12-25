@@ -80,7 +80,7 @@ fn capture(finish: &Cancel, cancel: &Cancel, send: &mpsc::Sender<Event>) -> Resu
     command
         .args([
             "--raw",
-            "--client-name=Orbit",
+            "--client-name=Atleyra",
             "--format=s16le",
             "--rate=16000",
             "--channels=1",

@@ -10,7 +10,7 @@ use crate::{
     target::{self, Guard, Target},
     transfer::{Cancel, Result, STOP},
 };
-use orbit_core::{
+use atleyra_core::{
     dialogue::Line,
     layout::Area,
     permit::{self, Bound, CHANGED, Control, Kind, Op, PROTECTED, Permit, Scene},
@@ -187,7 +187,7 @@ impl Selector {
                 } else {
                     let scope = if let Some(m) = &self.message {
                         format!(
-                            "Орби проверит доступные поля окна и адресата «{}» без передачи данных модели. В пустом поле подготовит текст «{}». Отправка требует отдельного решения.",
+                            "Айлби проверит доступные поля окна и адресата «{}» без передачи данных модели. В пустом поле подготовит текст «{}». Отправка требует отдельного решения.",
                             m.recipient, m.payload
                         )
                     } else {
@@ -369,7 +369,7 @@ impl Worker {
             Op::Scan => Card {
                 title: "Распознать текст окна?".into(),
                 text: format!(
-                    "{target}\n\nСнимок останется в памяти Orbit. Локальная модель получит распознанные подписи. Доступ действует только для этой задачи."
+                    "{target}\n\nСнимок останется в памяти Atleyra. Локальная модель получит распознанные подписи. Доступ действует только для этой задачи."
                 ),
                 confirm: "Распознать".into(),
             },

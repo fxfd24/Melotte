@@ -1,5 +1,5 @@
 use super::*;
-use orbit_core::settings::{Cover, Look, Performance};
+use atleyra_core::settings::{Cover, Look, Performance};
 pub(super) fn motion() -> bool {
     !std::process::Command::new("/usr/bin/gsettings")
         .args(["get", "org.gnome.desktop.interface", "enable-animations"])
@@ -11,7 +11,7 @@ impl App {
         if self.desktop.xwayland && self.desktop.failed.is_empty() {
             "Ctrl + Alt + O    ·    Только в окнах XWayland".into()
         } else if self.desktop.failed.is_empty() {
-            "Ctrl + Alt + O    ·    Открыть Orbit".into()
+            "Ctrl + Alt + O    ·    Открыть Atleyra".into()
         } else {
             format!(
                 "Недоступно · {}",
@@ -83,7 +83,7 @@ impl App {
             city: city.into(),
             model: catalog::brain_name(self.key()).into(),
             model_key: self.key().into(),
-            status: if self.lite() { "Lite" } else { "Orbit" }.into(),
+            status: if self.lite() { "Lite" } else { "Atleyra" }.into(),
             release: update::VERSION.into(),
         }
     }
@@ -278,7 +278,7 @@ impl App {
             "cover" => {
                 s.music.cover = match n {
                     1 => Cover::Vinyl,
-                    2 => Cover::Orbi,
+                    2 => Cover::Aylbi,
                     _ => Cover::Art,
                 }
             }
@@ -344,9 +344,9 @@ impl App {
     }
     fn request_notices(&mut self) {
         if notices::installed() {
-            self.ask(Pending::Notices, "Показывать новые уведомления?", "Разреши расширению GNOME передавать уведомления приложению Orbit до отключения в настройках. Включи расширение в программе «Расширения». История не читается. По умолчанию текст скрыт.", "Включить");
+            self.ask(Pending::Notices, "Показывать новые уведомления?", "Разреши расширению GNOME передавать уведомления приложению Atleyra до отключения в настройках. Включи расширение в программе «Расширения». История не читается. По умолчанию текст скрыт.", "Включить");
         } else {
-            self.ask(Pending::Extension, "Установить расширение для GNOME 46?", "Orbit скопирует расширение уведомлений в твой профиль GNOME. После нового входа включи его в программе «Расширения», затем вернись сюда и разреши приём. Текст скрыт по умолчанию.", "Установить");
+            self.ask(Pending::Extension, "Установить расширение для GNOME 46?", "Atleyra скопирует расширение уведомлений в твой профиль GNOME. После нового входа включи его в программе «Расширения», затем вернись сюда и разреши приём. Текст скрыт по умолчанию.", "Установить");
         }
     }
 }

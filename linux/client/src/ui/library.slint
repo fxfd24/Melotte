@@ -11,7 +11,7 @@ export component Download inherits Rectangle {
 export component Models inherits Rectangle {
     Note {y:0px;x:4px;height:20px;text:"Чат работает на этом компьютере. Доступ к окнам включается отдельно в «Действиях».";font-size:14px;}
     for entry[i] in [
-        {title:"Orbit Mini",text:"Встроена   ·   команды островка",key:"mini"},
+        {title:"Aylbi Mini",text:"Встроена   ·   команды островка",key:"mini"},
         {title:"Команды Linux",text:"Одно действие   ·   без загрузки",key:"rules"}
     ]: Action {
         x:i*325px;y:36px;width:315px;height:66px;command:"builtin";arg:i;
@@ -65,15 +65,15 @@ export component Skills inherits Rectangle {
         Heading {x:53px;y:13px;width:383px;height:35px;text:Host.prefs.learn ? "Обучение включено" : "Обучение отключено";}
         Action {x:494px;y:13px;width:129px;height:36px;label:Host.prefs.learn ? "Отключить" : "Включить";command:"learn";solid:true;radius:12px;}
         Body {x:18px;y:60px;width:595px;height:62px;
-            text:Host.prefs.learn ? "После трёх повторов Орби запомнит таймер, громкость или запуск редактора, калькулятора и файлов. Фразы из чата, действия в окнах и файлы в навыки не входят."
-                : "Орби не запоминает новые действия. Можно посмотреть, переименовать или удалить ранее созданные навыки.";}
+            text:Host.prefs.learn ? "После трёх повторов Айлби запомнит таймер, громкость или запуск редактора, калькулятора и файлов. Фразы из чата, действия в окнах и файлы в навыки не входят."
+                : "Айлби не запоминает новые действия. Можно посмотреть, переименовать или удалить ранее созданные навыки.";}
     }
     Heading {x:4px;y:184px;height:32px;text:"Мои навыки   ·   "+Desk.skills.length;}
     if Desk.skills.length==0: Well {
         y:233px;height:178px;
         Icon {x:27px;y:30px;width:26px;height:26px;glyph:"timer";ink:Host.accent;}
         Heading {x:71px;y:27px;height:31px;text:"Здесь появятся твои навыки";}
-        Body {x:71px;y:65px;width:520px;height:93px;text:"Например, несколько раз запусти таймер на 25 минут. Орби запомнит действие. Прежде чем выполнить навык, он покажет план и дождётся твоего ответа.";}
+        Body {x:71px;y:65px;width:520px;height:93px;text:"Например, несколько раз запусти таймер на 25 минут. Айлби запомнит действие. Прежде чем выполнить навык, он покажет план и дождётся твоего ответа.";}
     }
     list := Flickable {y:229px;height:267px;viewport-width:self.width;viewport-height:Desk.skills.length*125px;
         for skill[i] in Desk.skills: Well {

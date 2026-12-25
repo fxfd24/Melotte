@@ -37,7 +37,7 @@ impl App {
                 }
                 self.bounds = Some(placed);
             }
-            Err(e) => eprintln!("Orbit X11: {e}"),
+            Err(e) => eprintln!("Atleyra X11: {e}"),
         }
     }
     pub(super) fn place_center(&self) {
@@ -47,7 +47,7 @@ impl App {
             let l = self.settings().layout;
             let p = l.place(self.desktop.area(&l), self.desktop.scale, Surface::Center);
             if let Err(e) = self.desktop.apply(c.window(), p, false) {
-                eprintln!("Orbit Center: {e}");
+                eprintln!("Atleyra Center: {e}");
             }
         }
     }
@@ -256,6 +256,7 @@ impl App {
         self.desktop.start(
             self.chat.settings.layout,
             if handle == 4 { 0 } else { handle },
+            self.pressed_at.take(),
         );
         self.grabbed = Some(handle);
         self.dispatch.schedule(&self.tick, 12);
@@ -408,7 +409,7 @@ impl App {
             Chat => self.open_chat(),
             Widgets => self.widgets(-1, false),
             Section(i) => {
-                if let Some(s) = orbit_core::coach::Section::ALL.get(i as usize) {
+                if let Some(s) = atleyra_core::coach::Section::ALL.get(i as usize) {
                     self.open_center(*s);
                 }
             }

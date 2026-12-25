@@ -7,7 +7,7 @@ use crate::{
     target::{self, Guard},
     transfer::Cancel,
 };
-use orbit_core::permit::{Bound, Op, PROTECTED, Permit};
+use atleyra_core::permit::{Bound, Op, PROTECTED, Permit};
 use std::time::Duration;
 
 #[test]

@@ -1,5 +1,5 @@
 //! The shelf holds paths in memory. Export advertises one URI with
-//! XdndActionCopy only. Orbit never renames or deletes the selected item.
+//! XdndActionCopy only. Atleyra never renames or deletes the selected item.
 use crate::desktop::Result;
 use std::{
     io,
@@ -56,7 +56,7 @@ pub fn choose() -> io::Result<Vec<PathBuf>> {
             "--file-selection",
             "--multiple",
             "--separator=\u{1f}",
-            "--title=Добавить на полку Orbit",
+            "--title=Добавить на полку Atleyra",
         ])
         .output()?;
     if !output.status.success() {

@@ -1,7 +1,7 @@
 //! Network I/O is explicit, off the UI thread, bounded and cancellable.
 //! Finishing a download never launches its contents.
 use super::*;
-use orbit_core::settings::City;
+use atleyra_core::settings::City;
 use transfer::Result;
 
 const SIX_HOURS: u64 = 6 * 60 * 60 * 1000;
@@ -79,9 +79,9 @@ fn save_to(version: &str) -> Result<PathBuf> {
         .args([
             "--file-selection",
             "--save",
-            "--title=Сохранить переносную версию Orbit",
+            "--title=Сохранить переносную версию Atleyra",
             &format!(
-                "--filename=Orbit{}-{version}",
+                "--filename=Atleyra{}-{version}",
                 if update::LITE { "-Lite" } else { "" }
             ),
         ])
@@ -151,7 +151,7 @@ impl App {
                         if self.notices.is_none() {
                             self.chat.settings.notices = false;
                             self.toast(
-                                "Приём выключен. Включи расширение Orbit для GNOME 46 и повтори.",
+                                "Приём выключен. Включи расширение Atleyra для GNOME 46 и повтори.",
                             );
                         }
                         self.sync_settings();
@@ -503,13 +503,13 @@ impl App {
             (Job::Apply, Ok(Payload::Path(path))) => {
                 self.releases.status = "Новая версия сохранена".into();
                 let body = format!(
-                    "{}\n\nЗакрой текущий Orbit и запусти новую версию. Профиль сохранён.",
+                    "{}\n\nЗакрой текущую Atleyra и запусти новую версию. Профиль сохранён.",
                     path.display()
                 );
                 if self.review.is_none() && self.center.is_some() {
                     self.ask(Pending::Information, "Обновление сохранено", &body, "");
                 } else {
-                    self.toast("Обновление сохранено. Перезапусти Orbit.");
+                    self.toast("Обновление сохранено. Перезапусти Atleyra.");
                 }
             }
             (Job::Art(i), Ok(Payload::Images(raw))) if self.releases.number == i => {
@@ -547,16 +547,17 @@ impl App {
             return;
         }
         let r = &mut self.releases;
+        let index = r.news().card_index(r.number);
         if !r.available()
             && r.frames.is_empty()
-            && let Some(pic) = news_picture(update::COVER)
+            && let Some(pic) = news_picture(update::illustration(index))
         {
             r.frames.push(pic);
         }
         let display = r.frames.get(r.frame).cloned();
         let news = r.news();
-        let feature = &news.highlights[r.number];
-        let more = if r.number == 0 && !news.fixes.is_empty() {
+        let feature = &news.highlights[index];
+        let more = if index == 0 && !news.fixes.is_empty() {
             format!("{}\n\n• {}", feature.example, news.fixes.join("\n• "))
         } else {
             feature.example.clone()
@@ -574,18 +575,18 @@ impl App {
             available: r.available(),
             fetched: r.fetched,
             status: if r.status.is_empty() {
-                "Канал Linux пока не опубликован"
+                "Обновления ещё не проверяли"
             } else {
                 r.status.as_str()
             }
             .into(),
             channel: format!(
-                "Orbit {}   ·   Linux x64   ·   {}",
+                "Atleyra {}   ·   Linux x64   ·   {}",
                 update::VERSION,
                 if r.available() {
                     "Подписанный выпуск"
                 } else {
-                    "Обзор версии Windows"
+                    "Что нового в этой версии"
                 }
             )
             .into(),
@@ -622,7 +623,7 @@ impl App {
                 };
             }
             "blog" => {
-                let url = format!("https://fxfd24.github.io/Orbit/blog/{}/", r.news().version);
+                let url = format!("https://fxfd24.github.io/Melotte/blog/{}/", r.news().version);
                 self.link(&url);
             }
             "story" => {
@@ -650,7 +651,7 @@ impl App {
             }
             "update" if r.available() => {
                 let release = r.release.as_ref().unwrap();
-                let text = format!("Orbit {} · {}. Скачаю пакет Linux с GitHub. Для установки понадобится отдельное подтверждение.", release.notes.version, system::bytes(release.package().size));
+                let text = format!("Atleyra {} · {}. Скачаю пакет Linux с GitHub. Для установки понадобится отдельное подтверждение.", release.notes.version, system::bytes(release.package().size));
                 self.ask(Pending::Download(Job::Update), "Скачать обновление?", &text, "Скачать");
             }
             _ => {}

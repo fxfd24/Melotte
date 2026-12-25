@@ -1,5 +1,5 @@
 use super::*;
-use orbit_core::{skills, task::Shortcut};
+use atleyra_core::{skills, task::Shortcut};
 
 pub(super) struct LocalPlan {
     commands: Vec<Command>,
@@ -211,7 +211,7 @@ impl App {
                 self.status = "Выполняю задачу. Остановить можно кнопкой «Стоп».".into();
                 let escape = self.desktop.escape(true);
                 if !escape {
-                    self.toast("Esc доступен только в Orbit. Используй кнопку «Стоп».");
+                    self.toast("Esc доступен только в Atleyra. Используй кнопку «Стоп».");
                 }
                 self.sync_chat();
                 self.place(false);

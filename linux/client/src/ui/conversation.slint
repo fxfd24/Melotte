@@ -1,4 +1,4 @@
-import {Host,Label,Action,Orbi,Drag,Icon,Note,Rail,RowInfo} from "base.slint";
+import {Host,Label,Action,Aylbi,Drag,Icon,Note,Rail,RowInfo} from "base.slint";
 
 export struct Paragraph {
     text:string, formatted:styled-text, code:bool, heading:bool, depth:int, rich:bool,
@@ -107,7 +107,7 @@ export component Transcript inherits Rectangle {
 export component Threads inherits Rectangle {
     Label { x:3px; y:5px; height:31px; font-size:20px; font-weight:600; text:"История чатов"; }
     Note { x:3px; y:38px; width:parent.width - 8px; height:41px; wrap:word-wrap;
-        text:Host.prefs.history ? "Сохранение включено. До 24 диалогов по 80 сообщений." : "Чаты остаются в памяти только до выхода из Orbit."; }
+        text:Host.prefs.history ? "Сохранение включено. До 24 диалогов по 80 сообщений." : "Чаты остаются в памяти только до выхода из Atleyra."; }
     list := Flickable {x:0px;
         y: 87px; width:parent.width; height:parent.height - 149px; viewport-width: self.width;
         viewport-height:max(self.height,Talk.threads.length*58px);
@@ -146,7 +146,7 @@ export component Tools inherits FocusScope {
         width:294px; height:351px; x:parent.width - 309px; y:59px;
         background:#171a22; border-width:1px; border-color:#404656; border-radius:21px;
         TouchArea {}
-        for item[i] in [{label:"Виджеты",icon:"grid"},{label:"Навыки",icon:"spark"},{label:"Защита эфира",icon:"shield"},{label:"Обзор",icon:"pointer"},{label:"Настройки Orbit",icon:"gear"}]: Action {
+        for item[i] in [{label:"Виджеты",icon:"grid"},{label:"Навыки",icon:"spark"},{label:"Защита эфира",icon:"shield"},{label:"Обзор",icon:"pointer"},{label:"Настройки Atleyra",icon:"gear"}]: Action {
             x:10px;y:9px+i*39px;width:274px;height:39px;
             label:item.label; icon:item.icon; icon-ink:#bdc7da; current:root.has-focus&&Talk.tool-index==i;
             start:true; radius:12px; active:root.allowed(i);

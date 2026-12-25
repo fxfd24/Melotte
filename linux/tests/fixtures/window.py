@@ -9,7 +9,7 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk
 
 assert os.getenv("ORBIT_TEST_X11") == "1"
-GLib.set_prgname("OrbitExample")
+GLib.set_prgname("AtleyraExample")
 mode = sys.argv[1] if len(sys.argv) > 1 else "single"
 if mode == "browser":
     # The X11 client is our disposable window. It records navigation events

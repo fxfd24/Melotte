@@ -48,7 +48,7 @@ snapshot compact-planet
 submit 'нет'
 grep -q '"Clock"' "$profile"
 submit 'Оставь только планету'
-submit 'только орби'
+submit 'только айлби'
 wait_for grep -q '"Planet"' "$profile"
 # A changed RandR logical monitor must bring the entire window back in bounds.
 xrandr --setmonitor PANEL 480/120x400/100+0+0 screen
@@ -70,10 +70,11 @@ xdotool mousemove 2 900
 snapshot open-chat
 phrase=$(printf 'Представь далёкую планету. %.0s' {1..100})
 paste "$phrase"
-printf reset | xclip -selection clipboard
-xdotool key Ctrl+a Ctrl+c
-sleep .25
-[[ $(xclip -selection clipboard -o) == "$phrase" ]]
+# Keep serving the original selection until the client has pasted it.
+# Appending one keystroke distinguishes a successful copy from the old clipboard.
+xdotool key x Ctrl+a Ctrl+c
+copied() { [[ $(get_clipboard) == "${phrase}x" ]]; }
+wait_for copied
 xdotool key BackSpace Escape
 geometry 58x41
 stop_client
@@ -122,6 +123,24 @@ wait_for at_position 291,10
 xdotool mousemove --window "$win" 30 19 mousedown 1 sleep .24 mousemove_relative -- 635 70 sleep .45 mouseup 1
 wait_for grep -q '"monitor": 1' "$profile"
 wait_for at_position 926,80
+# The UI can be painting while the entire gesture arrives. Queue press,
+# movement and release for our private client before it gets to handle any
+# of them. A late pointer query used to turn this drag into an open-chat click.
+quick_drag() {
+    xdotool mousemove --window "$win" 30 19
+    (
+        trap 'kill -CONT "$pid" 2>/dev/null || true' EXIT
+        kill -STOP "$pid"
+        timeout 5 xdotool mousedown 1 mousemove_relative -- "$1" "$2" mouseup 1
+    )
+}
+quick_drag -635 -70
+wait_for at_position 291,10
+wait_for grep -q '"monitor": 0' "$profile"
+quick_drag 635 70
+wait_for at_position 926,80
+wait_for grep -q '"monitor": 1' "$profile"
+geometry 58x41
 stop_client
 start_client --tray
 wait_for at_position 926,80

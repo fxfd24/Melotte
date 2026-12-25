@@ -7,13 +7,13 @@ import {Panel,Dash} from "ui/widgets.slint";
 import {Compact} from "ui/compact.slint";
 import {ChatPanel} from "ui/chat.slint";
 import {Talk,MessageView,Paragraph} from "ui/conversation.slint";
-import {Mood,Host,Preferences,TrackView,TimerView,RowInfo,Dialog,Confirm,Label,Action,Orbi,Drag,Icon,Toast} from "ui/base.slint";
+import {Mood,Host,Preferences,TrackView,TimerView,RowInfo,Dialog,Confirm,Label,Action,Aylbi,Drag,Icon,Toast} from "ui/base.slint";
 export {Dash,Talk,MessageView,Paragraph,Mood,Host,Preferences,TrackView,TimerView,RowInfo,Dialog}
 
-export component Orbit inherits Window {
+export component Atleyra inherits Window {
     default-font-family:"Liberation Sans";
-    title:"Orbit";no-frame:true;always-on-top:true;background:transparent;
-    icon:@image-url("orbi.svg");
+    title:"Atleyra";no-frame:true;always-on-top:true;background:transparent;
+    icon:@image-url("aylbi.svg");
     preferred-width:394px;preferred-height:604px;
     in property <int> page;
     // Some compositors enforce a minimum native size. Keep the visible
@@ -49,7 +49,7 @@ export component Orbit inherits Window {
             chat := ChatPanel {visible:root.page==1 && !root.working && !Host.dialog.critical;enabled:self.visible;}
             task := FocusScope {
                 visible:root.working && !Host.modal;enabled:self.visible;
-                Orbi {x:9px;y:11px;width:56px;height:41px;}
+                Aylbi {x:9px;y:11px;width:56px;height:41px;}
                 Label {x:70px;y:13px;width:302px;height:31px;text:Talk.goal;font-weight:600;font-size:16px;}
                 Drag {x:5px;y:4px;width:382px;height:48px;}
                 Label {x:20px;y:56px;width:242px;height:64px;wrap:word-wrap;text:Talk.detail;font-size:14px;color:#bdc7da;}
