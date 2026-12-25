@@ -1,5 +1,5 @@
 // Neither window accepts raw pixels. The backend only publishes a checked shield::Frame.
-import {Host,Label,Note,Icon,Action} from "base.slint";
+import {Host,Label,Note,Icon,Action,AylbiPointer} from "base.slint";
 import {Desk,Heading,Body,Well} from "state.slint";
 
 component Instructions inherits Rectangle {
@@ -103,10 +103,9 @@ export component Glass inherits Window {
         x:root.point-x - 3px;y:root.point-y - 3px;width:root.box-w + 6px;height:root.box-h + 6px;
         border-radius:8px;border-color:root.ink;border-width:2px;
     }
-    if root.show-target: Rectangle {
-        x:root.point-x + root.box-w/2 - self.width/2;y:root.point-y + root.box-h/2 - self.height/2;
-        width:38px;height:38px;border-radius:19px;border-width:3px;border-color:root.ink;background:root.ink.with-alpha(0.12);
-        animate x, y {duration:root.motion ? 230ms : 0ms;easing:ease-in-out;}
-        Rectangle {x:16px;y:16px;width:6px;height:6px;border-radius:3px;background:root.ink;}
+    if root.show-target: AylbiPointer {
+        aim-x: root.point-x + root.box-w/2;
+        aim-y: root.point-y + root.box-h/2;
+        animate aim-x, aim-y {duration:root.motion ? 230ms : 0ms;easing:ease-in-out;}
     }
 }

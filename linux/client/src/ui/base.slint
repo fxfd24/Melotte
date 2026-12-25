@@ -64,6 +64,17 @@ export component Label inherits Text {
 export component Note inherits Label {
     color: #abb1bf; font-size: 13px;
 }
+// Shared by the walkthrough and the passive X11 task overlay.
+export component AylbiPointer inherits Image {
+    in property <length> aim-x;
+    in property <length> aim-y;
+    in property <float> factor: 1;
+    source: @image-url("aylbi-pointer.svg");
+    width: 48px*factor; height: self.width;
+    x: aim-x - 10px*factor; y: aim-y - 10px*factor;
+    image-fit: contain;
+}
+
 export component Icon inherits Image {
     in property <string> glyph;
     in property <color> ink: #f6f8fd;

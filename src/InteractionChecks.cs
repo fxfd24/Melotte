@@ -2,9 +2,32 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace Orbit {
     partial class Island {
+        void CheckPointerArtwork() {
+            const int size=144;
+            var target=new Point(20,20);
+            var pointer=new RingPointer(Brushes.Cyan){Width=72,Height=72};
+            var surface=new Canvas{Width=72,Height=72};
+            surface.Children.Add(pointer);
+            pointer.Frame(null,target,target,1);
+            surface.Measure(new Size(72,72));
+            surface.Arrange(new Rect(0,0,72,72));
+            var bitmap=new RenderTargetBitmap(size,size,192,192,PixelFormats.Pbgra32);
+            bitmap.Render(surface);
+            var pixels=new byte[size*size*4];
+            bitmap.CopyPixels(pixels,size*4,0);
+            Func<int,int,int,int> sample=(x,y,c)=>pixels[((20+y)*2*size+(20+x)*2)*4+c];
+            Assert(!pointer.IsHitTestVisible && !pointer.Focusable && pointer.Tip==target &&
+                sample(0,0,2)>220 && sample(0,0,3)>240,"White tip at the exact target");
+            Assert(sample(9,9,3)>240 && sample(9,9,2)<45 && sample(9,9,0)>sample(9,9,2),
+                "Opaque violet core readable on light and dark surfaces");
+            Assert(sample(-3,-2,3)>8 && sample(-3,-2,0)>sample(-3,-2,2) && sample(24,24,3)<10,
+                "Soft glow and open tail without a second pointer");
+        }
         void CheckConversation() {
             string key=prefs.Brain;
             const string request="Можешь помочь в Excel и заполнить данные по описанию?";
@@ -110,7 +133,7 @@ namespace Orbit {
             Assert(!touring && !tourTimer.IsEnabled && headerPlanet.Departure==0 && !headerPlanet.FocusPoint.HasValue &&
                 !planet.FocusPoint.HasValue && tourPointer.Opacity==0,"Tour cleanup");
             bool before=prefs.AnimateOrbi;prefs.AnimateOrbi=false;
-            StartTour(false);TourFrame(1.65);
+            StartTour(false);TourFrame(1.65);Snapshot("aylbi-pointer");
             Assert(!actionCue.HasAnimatedProperties && !tourTimer.IsEnabled && headerPlanet.Departure==0 &&
                 !headerPlanet.FocusPoint.HasValue && tourPointer.Shape==1,"Manual tour without motion");
             EndTour();prefs.AnimateOrbi=before;
@@ -149,6 +172,7 @@ namespace Orbit {
             Assert(run.Stop.IsCancellationRequested && flight==null && !progressTimer.IsEnabled && IsChat &&
                 !touring && !workPlanet.Running,"Stop cancels task and motion");
             run.Stop.Dispose();NewChat();
+            CheckPointerArtwork();
         }
     }
 }

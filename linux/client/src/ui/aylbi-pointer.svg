@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <!-- Hot spot at (10, 10). Local vector strokes work without blur filters. -->
+  <defs>
+    <path id="arrow" d="M10 10 38 21 25.4 25.3 21.2 38Z"/>
+  </defs>
+  <g xmlns:xlink="http://www.w3.org/1999/xlink" stroke-linejoin="round" fill="none">
+    <use xlink:href="#arrow" stroke="#655bfc" stroke-width="19" stroke-opacity="0.031"/>
+    <use xlink:href="#arrow" stroke="#655bfc" stroke-width="17" stroke-opacity="0.047"/>
+    <use xlink:href="#arrow" stroke="#655bfc" stroke-width="15" stroke-opacity="0.067"/>
+    <use xlink:href="#arrow" stroke="#695cfc" stroke-width="13" stroke-opacity="0.094"/>
+    <use xlink:href="#arrow" stroke="#6d61fd" stroke-width="11" stroke-opacity="0.125"/>
+    <use xlink:href="#arrow" stroke="#846dff" stroke-width="9.5" stroke-opacity="0.169"/>
+    <use xlink:href="#arrow" stroke="#8e7eff" stroke-width="8" stroke-opacity="0.212"/>
+    <use xlink:href="#arrow" stroke="#ab98ff" stroke-width="6.6" stroke-opacity="0.286"/>
+    <use xlink:href="#arrow" stroke="#baabff" stroke-width="5.4" stroke-opacity="0.337"/>
+    <use xlink:href="#arrow" stroke="#d2c8ff" stroke-width="4.3" stroke-opacity="0.455"/>
+    <use xlink:href="#arrow" stroke="#fff" stroke-width="2.7" fill="#14132c"/>
+  </g>
+</svg>

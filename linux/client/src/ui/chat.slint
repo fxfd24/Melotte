@@ -1,4 +1,4 @@
-import {Host,Label,Action,Aylbi,Drag,Icon,Note} from "base.slint";
+import {Host,Label,Action,Aylbi,AylbiPointer,Drag,Icon,Note} from "base.slint";
 import {Talk,Transcript,Threads,Tools} from "conversation.slint";
 import {Download} from "library.slint";
 
@@ -67,10 +67,10 @@ component Tour inherits Rectangle {
         width:root.targets[root.n].w+4px;height:root.targets[root.n].h+4px;
         border-width:1.5px;border-radius:15px;border-color:Host.accent;
         animate x,y,width,height {duration:Host.animate ? 360ms : 0ms;easing:ease-in-out;}
-        Rectangle {
-            x:parent.width*0.68;y:parent.height - 21px;width:26px;height:26px;
-            border-color:Host.accent;border-width:2px;border-radius:13px;background:#1f3546bb;
-            Icon {x:4px;y:4px;width:18px;height:18px;glyph:"pointer";ink:Host.accent;}
+        AylbiPointer {
+            factor: 0.84;
+            aim-x: parent.width*(root.n == 0 ? 0.85 : 0.61);
+            aim-y: parent.height - (root.n == 0 ? 25px : 14px);
         }
     }
     Rectangle {
