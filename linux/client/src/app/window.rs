@@ -75,14 +75,17 @@ impl App {
         if which == Place::Output {
             return;
         }
-        self.focused[which as usize] = on;
+        // A newly mapped X11 window can report Focused(false) before its
+        // first FocusIn. Only collapse after actually losing keyboard focus.
+        let was_focused = std::mem::replace(&mut self.focused[which as usize], on);
         if !on {
             self.keys.blur();
             if which == Place::Island {
                 if self.desktop.dragging() {
                     self.cancel_grab();
                 }
-                if self.center.is_none()
+                if was_focused
+                    && self.center.is_none()
                     && !self.pinned
                     && self.page != Page::Compact
                     && self.review.is_none()

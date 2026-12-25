@@ -27,6 +27,9 @@ start() {
     pid=$!
     win=$(timeout 15 xdotool search --all --sync --onlyvisible --pid "$pid" --name '^Orbit$' | head -1)
     [[ -n "$win" ]]
+    # A slow window manager may deliver the first FocusIn after the
+    # collapse timer would already have expired. Keep a plain launch open.
+    if (( $# == 0 )); then sleep 0.45; fi
     timeout 5 xdotool windowfocus --sync "$win"
 }
 geometry() {
@@ -35,7 +38,7 @@ geometry() {
     local stable=0
     for attempt in {1..60}; do
         if xdotool getwindowgeometry "$win" | grep -q "Geometry: $1$" &&
-            [[ $(xdotool getwindowfocus -f) == "$win" ]]; then
+            [[ $(xdotool getwindowfocus -f) == "${2:-$win}" ]]; then
             stable=$((stable+1))
             if (( stable == 3 )); then return; fi
         else
@@ -72,6 +75,16 @@ xdotool key Return
 geometry 335x513
 xdotool key Escape
 geometry 133x36
+if command -v xwininfo >/dev/null; then
+    # Moving focus away from an already focused chat must still fold it.
+    root=$(LC_ALL=C xwininfo -root -int | awk '/Window id:/ {print $4; exit}')
+    [[ $root =~ ^[0-9]+$ ]]
+    xdotool key Return
+    geometry 335x513
+    timeout 5 xdotool windowfocus --sync "$root"
+    geometry 133x36 "$root"
+    echo 'initial focus + focus loss OK'
+fi
 stop
 start --tray
 geometry 133x36
@@ -103,6 +116,11 @@ for pair in '1 335x513' '1.25 419x642' '1.5 502x770'; do
     start
     geometry "$size"
     xdotool key Escape
+    case "$SLINT_SCALE_FACTOR" in
+        1) geometry 58x41 ;;
+        1.25) geometry 72x51 ;;
+        1.5) geometry 87x61 ;;
+    esac
     stop
     echo "$SLINT_SCALE_FACTOR OK"
 done
