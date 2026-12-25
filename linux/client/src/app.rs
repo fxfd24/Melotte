@@ -363,9 +363,8 @@ impl App {
     fn ready(&mut self) {
         self.desktop.scale = self.ui.window().scale_factor();
         self.place(true);
-        if self.page != Page::Compact {
-            self.focus(true);
-        }
+        // Give the compact control keyboard focus without raising the window.
+        self.focus(self.page != Page::Compact);
         self.changed();
         if self.vault.broken_chats || self.vault.broken_skills {
             self.toast(

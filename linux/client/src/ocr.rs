@@ -10,6 +10,7 @@ use std::{
     ffi::{CStr, CString, c_char, c_int, c_void},
     path::Path,
     ptr,
+    sync::OnceLock,
 };
 
 type Handle = *mut c_void;
@@ -26,7 +27,7 @@ fn languages(p: &Path) -> bool {
 }
 pub struct Engine {
     handle: Handle,
-    library: Library,
+    library: &'static Library,
     delete: unsafe extern "C" fn(Handle),
     clear: unsafe extern "C" fn(Handle),
 }
@@ -45,9 +46,16 @@ impl Engine {
         }
         let dir = CString::new(dir).map_err(|_| MISSING)?;
         // SAFETY: all symbols use the signatures in tesseract/capi.h v5.
-        // The API instance is confined to this thread and destroyed before dlclose.
+        // One API instance per engine. Keep the image loaded while native
+        // OpenMP workers may still be running after TessBaseAPIDelete.
+        static LIBRARY: OnceLock<Library> = OnceLock::new();
         unsafe {
-            let library = Library::new("libtesseract.so.5").map_err(|_| MISSING)?;
+            let library = if let Some(api) = LIBRARY.get() {
+                api
+            } else {
+                let api = Library::new("libtesseract.so.5").map_err(|_| MISSING)?;
+                LIBRARY.get_or_init(|| api)
+            };
             let create = symbol!(
                 library,
                 b"TessBaseAPICreate",
@@ -97,7 +105,7 @@ impl Engine {
         // SAFETY: rgba is exactly w * h * 4. Tesseract copies the image and
         // all borrowed pointers are consumed before we advance the iterator.
         unsafe {
-            let api = &self.library;
+            let api = self.library;
             let image = symbol!(
                 api,
                 b"TessBaseAPISetImage",

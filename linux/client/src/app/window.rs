@@ -151,7 +151,9 @@ impl App {
             self.refresh_widget();
         }
         self.place(false);
-        if page != Page::Compact {
+        if page == Page::Compact {
+            self.ui.invoke_focus_ui();
+        } else {
             self.focus(raise);
         }
     }

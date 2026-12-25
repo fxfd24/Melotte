@@ -30,6 +30,7 @@ geometry() {
         if xdotool getwindowgeometry "$win" | grep -q "Geometry: $1$"; then return; fi
         sleep 0.1
     done
+    echo "Expected $1 after line ${BASH_LINENO[0]}" >&2
     xdotool getwindowgeometry "$win"
     exit 1
 }
@@ -51,6 +52,10 @@ sleep 0.7
 send 'верни часы'
 send 'часы'
 grep -q '"Clock"' "$profile"
+xdotool key Escape
+geometry 133x36
+xdotool key Return
+geometry 335x513
 xdotool key Escape
 geometry 133x36
 stop
