@@ -22,7 +22,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 9f174abeba55f9d70bfba7a93daee0582e1cca7b
           persist-credentials: false
       - name: Ubuntu and Rust
         run: |
@@ -52,7 +51,12 @@ jobs:
         run: cargo test --locked -p orbit-linux --lib -- --ignored --exact ocr::tests::synthetic_text
       - name: Check app in virtual X11
         if: always() && !cancelled()
-        run: timeout 150s tests/x11-smoke.sh
+        run: timeout 150s env SHELLOPTS=xtrace tests/x11-smoke.sh
       - name: Check GTK messaging fixture
         if: always() && !cancelled()
-        run: timeout 150s tests/access-lab.sh
+        run: |
+          timeout 150s tests/access-lab.sh
+          for i in 1 2; do
+            bin=$(cargo test --locked --lib -p orbit-linux --no-run --message-format=json | /usr/bin/python3 -c 'import json,sys; print(next(o["executable"] for s in sys.stdin if (o:=json.loads(s)).get("executable")))')
+            ORBIT_FIXTURE_MODE=capture timeout 60s tests/isolated.sh tests/fixtures/gtk.sh capture "$bin" --ignored --exact lab::selected_gtk_window
+          done

@@ -156,6 +156,29 @@ async fn limited(mut r: Response, max: usize) -> Result<Value> {
     }
     serde_json::from_slice(&bytes).map_err(|_| FAILED)
 }
+const OLLAMA_MODEL: &str = "qwen3.5:4b";
+
+// A local API endpoint can expose remote models. Verify this exact tag on
+// every request, before sending chat history or the accessibility snapshot.
+fn local_ollama_tag(tags: &Value) -> bool {
+    let Some(models) = tags.get("models").and_then(Value::as_array) else {
+        return false;
+    };
+    let mut matching = models
+        .iter()
+        .filter(|m| m["name"] == OLLAMA_MODEL || m["model"] == OLLAMA_MODEL);
+    let Some(tag) = matching.next() else {
+        return false;
+    };
+    matching.next().is_none()
+        && ["name", "model"]
+            .iter()
+            .all(|k| tag.get(*k).is_none_or(|v| v == OLLAMA_MODEL))
+        && ["remote_host", "remote_model"]
+            .iter()
+            .all(|k| tag.get(*k).is_none_or(|v| v == ""))
+}
+
 async fn ollama(client: &Client, port: u16) -> Result<()> {
     let response = client
         .get(format!("http://127.0.0.1:{port}/api/tags"))
@@ -164,11 +187,7 @@ async fn ollama(client: &Client, port: u16) -> Result<()> {
         .await
         .map_err(|_| OLLAMA_OFF)?;
     let tags = limited(response, 524288).await.map_err(|_| OLLAMA_OFF)?;
-    if tags["models"].as_array().is_some_and(|models| {
-        models
-            .iter()
-            .any(|m| m["name"] == "qwen3.5:4b" || m["model"] == "qwen3.5:4b")
-    }) {
+    if local_ollama_tag(&tags) {
         Ok(())
     } else {
         Err(OLLAMA_OFF)
@@ -210,7 +229,7 @@ fn body(messages: &[Line], ollama: bool, mode: &Mode) -> Value {
     let temp = if chat { 0.65 } else { 0. };
     let count = if chat { 960 } else { 384 };
     let mut value = if ollama {
-        json!({"model":"qwen3.5:4b","messages":messages,"think":false,"stream":chat,"options":{"temperature":temp,"num_ctx":4096,"num_predict":count},"keep_alive":"2m"})
+        json!({"model":OLLAMA_MODEL,"messages":messages,"think":false,"stream":chat,"options":{"temperature":temp,"num_ctx":4096,"num_predict":count},"keep_alive":"2m"})
     } else {
         json!({"model":"orbit","messages":messages,"chat_template_kwargs":{"enable_thinking":false},"temperature":temp,"max_tokens":count,"stream":chat})
     };
@@ -452,6 +471,21 @@ mod tests {
             cancel: Cancel::default(),
         }
     }
+    #[test]
+    fn require_local_tag_before_sending_prompts() {
+        let local = json!({"name": OLLAMA_MODEL, "model": OLLAMA_MODEL});
+        let cloud = json!({"name": OLLAMA_MODEL, "remote_host": "https://example.test"});
+        let check = |models: Value| local_ollama_tag(&json!({"models": models}));
+        assert!(check(json!([local])));
+        assert!(check(json!([{"model": OLLAMA_MODEL, "remote_host": ""}])));
+        assert!(!check(json!([])));
+        assert!(!check(json!([cloud])));
+        assert!(!check(json!([local, cloud])));
+        assert!(!check(json!([{"name": OLLAMA_MODEL, "remote_model": "cloud"}])));
+        assert!(!check(json!([{"name": OLLAMA_MODEL, "remote_host": null}])));
+        assert!(!check(json!([{"name": OLLAMA_MODEL, "model": "other"}])));
+    }
+
     #[test]
     fn local_protocol_and_cancellation() {
         let runtime = tokio::runtime::Builder::new_current_thread()
