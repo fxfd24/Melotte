@@ -45,6 +45,14 @@ has_indicator() {
         | grep -Eq "(/StatusNotifierItem|org\.kde\.StatusNotifierItem-$pid-)"
 }
 wait_for has_indicator
+# Dismiss the startup banner that GNOME displays in the root-mapped
+# namespace. Verify that the island, not the shell, receives the click.
+xdotool key Super_L+n Escape
+island_uncovered() {
+    xdotool mousemove --window "$win" 29 20 getmouselocation --shell \
+        | grep -Fx "WINDOW=$win" > /dev/null
+}
+wait_for island_uncovered
 tap 29 20
 geometry 335x513
 wait_for active
