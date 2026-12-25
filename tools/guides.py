@@ -15,9 +15,10 @@ GUIDES = {
     "SECURITY.md": ("Безопасность", "Назови данные, необходимые разрешения и поведение при отказе."),
 }
 HANDOFF = ("CONCEPT.md", "AGENTS.md", "CLAUDE.md", *GUIDES, "CONTRIBUTING.md",
+           "MANUAL_REVIEW.md", "shared/CONTRACTS.md",
            "linux/README.md", "macos/README.md", "shared/README.md", "shared/scenarios.json",
            "RELEASING.md", "THIRD_PARTY.md", "models/README.md", "models/catalog.json",
-           "models/runtimes.json", "site/team.json", "MANUAL_REVIEW.md", "shared/CONTRACTS.md")
+           "models/runtimes.json", "site/team.json")
 LINK = re.compile(r'\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"')
 REFERENCE = re.compile(
     r"`(?:(?:python -X utf8|node --check) )?(?:\.\\)?"
