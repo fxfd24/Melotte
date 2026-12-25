@@ -188,7 +188,7 @@ namespace Orbit {
             }
             ChatPaint();
             foreach(int w in new[]{342,358,380,386,394,640,980}) {
-                SetChatDimensions(w,450);ZoomChat(w==342?160:120);
+                SetChatDimensions(w,450);ZoomChat(w==342?160:120);CheckTourPath();
                 Assert(Canvas.GetLeft(actionToggle)+actionToggle.Width<=Canvas.GetLeft(microphone) &&
                     Canvas.GetLeft(microphone)+microphone.Width<=Canvas.GetLeft(sendChat) &&
                     Canvas.GetLeft(sendChat)+sendChat.Width<=composer.Width,"No overlapping input controls at breakpoints");

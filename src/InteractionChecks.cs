@@ -106,6 +106,21 @@ namespace Orbit {
             }
             prefs.Brain=key;NewChat();
         }
+        void CheckTourPath() {
+            double left=Canvas.GetLeft(tourGuide),top=Canvas.GetTop(tourGuide);
+            double inset=Math.Min(1,commandPage.Width/360);
+            var content=new Rect(left+14*inset,top+9*inset,332*inset,161*inset);
+            for(int i=0;i<tourSteps.Length;i++) {
+                var from=i==0?PlanetCenter:tourSteps[i-1].Tip;
+                for(int j=0;j<=90;j++) {
+                    var pin=TourPath(from,tourSteps[i].Tip,j/90.0);
+                    double side=31*TourPointerSize(pin);
+                    var pointer=new Rect(pin.X-1,pin.Y-1,side,side);
+                    Assert(!content.IntersectsWith(pointer),"Pointer clears guide text and controls at step "+i);
+                    Assert(pointer.Left>=-17 && pointer.Right<=commandPage.Width+17,"Pointer inside chat at step "+i);
+                }
+            }
+        }
         void CheckRing() {
             using(var reply=new System.Threading.CancellationTokenSource()) {
                 chatGeneration=reply;AssistantStatus(null);
@@ -123,6 +138,8 @@ namespace Orbit {
                 Assert((tourPointer.Tip-PlanetCenter).Length<1 && tourPointer.Shape==0,"Ring starts at Aylbi's face");
                 TourFrame(.48);Snapshot("ring-half");
                 Assert(headerPlanet.Departure==1 && tourPointer.Shape>0 && tourPointer.Shape<1,"Contour is transforming");
+                TourFrame(.67);Snapshot("pointer-down");
+                TourFrame(StepSeconds*4+.32);Snapshot("pointer-up");
                 TourFrame(1.38);
                 Assert(tourPointer.Tip==tourSteps[0].Tip && tourPointer.Shape==1 && headerPlanet.FocusPoint.HasValue,
                     "Arrow and gaze arrive at input");
