@@ -17,7 +17,7 @@ GUIDES = {
 HANDOFF = ("CONCEPT.md", "AGENTS.md", "CLAUDE.md", *GUIDES, "CONTRIBUTING.md",
            "linux/README.md", "macos/README.md", "shared/README.md", "shared/scenarios.json",
            "RELEASING.md", "THIRD_PARTY.md", "models/README.md", "models/catalog.json",
-           "models/runtimes.json", "site/team.json")
+           "models/runtimes.json", "site/team.json", "MANUAL_REVIEW.md", "shared/CONTRACTS.md")
 LINK = re.compile(r'\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"')
 REFERENCE = re.compile(
     r"`(?:(?:python -X utf8|node --check) )?(?:\.\\)?"
@@ -90,6 +90,8 @@ def check():
         links = {a or b for a, b in LINK.findall(text)}
         if name in ("README.md", "AGENTS.md", "CONCEPT.md"):
             required = set(GUIDES) | {"CONTRIBUTING.md", "linux/README.md", "macos/README.md", "shared/README.md"}
+            if name in ("AGENTS.md", "CONCEPT.md"):
+                required.update({"MANUAL_REVIEW.md", "shared/CONTRACTS.md"})
             if name != "CONCEPT.md":
                 required.add("CONCEPT.md")
             if name == "README.md":

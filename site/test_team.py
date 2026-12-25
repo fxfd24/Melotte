@@ -125,7 +125,8 @@ class AuthorTest(unittest.TestCase):
             self.assertEqual(len(names), len(set(names)))
             for required in ("AGENTS.md", "CLAUDE.md", "SECURITY.md", "DESIGN.md",
                              "PRODUCT.md", "CONTRIBUTING.md", "shared/scenarios.json",
-                             "linux/README.md", "macos/README.md"):
+                             "linux/README.md", "macos/README.md",
+                             "MANUAL_REVIEW.md", "shared/CONTRACTS.md"):
                 self.assertIn(required, names)
             for name in names:
                 self.assertFalse(Path(name).is_absolute())
