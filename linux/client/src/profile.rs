@@ -14,7 +14,10 @@ use std::{
     env,
     fs::{self, File},
     io::{self, Read, Write},
-    os::unix::{ffi::OsStrExt, fs::DirBuilderExt, net::UnixDatagram},
+    os::{
+        fd::AsRawFd,
+        unix::{ffi::OsStrExt, fs::DirBuilderExt, net::UnixDatagram},
+    },
     path::{Path, PathBuf},
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -155,13 +158,23 @@ impl Instance {
             .truncate(false)
             .write(true)
             .open(paths.config.join("instance.lock"))?;
+        // sockaddr_un has a 108-byte limit, including the terminating NUL.
+        // Keep the socket in the private profile, even for long XDG paths.
         let path = paths.config.join("reopen.sock");
+        let dir;
+        let address = if path.as_os_str().as_bytes().len() >= 108 {
+            dir = File::open(&paths.config)?;
+            PathBuf::from(format!("/proc/self/fd/{}/reopen.sock", dir.as_raw_fd()))
+        } else {
+            path.clone()
+        };
         match lock.try_lock() {
             Ok(()) => {}
             Err(std::fs::TryLockError::WouldBlock) => {
                 let socket = UnixDatagram::unbound()?;
+                socket.set_nonblocking(true)?;
                 for _ in 0..15 {
-                    if socket.send_to(b"open", &path).is_ok() {
+                    if socket.send_to(b"open", &address).is_ok() {
                         return Ok(None);
                     }
                     std::thread::sleep(std::time::Duration::from_millis(20));
@@ -171,7 +184,7 @@ impl Instance {
             Err(std::fs::TryLockError::Error(e)) => return Err(e),
         }
         remove(&path)?;
-        let socket = UnixDatagram::bind(&path)?;
+        let socket = UnixDatagram::bind(&address)?;
         socket.set_nonblocking(true)?;
         Ok(Some(Self {
             _lock: lock,
@@ -352,6 +365,16 @@ mod tests {
         assert!(a.reopen() && !a.reopen());
         drop(a);
         assert!(Instance::claim(&p).unwrap().is_some());
+    }
+    #[test]
+    fn long_profile_still_accepts_reopen() {
+        let d = tempfile::tempdir().unwrap();
+        let p = Paths::at(&d.path().join("пример".repeat(12)), d.path(), d.path());
+        let a = Instance::claim(&p).unwrap().unwrap();
+        assert!(Instance::claim(&p).unwrap().is_none());
+        assert!(a.reopen());
+        drop(a);
+        assert!(!p.config.join("reopen.sock").exists());
     }
     #[test]
     fn autostart_does_not_replace_foreign_files() {

@@ -23,6 +23,7 @@ pub(super) enum Signal {
     Focus(Place, bool),
     Close(Place),
     Mapped(Place),
+    PointerReady(u32, Placement),
     Pointer(bool),
     Middle,
     Right,
@@ -210,6 +211,7 @@ impl App {
             Signal::Close(Place::Output) => self.stop_preview(),
             Signal::Close(Place::Island) => self.exit(),
             Signal::Mapped(place) => self.mapped(place),
+            Signal::PointerReady(id, placement) => self.map_glass(id, placement),
             Signal::Dpi(scale) => {
                 self.desktop.scale = scale;
                 self.place(true);
@@ -218,7 +220,9 @@ impl App {
             Signal::Focus(place, on) => self.window_focus(place, on),
             Signal::Pointer(enter) => self.pointer(enter),
             Signal::Mask(x, y, u, v) if self.review.is_none() => self.mask((x, y), (u, v)),
-            Signal::Tools if self.review.is_none() && self.page == Page::Chat => {
+            Signal::Tools
+                if self.review.is_none() && self.flight.is_none() && self.page == Page::Chat =>
+            {
                 self.chat_command("tools", 0)
             }
             Signal::Left => {
@@ -260,7 +264,7 @@ impl App {
                 let focused = self.focused[place as usize];
                 if down {
                     self.keys.press(review, focused, repeat);
-                } else if self.keys.release(review, focused) {
+                } else if self.keys.release(review, focused && !repeat) {
                     self.confirm(token, None);
                 }
             }
@@ -277,6 +281,13 @@ impl App {
                         _ => {}
                     }
                 }
+            }
+            Signal::Act(Place::Island, 0, cmd, n)
+                if self.center.is_some()
+                    && self.review.is_none()
+                    && matches!(cmd.as_str(), "chat" | "grab" | "release" | "cancel-grab") =>
+            {
+                self.act(&cmd, n)
             }
             Signal::Act(place, token, cmd, n) if self.active(place) => {
                 if self.review.is_some() {

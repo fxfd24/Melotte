@@ -5,20 +5,35 @@ impl App {
             return;
         }
         let shape = match self.page {
+            Page::Chat if self.host().get_dialog().critical => {
+                Surface::Review(self.ui.get_review_height().ceil().clamp(200., 604.) as u16)
+            }
+            Page::Chat if self.flight.is_some() => Surface::Review(136),
             Page::Chat => Surface::Chat,
             Page::Widgets => Surface::Widgets,
             Page::Options => Surface::Options,
             Page::Compact => self.compact_surface(),
         };
         let layout = self.chat.settings.layout;
+        let reading = (shape == Surface::Chat && self.bounds.is_some())
+            .then(|| self.ui.invoke_reading_position());
         match self.desktop.place(self.ui.window(), &layout, shape, force) {
             Ok(placed) => {
+                self.ui
+                    .set_surface_width(placed.outer.width as f32 / placed.scale);
+                self.ui
+                    .set_surface_height(placed.outer.height as f32 / placed.scale);
                 let t = self.talk();
-                if self.page == Page::Chat {
+                if shape == Surface::Chat {
                     t.set_chat_w(placed.logical.0.into());
                     t.set_chat_h(placed.logical.1.into());
                     t.set_left_grip(layout.x > 0.5);
                     t.set_top_grip(layout.y > 0.5);
+                    if let Some(position) = reading
+                        && self.bounds.is_some_and(|p| p.logical != placed.logical)
+                    {
+                        self.ui.invoke_restore_position(position);
+                    }
                 }
                 self.bounds = Some(placed);
             }
@@ -200,7 +215,7 @@ impl App {
         self.hover_open = hover;
     }
     pub(super) fn options(&mut self) {
-        if self.busy() {
+        if self.flight.is_some() || self.voice.is_some() {
             self.toast("Сначала останови текущую задачу.");
             return;
         }
@@ -432,12 +447,14 @@ impl App {
         if !self.settings().face {
             return;
         }
-        let phase = self.now % 4900;
-        let blink = if (3100..=3340).contains(&phase) {
-            (phase as f32 - 3220.).abs() / 120.
-        } else {
-            1.
-        };
+        let phase = self.now % 13800;
+        let distance = [3100, 7900, 11400]
+            .map(|at| phase.abs_diff(at))
+            .into_iter()
+            .min()
+            .unwrap_or(124);
+        let v = (distance as f32 / 124.).min(1.);
+        let blink = 0.09 + 0.91 * v * v * (3. - 2. * v);
         let eye = if let (Some(p), Some((x, y, _))) = (self.bounds, self.desktop.cursor()) {
             let (cx, cy) = match self.page {
                 Page::Compact => (
@@ -451,12 +468,13 @@ impl App {
                 (x - p.outer.left) as f32 - cx,
                 (y - p.outer.top) as f32 - cy,
             );
-            let d = dx.hypot(dy).max(70. * p.scale);
+            let d = dx.hypot(dy).hypot(70. * p.scale);
             (dx / d, dy / d)
         } else {
             (0., 0.)
         };
         let update = |g: Host<'_>| {
+            g.set_phase(t);
             g.set_look_x(eye.0);
             g.set_look_y(eye.1);
             g.set_blink(blink.max(0.06));
@@ -487,7 +505,8 @@ impl App {
         }
         self.hover_tick();
         self.face();
-        if self.page == Page::Compact && !self.desktop.dragging() {
+        if self.page == Page::Compact && !self.hidden && !self.obscured && !self.desktop.dragging()
+        {
             self.sync_compact();
             self.place(false);
         }

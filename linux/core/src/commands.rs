@@ -225,7 +225,7 @@ fn clear(s: &str) -> bool {
 }
 
 pub fn can_offer_task(text: &str) -> bool {
-    if text.chars().count() > 900 {
+    if text.encode_utf16().count() > 900 {
         return false;
     }
     let clean = mini::clean(text);
@@ -239,18 +239,16 @@ pub fn can_offer_task(text: &str) -> bool {
     static TARGET: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"\b(в|из|на|окн\w*|программ\w*|приложени\w*|файл\w*|таблиц\w*|документ\w*|данные|поле|форму|кнопк\w*|письм\w*|сообщени\w*)\b").unwrap()
     });
+    // Keep the offer scoped to the user's question, including the refusal
+    // vocabulary from ChatHandoff.cs. Whole words matter for "мне надо".
+    static DECLINE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"\b(не (?:надо|нужно|хочу|открывай|запускай)|только (?:объясни|расскажи|ответь)|без действий)\b")
+            .unwrap()
+    });
     OFFER.is_match(&clean)
         && ACTION.is_match(&clean)
         && TARGET.is_match(&clean)
-        && ![
-            "не надо",
-            "не нужно",
-            "не хочу",
-            "только объясни",
-            "без действий",
-        ]
-        .iter()
-        .any(|s| clean.contains(s))
+        && !DECLINE.is_match(&clean)
 }
 
 pub fn is_task(text: &str) -> bool {
@@ -299,8 +297,24 @@ mod tests {
     fn a_question_is_not_a_command() {
         assert_eq!(local("Можешь открыть окно в программе?", true), None);
         assert!(can_offer_task("Можешь открыть окно в программе?"));
-        assert!(!can_offer_task(
-            "Только объясни, можешь открыть окно в программе?"
+        assert!(can_offer_task(
+            "Мне надо заполнить поле в программе, поможешь?"
         ));
+        for refusal in [
+            "Только объясни",
+            "Только расскажи",
+            "Только ответь",
+            "Не надо",
+            "Не нужно",
+            "Не хочу",
+            "Не открывай",
+            "Не запускай",
+            "Без действий",
+        ] {
+            let question = format!("{refusal}, можешь открыть окно в программе?");
+            assert!(!can_offer_task(&question), "{question}");
+        }
+        let question = format!("Можешь открыть окно в программе? {}", "🌍".repeat(440));
+        assert!(!can_offer_task(&question));
     }
 }

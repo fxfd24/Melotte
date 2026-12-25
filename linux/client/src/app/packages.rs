@@ -39,6 +39,13 @@ pub(super) struct Transfer {
     progress: f32,
     worker: std::thread::JoinHandle<()>,
 }
+impl Transfer {
+    pub(super) fn entering_lite(&self) {
+        if matches!(self.job, Job::Model(..) | Job::Ollama) {
+            self.cancel.stop();
+        }
+    }
+}
 #[derive(Default)]
 pub(super) struct Updates {
     pub next: u64,
@@ -187,7 +194,10 @@ impl App {
                 }
                 Worker::Files(files) => {
                     self.picking_file = false;
-                    match files{Some(paths)=>self.add_files(paths),None=>self.toast("Не удалось открыть выбор файлов. Перетащи файлы на островок или установи zenity.")}
+                    match files {
+                        Some(paths) => self.add_files(paths),
+                        None => self.toast("Не удалось открыть выбор файлов. Перетащи файлы на островок или установи zenity."),
+                    }
                 }
                 Worker::FileDone(error) => {
                     self.dragging_file = None;
@@ -280,7 +290,7 @@ impl App {
     }
     pub(super) fn voice_dialog(&mut self) {
         if self.voice_ready() {
-            self.choose(Pending::VoiceSetup,"Голосовой ввод","Распознавание на этом ПК. По нажатию включу микрофон до 12 секунд и подставлю результат в поле без отправки.",vec!["Начать запись".into(),"Удалить голосовой пакет".into()]);
+            self.choose(Pending::VoiceSetup, "Голосовой ввод", "Распознавание на этом ПК. По нажатию включу микрофон до 12 секунд и подставлю результат в поле без отправки.", vec!["Начать запись".into(), "Удалить голосовой пакет".into()]);
         } else if self.job.is_some() {
             self.toast("Сначала заверши или останови текущую загрузку.");
         } else {
@@ -288,8 +298,7 @@ impl App {
                 .iter()
                 .map(|f| f.size - f.downloaded())
                 .sum();
-            self.ask(Pending::Download(Job::Voice),"Скачать голосовой пакет?",
-                &format!("Vosk для Linux с PyPI и русская модель с alphacephei.com. Осталось скачать около {}. После проверки файлов нажми микрофон ещё раз. Запись до 12 секунд, звук не сохраняется. Текст появится в поле без отправки.",system::bytes(size)),"Скачать");
+            self.ask(Pending::Download(Job::Voice), "Скачать голосовой пакет?", &format!("Vosk для Linux с PyPI и русская модель с alphacephei.com. Осталось скачать около {}. После проверки файлов нажми микрофон ещё раз. Запись до 12 секунд, звук не сохраняется. Текст появится в поле без отправки.", system::bytes(size)), "Скачать");
         }
     }
     pub(super) fn delete_voice(&mut self) {
@@ -595,39 +604,56 @@ impl App {
     }
     pub(super) fn release_command(&mut self, cmd: &str, n: i32) {
         let r = &mut self.releases;
-        match cmd{
-            "stop-download"=>if let Some(t)=&self.job{t.cancel.stop();},
-            "check"=>self.check_updates(true),
-            "auto-updates" if self.chat.settings.auto_updates=>self.chat.settings.auto_updates=false,
-            "auto-updates"=>self.ask(Pending::AutoUpdates,"Проверять обновления?",
-                "При запуске и затем раз в 6 часов обращусь к GitHub за подписанным описанием выпуска Linux. Загрузку и установку запускаешь ты.","Включить"),
-            "skip" if r.available()=>{
-                let version=r.news().version.clone();
-                self.chat.settings.skip_version=if self.chat.settings.skip_version==version{String::new()}else{version};
+        match cmd {
+            "stop-download" => {
+                if let Some(t) = &self.job {
+                    t.cancel.stop();
+                }
             }
-            "blog"=>{let url=format!("https://fxfd24.github.io/Orbit/blog/{}/",r.news().version);self.link(&url);}
-            "story"=>{
-                let count=r.news().highlights.len() as i32;
-                if count<2{return;}
-                r.number=(r.number as i32+n).rem_euclid(count) as usize;
-                r.frames.clear();r.frame=0;
+            "check" => self.check_updates(true),
+            "auto-updates" if self.chat.settings.auto_updates => self.chat.settings.auto_updates = false,
+            "auto-updates" => self.ask(Pending::AutoUpdates, "Проверять обновления?", "При запуске и затем раз в 6 часов обращусь к GitHub за подписанным описанием выпуска Linux. Загрузку и установку запускаешь ты.", "Включить"),
+            "skip" if r.available() => {
+                let version = r.news().version.clone();
+                self.chat.settings.skip_version = if self.chat.settings.skip_version == version {
+                    String::new()
+                } else {
+                    version
+                };
             }
-            "story-zoom" if r.frames.is_empty() && r.available()=>{
-                let i=r.number;
-                self.ask(Pending::Download(Job::Art(i)),"Загрузить иллюстрацию?","Скачаю архив выпуска с GitHub и проверю его по подписанному описанию. Можно читать текст без иллюстрации.","Скачать");
+            "blog" => {
+                let url = format!("https://fxfd24.github.io/Orbit/blog/{}/", r.news().version);
+                self.link(&url);
+            }
+            "story" => {
+                let count = r.news().highlights.len() as i32;
+                if count < 2 {
+                    return;
+                }
+                r.number = (r.number as i32 + n).rem_euclid(count) as usize;
+                r.frames.clear();
+                r.frame = 0;
+            }
+            "story-zoom" if r.frames.is_empty() && r.available() => {
+                let i = r.number;
+                self.ask(Pending::Download(Job::Art(i)), "Загрузить иллюстрацию?", "Скачаю архив выпуска с GitHub и проверю его по подписанному описанию. Можно читать текст без иллюстрации.", "Скачать");
             }
             "story-zoom" => r.zoom = !r.zoom,
             "story-pause" => r.paused = !r.paused,
-            "update" if r.available()&&r.fetched=>{
-                let title=if installed(&self.paths){"Установить обновление?"}else{"Сохранить новую версию?"};
-                self.ask(Pending::ApplyUpdate,title,"Проверю пакет повторно. В установленной версии заменю программу в профиле. Для переносной копии выбери новое имя файла.","Продолжить");
+            "update" if r.available() && r.fetched => {
+                let title = if installed(&self.paths) {
+                    "Установить обновление?"
+                } else {
+                    "Сохранить новую версию?"
+                };
+                self.ask(Pending::ApplyUpdate, title, "Проверю пакет повторно. В установленной версии заменю программу в профиле. Для переносной копии выбери новое имя файла.", "Продолжить");
             }
-            "update" if r.available()=>{
-                let release=r.release.as_ref().unwrap();
-                let text=format!("Orbit {} · {}. Скачаю пакет Linux с GitHub. Для установки понадобится отдельное подтверждение.",release.notes.version,system::bytes(release.package().size));
-                self.ask(Pending::Download(Job::Update),"Скачать обновление?",&text,"Скачать");
+            "update" if r.available() => {
+                let release = r.release.as_ref().unwrap();
+                let text = format!("Orbit {} · {}. Скачаю пакет Linux с GitHub. Для установки понадобится отдельное подтверждение.", release.notes.version, system::bytes(release.package().size));
+                self.ask(Pending::Download(Job::Update), "Скачать обновление?", &text, "Скачать");
             }
-            _=>{}
+            _ => {}
         }
         self.update_news();
     }
