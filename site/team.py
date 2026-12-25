@@ -142,7 +142,7 @@ class Team:
     def teaser(self):
         faces = "".join(self.avatar(user, 40) for user in list(self.people)[:4])
         return (f'<a class="crew-teaser" href="developers/"><div class="crew-stack">{faces}</div>'
-                '<strong>Кто делает Melotte</strong><span>Разработчики и история изменений ↗</span></a>')
+                '<strong>Кто делает Мелотт</strong><span>Разработчики и история изменений ↗</span></a>')
 
     def card(self, login, solo=False):
         person = self.people[login]
@@ -164,9 +164,8 @@ class Team:
         people = "".join(self.card(login) for login in self.people)
         return f'''<div class="wrap crew-wrap">
           <div class="crew-intro">
-            <div><a class="return-link" href="../">← Блог Melotte</a>
-            <h1>Кто делает <em>Melotte</em></h1>
-            <p class="lead">Делаем Atleyra для Windows и Ubuntu. Перенос на macOS в планах.</p></div>
+            <div><a class="return-link" href="../">← Блог Мелотт</a>
+            <h1>Кто делает <em>Мелотт</em></h1></div>
             <div class="orbit-art" aria-hidden="true"><img src="../../assets/aylbi-badge-23.png" width="360" height="245" alt=""></div>
           </div>
           <div class="makers">{people}</div>
@@ -255,7 +254,9 @@ def mark(kind):
 
 
 def handoff(base):
-    return f'''<aside class="join-melotte"><div><h2>Разработка Melotte</h2>
-        <p>Концепция, дизайн, правила безопасности и проверки Ubuntu и план для macOS.</p></div>
+    return f'''<aside class="join-melotte"><div><h2>Разработка Мелотт</h2>
+        <p>В архиве есть концепция, правила бренда, навык для ИИ, требования к безопасности и инструкции для каждой платформы.</p></div>
         <div class="kit-actions"><a class="kit" href="{base}{PATH}melotte-guides.zip" download>Скачать материалы <span>ZIP ↓</span></a>
+        <a href="{base}presets/melotte-presets.zip" download>Пресеты и сцены ↓</a>
+        <a href="{GIT}/blob/main/BRAND.md">Правила бренда ↗</a>
         <a href="{GIT}/blob/main/CONCEPT.md">Концепция на GitHub ↗</a></div></aside>'''

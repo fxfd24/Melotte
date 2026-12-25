@@ -5,11 +5,14 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path, PurePosixPath
 import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 import zipfile
 
 from build import OUT, ROOT
+import atlas
 import galaxy
 
 
@@ -33,6 +36,8 @@ class PresetTest(unittest.TestCase):
         cls.pages = OUT / "presets"
         cls.homepage = (OUT / "index.html").read_text("utf-8")
         cls.home = Markup(cls.homepage)
+        cls.preview = (cls.pages / "atlas.html").read_text("utf-8")
+        cls.gallery = Markup((cls.pages / "index.html").read_text("utf-8"))
 
     def test_reject_ambiguous_or_invalid_registry_entries(self):
         for group, key, attr, value in [
@@ -58,14 +63,91 @@ class PresetTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             galaxy.registry(json.dumps(data))
 
-    def test_live_home_and_preview_match_original_scenarios(self):
-        self.assertNotIn("data-replay", self.homepage)
-        self.assertNotIn(".gif", "".join(self.home.values("src")))
+    def test_atlas_registration(self):
+        for changes in ({"version": 9}, {"routines": ["gaming"]}, {"mark": []},
+                        {"intro": {}}, {"routes": {"other": []}}, {"palette": {"ink": "black"}}):
+            data = deepcopy(self.data)
+            data["atlas"].update(changes)
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                galaxy.registry(json.dumps(data))
+        for value in (None, {}, {"scene": "routines", "title": "Test", "state": "demo"}):
+            data = deepcopy(self.data)
+            data["atlas"]["routes"]["aylbi"][-1] = value
+            with self.assertRaises(ValueError):
+                galaxy.registry(json.dumps(data))
+        self.assertEqual({key: len(rows) for key, rows in self.data["atlas"]["routes"].items()},
+                         {"atleyra": 6, "aylbi": 5})
+
+    def test_single_site_and_header(self):
+        self.assertFalse((OUT / "guide/index.html").exists())
+        self.assertFalse((OUT / "assets/home.css").exists())
+        for path in OUT.rglob("*.html"):
+            self.assertNotIn("guide/", path.read_text("utf-8"), str(path))
         self.assertIn("presets/" + galaxy.BUNDLE, self.home.values("href"))
-        self.assertEqual(self.home.values("id").count("fold"), 1)
-        self.assertNotIn('class="aylbi-face"', self.homepage.split('id="chat-intro"')[1].split('id="answer"')[0])
-        self.assertEqual(set(self.home.values("data-ml-world")), set(self.data["worlds"]))
-        for document in (self.home, Markup((self.pages / "index.html").read_text("utf-8"))):
+        for markup in (self.homepage, self.preview):
+            self.assertNotRegex(markup, r'@[A-Z_]{2,}@')
+            header = Markup(markup.split("<header", 1)[1].split("</header", 1)[0].strip().lstrip(">"))
+            self.assertEqual([a.get("class") for el, a in header.tags if el == "button"],
+                             ["logo", "names", "lang"])
+            self.assertFalse(any(el in {"nav", "a"} for el, a in header.tags))
+            doc = Markup(markup)
+            for key in ("gate", "route"):
+                self.assertEqual([a.get("data-way") for tag, a in doc.tags
+                                  if tag == "button" and key in a.get("class", "").split()], ["0", "1"])
+            self.assertEqual(doc.values("class").count("windows"), 1)
+            self.assertEqual(doc.values("class").count("in-progress"), 2)
+            self.assertNotIn("Остановить движение", markup)
+            self.assertNotIn("Нажми на островок", markup)
+            self.assertNotIn(".gif", "".join(doc.values("src")))
+            self.assertFalse(any(tag in {"iframe", "audio", "video"} for tag, _ in doc.tags))
+
+    def test_same_constellation_from_first_frame_to_header(self):
+        badge = (self.pages / "melotte.svg").read_text("utf-8")
+        self.assertEqual(badge, (OUT / "assets/melotte.svg").read_text("utf-8"))
+        for markup in (self.homepage, self.preview):
+            intro = markup.split('class="first-light"', 1)[1].split('</div>', 1)[0]
+            self.assertIn('<canvas class="stellar"', intro)
+            self.assertNotIn('<img', intro)
+            self.assertNotRegex(intro, r'>\s*[^<\s]')
+            mark = markup.split('id="mark"', 1)[1].split('</symbol>', 1)[0]
+            for svg in (mark, badge):
+                points = [[int(a[key]) for key in ("cx", "cy", "r")] for el, a in Markup(svg).tags if el == "circle"]
+                self.assertEqual(points, self.data["atlas"]["mark"])
+                self.assertIn("M4 35 10 11 22 26 34 8 41 35", svg)
+
+    def test_next_stop_and_both_builds(self):
+        entries = [a for name, a in self.home.tags if name == "a" and a.get("class") == "see-future"]
+        self.assertEqual([a["href"] for a in entries], ["blog/"])
+        self.assertNotIn("data-future", self.homepage)
+        self.assertIn("data-future", self.preview)
+        blog = Markup((OUT / "blog/index.html").read_text("utf-8"))
+        self.assertIn("developers/", blog.values("href"))
+        self.assertIn("smart-mode/", blog.values("href"))
+        self.assertEqual(blog.values("class").count("blog-paths"), 1)
+        self.assertEqual(blog.values("class").count("crew-teaser"), 1)
+        team = (OUT / "blog/developers/index.html").read_text("utf-8")
+        self.assertNotIn("Делаем Atleyra для Windows и Ubuntu", team)
+        back = [a["href"] for el, a in Markup(team).tags if el == "a" and a.get("class") == "return-link"]
+        self.assertEqual(back, ["../"])
+        for lang in ("ru", "en"):
+            chunk = self.homepage.split(f'<template id="get-{lang}">')[1].split("</template>")[0]
+            links = Markup(chunk).values("href")
+            self.assertIn("linux/", links)
+            self.assertIn("install-help", chunk)
+            for suffix in ("Atleyra-Setup.exe", "Atleyra.exe", "Atleyra-Lite.exe", "SHA256SUMS.txt",
+                           "Atleyra-Linux-x86_64.tar.gz", "Atleyra-Linux-Lite-x86_64.tar.gz", "SHA256SUMS-Linux.txt"):
+                self.assertIn("https://github.com/fxfd24/Melotte/releases/latest/download/" + suffix, links)
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node for JS syntax checks")
+    def test_atlas_scripts(self):
+        for script in [self.pages / "atlas.js", *sorted(atlas.SOURCE.glob("*.js"))]:
+            subprocess.run(["node", "--check", str(script)], check=True)
+
+    def test_gallery_matches_original_scenarios(self):
+        self.assertIn("atlas.html", self.gallery.values("href"))
+        self.assertEqual(set(self.gallery.values("data-ml-world")), set(self.data["worlds"]))
+        document = self.gallery
+        with self.subTest(page="gallery"):
             self.assertEqual(len(document.values("data-ml-motion")), 1)
             self.assertEqual(Counter(document.values("data-ml-demo")), Counter(self.data["demos"].keys()))
             self.assertEqual([json.loads(s) for s in document.values("data-clip")], list(self.data["demos"].values()))
@@ -92,7 +174,8 @@ class PresetTest(unittest.TestCase):
             self.assertLess((self.pages / galaxy.BUNDLE).stat().st_size, 2 * 1024**2)
             expected = {"index.html", "README.md", "AGENTS.md", "CLAUDE.md", "registry.json", "chat-sky.svg",
                         "stars.svg", "gallery.css", "planet.js", "surface.worker.js", *galaxy.CSS, *galaxy.SCRIPTS,
-                        "fragments/head.html", "fragments/sky.html"}
+                        "fragments/head.html", "fragments/sky.html", "melotte.svg", "atlas.html",
+                        "atlas.css", "atlas.js", "aylbi.png", "alpine.png"}
             for key in self.data["worlds"]:
                 expected.update((key + ".webp", f"fragments/{key}.html"))
                 self.assertEqual(kit.read(f"fragments/{key}.html").decode(), galaxy.world(key, self.data, ""))

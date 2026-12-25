@@ -1,0 +1,135 @@
+/* Shared night sky for the journal, team, tour and Ubuntu page.
+   Keep the map header free of menus. The brand returns to the map. */
+:root {
+  --bg: #080b1b;
+  --paper: #f6faff;
+  --ink: #c2cde4;
+  --aqua: #8cfaff;
+  --line: #b6cdf029;
+  --violet: #c3a9ff;
+}
+html {
+  overflow-x: clip;
+}
+body {
+  isolation: isolate;
+}
+header nav.wrap {
+  gap: 1rem;
+}
+.brand {
+  font-size: clamp(1.33rem, 2.1vw, 1.8rem);
+  min-height: 44px;
+  font-weight: 700;
+  gap: 0.45rem;
+  letter-spacing: -0.05em;
+}
+.brand img {
+  width: clamp(2rem, 3vw, 2.65rem);
+  filter: brightness(0) invert(1);
+}
+header .small-cta {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(14px);
+  border-color: #b9d1ff57;
+  background: #0c132856;
+}
+footer .links {
+  width: 100%;
+  gap: 0.3rem 1.65rem;
+  justify-content: flex-start;
+}
+footer .links a {
+  padding: 0.52rem 0;
+}
+a:focus-visible,
+summary:focus-visible,
+button:focus-visible {
+  outline-offset: 4px;
+}
+.blog::before,
+.story::before,
+.linux .hero::before {
+  height: min(62rem, 125svh);
+  mask-image: linear-gradient(black 15%, transparent 100%);
+  opacity: 1;
+  background:
+    url('../presets/stars.svg') center top / max(56rem, 100%) auto repeat-y,
+    radial-gradient(ellipse at 74% 12%, #215df354, transparent 45%),
+    radial-gradient(ellipse at 99% 22%, #9935ce49, transparent 42%),
+    radial-gradient(ellipse at 8% 36%, #2d8efe26, transparent 56%);
+}
+.blog.crew::before {
+  background-position: 28% 0;
+}
+.reading :is(h1, h2),
+.crew :is(h1, h2) {
+  text-wrap: balance;
+  letter-spacing: -0.05em;
+}
+.reading h1 {
+  line-height: 1.04;
+}
+.reading .lead,
+.plan-text p {
+  line-height: 1.52;
+  text-wrap: pretty;
+}
+em {
+  background-image: linear-gradient(106deg, var(--aqua), #80cfff 42%, var(--violet));
+}
+.blog .crew-teaser,
+.blog-paths .roadmap {
+  border-radius: 1.5rem;
+}
+.join-melotte .kit-actions {
+  gap: 0.86rem;
+}
+.ubuntu-hero img {
+  max-width: 100%;
+}
+.linux .fold,
+.linux figure {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  header nav.wrap {
+    height: 5rem;
+    gap: 0.6rem;
+  }
+  .brand {
+    gap: 0.35rem;
+  }
+  footer .links {
+    gap: 0.12rem 1.3rem;
+  }
+  .reading h1 {
+    font-size: clamp(2.06rem, 9.3vw, 3rem);
+  }
+  .reading .meta {
+    gap: 0.4rem 0.8rem;
+  }
+  .reading h2 {
+    line-height: 1.12;
+  }
+  .blog .crew-teaser,
+  .blog-paths .roadmap {
+    border-radius: 1.25rem;
+  }
+  .reading .plan-text blockquote {
+    margin-inline: 0;
+  }
+}
+@media (forced-colors: active) {
+  .brand img {
+    filter: none;
+  }
+  .blog::before,
+  .story::before,
+  .linux .hero::before {
+    display: none;
+  }
+}

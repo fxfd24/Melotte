@@ -1,0 +1,441 @@
+/* At full size the right hand side is the same coordinate system as the
+   tunnel opening. Keep this track in sync with columnSpace() and travel(). */
+@media (min-width: 780px) and (min-height: 491px) {
+  main,
+  .horizon {
+    width: 100%;
+    margin: 0;
+  }
+  .frame,
+  .horizon {
+    --spread: min(87vw, 1440px);
+    --edge: calc((100vw - var(--spread)) / 2);
+  }
+  .frame header {
+    width: var(--spread);
+    left: var(--edge);
+    top: clamp(16px, 3.8cqh, 48px);
+    gap: 12px;
+  }
+  .logo {
+    font-size: clamp(23px, 2.1vw, 30px);
+    gap: 10px;
+  }
+  .frame .logo svg {
+    width: 40px;
+    height: 40px;
+  }
+  .frame .lang,
+  .frame .names {
+    width: 46px;
+    height: 46px;
+    font-size: 15px;
+    min-height: 46px;
+  }
+  .frame .home {
+    --row: clamp(63px, 10.7cqh, 116px);
+    --gap: clamp(31px, 7cqh, 96px);
+    --title: min(8.13cqw, 13.55cqh, 144px);
+    --map-span: min(39cqw, 525px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 6cqh 0 0 var(--edge);
+  }
+  .frame .big {
+    position: relative;
+    text-align: left;
+    top: auto;
+    width: auto;
+  }
+  .frame .big h1,
+  html[lang='en'] .frame .big h1 {
+    font-size: var(--title);
+    line-height: 1;
+    letter-spacing: -0.06em;
+    font-weight: 690;
+    margin-left: -0.039em;
+  }
+  .frame .big p {
+    font-size: clamp(20px, min(2.06cqw, 3.37cqh), 36px);
+    line-height: 1.24;
+    letter-spacing: -0.032em;
+    margin-top: 1.42cqh;
+  }
+  .frame .routes {
+    position: relative;
+    inset: auto;
+    width: var(--map-span);
+    margin-top: var(--gap);
+  }
+  .frame .ask {
+    margin: 0 0 clamp(10px, 1.9cqh, 20px);
+  }
+  .frame .ask h2,
+  html[lang='en'] .frame .ask h2 {
+    font-size: clamp(24px, min(2.56cqw, 4.24cqh), 43px);
+    letter-spacing: -0.045em;
+    line-height: 1.15;
+  }
+  .frame .route {
+    gap: clamp(14px, 1.35cqw, 23px);
+    line-height: 1.23;
+    min-height: var(--row);
+    font-size: clamp(14px, min(1.25cqw, 2.16cqh), 19px);
+    padding: 1cqh 0;
+    color: #455777;
+    position: relative;
+  }
+  .route b {
+    font-size: 1.47em;
+    margin: 0 0 0.24em;
+    line-height: 1.12;
+  }
+  .frame .route .dot {
+    width: clamp(24px, min(2.6cqw, 4.08cqh), 41px);
+  }
+  .frame .route:last-child {
+    border-bottom: 1px solid #27456d30;
+  }
+  .frame .route svg {
+    font-size: 1.61em;
+    transition: transform 0.28s;
+  }
+  .frame .route:hover svg {
+    transform: translate(3px, -3px);
+  }
+  .frame .route:hover {
+    color: #243a6a;
+  }
+  .frame .gate.left,
+  .frame .gate.right {
+    width: var(--dia);
+    height: calc(var(--dia) * 0.72);
+    inset: var(--y) auto auto var(--x);
+    transform: translate(-50%, -50%) rotate(-30deg);
+  }
+  .frame .gate span {
+    font-size: clamp(15px, min(1.37cqw, 2.28cqh), 21px);
+    line-height: 1.1;
+    letter-spacing: -0.024em;
+    font-weight: 605;
+    padding: 0.64em 1.07em;
+    transform: rotate(30deg);
+    transition:
+      scale 0.3s ease,
+      box-shadow 0.3s ease;
+    background: #ffffffec;
+    box-shadow:
+      0 10px 24px #2b4a8830,
+      0 1px 5px #1523500a;
+  }
+  .frame .gate.left span {
+    inset: auto auto 4% 12%;
+  }
+  .frame .gate.right span {
+    inset: 6% 6% auto auto;
+  }
+  .frame:has(:is(.gate.left, .route[data-way='0']):is(:hover, :focus-visible)) .left span,
+  .frame:has(:is(.gate.right, .route[data-way='1']):is(:hover, :focus-visible)) .right span {
+    scale: 1.07;
+    box-shadow:
+      0 0 34px 3px #ffffffcc,
+      0 7px 25px #4865ac47;
+  }
+  .frame .gate:active span {
+    scale: 0.95;
+  }
+  .frame .gate:focus-visible {
+    outline-offset: 6px;
+  }
+  .frame .progress {
+    height: 36px;
+    inset: calc(10cqh + 7px) var(--edge) auto;
+    gap: 9px;
+  }
+  .frame .progress button {
+    min-height: 34px;
+  }
+  .frame .trip {
+    position: absolute;
+    inset: calc(10cqh + 45px) auto auto var(--edge);
+    height: fit-content;
+    font-size: clamp(15px, min(1.4cqw, 2.27cqh), 20px);
+  }
+  .enroute .stage {
+    width: var(--spread);
+    inset: 17% auto auto var(--edge);
+    height: 68%;
+    display: grid;
+    grid-template-columns: 45% 53.6%;
+    grid-template-rows: 100%;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .frame .enroute .stage .exhibit {
+    grid-column: 2;
+    grid-row: 1;
+    width: min(104%, 580px, 70cqh);
+    height: auto;
+    aspect-ratio: 1/2;
+    container-type: size;
+    --fs: min(4.16cqw, 2.1cqh);
+    pointer-events: none;
+    align-items: center;
+    justify-content: center;
+    justify-self: center;
+  }
+  .stage .exhibit > div:not(.glow) {
+    pointer-events: auto;
+  }
+  .stage .exhibit .compact {
+    height: auto;
+  }
+  .frame .enroute .stage .local .local-chat {
+    width: min(86cqw, 45.6cqh);
+  }
+  .frame .enroute .stage .local {
+    width: min(87cqw, 46cqh);
+  }
+  .stage .exhibit .glow {
+    inset: 21% -12%;
+    background: radial-gradient(ellipse, #06143866, transparent 71%);
+  }
+  .frame .stage .exhibit .player,
+  .frame .stage .exhibit .assistant {
+    max-width: none;
+  }
+  .frame .enroute .stage .words {
+    align-items: flex-start;
+    text-align: left;
+    height: auto;
+    justify-content: center;
+    align-self: center;
+    gap: 0;
+    grid-column: 1;
+    grid-row: 1;
+    padding: 0;
+    width: 100%;
+    text-wrap: balance;
+  }
+  .frame .stage .words .tag {
+    font-size: clamp(15px, min(1.48cqw, 2.3cqh), 24px);
+    margin-bottom: 2cqh;
+  }
+  .frame .stage .words h2 {
+    font-size: clamp(35px, min(4.68cqw, 8.5cqh), 76px);
+    font-weight: 660;
+    letter-spacing: -0.054em;
+    line-height: 1.036;
+  }
+  .frame .stage .words p {
+    font-size: clamp(16px, min(1.57cqw, 2.78cqh), 25px);
+    max-width: 23em;
+    letter-spacing: -0.017em;
+    line-height: 1.45;
+    margin: 2.7cqh 0 0;
+    color: #e2e8ff;
+  }
+  .frame .stage .routine-picker {
+    margin: 0 0 2cqh;
+    justify-content: start;
+    gap: 14px;
+    height: 47px;
+    font-size: 20px;
+  }
+  .frame .stage .routine-picker button {
+    width: 66px;
+    min-height: 42px;
+  }
+  .frame .chapters {
+    left: var(--edge);
+    width: min(41%, 486px);
+    bottom: clamp(22px, 6.8cqh, 110px);
+    height: clamp(46px, 7cqh, 66px);
+    font-size: clamp(16px, min(1.42cqw, 2.36cqh), 21px);
+    gap: clamp(9px, 1.38cqw, 22px);
+  }
+  .frame .chapters .later {
+    min-width: 43%;
+    transition: box-shadow 0.3s;
+  }
+  .frame .chapters .later:hover {
+    box-shadow: 0 0 32px #8cfaff27;
+  }
+  .frame .chapters .pause {
+    height: 100%;
+    width: auto;
+    min-width: 44px;
+  }
+  .frame .chapters .pause svg {
+    font-size: 1.25em;
+  }
+  .frame .end .choices .windows {
+    min-width: clamp(226px, 28cqh, 295px);
+    width: max-content;
+    max-width: 100%;
+    white-space: nowrap;
+    max-height: 70px;
+    padding: 0 2em;
+    font-size: clamp(16px, 2.2cqh, 22px);
+  }
+  .frame .end .choices p,
+  .frame .end .extras .see-future {
+    font-size: clamp(15px, 1.99cqh, 22px);
+  }
+  .frame .end .final-duo {
+    min-width: 322px;
+  }
+  .horizon .deep {
+    display: grid;
+    grid-template-columns: 51% 45%;
+    grid-template-rows: auto 1fr auto auto 1fr auto;
+    column-gap: 4%;
+    padding: 0 var(--edge) clamp(22px, 4vh, 61px);
+  }
+  .horizon-head {
+    grid-column: 1/3;
+    min-height: 72px;
+    padding-top: clamp(16px, 3.8svh, 48px);
+  }
+  .homeward {
+    font-size: 18px;
+  }
+  .horizon .rise {
+    grid-column: 1;
+    grid-row: 2/6;
+    height: 100%;
+    min-height: min(477px, 58vh);
+    min-width: 0;
+    container-type: inline-size;
+  }
+  .horizon .rise img {
+    min-width: 0;
+    width: min(177cqw, 144svh);
+    top: 50%;
+  }
+  .horizon .dust {
+    inset: -9% -106% -6% -21%;
+    mask-image: linear-gradient(90deg, black 10%, #0007 55%, transparent 89%);
+    opacity: 0.28;
+  }
+  .horizon .rise i {
+    width: min(119cqw, 96svh);
+    height: 17%;
+    max-width: none;
+    top: 52%;
+  }
+  .horizon .rise i + i {
+    height: 21%;
+    top: 49%;
+    width: min(130cqw, 101svh);
+  }
+  .horizon .rise i + i + i {
+    height: 12%;
+    width: min(122cqw, 94svh);
+    top: 54%;
+  }
+  .horizon .hcopy h2 {
+    font-size: clamp(40px, min(13.45cqw, 9.3svh), 98px);
+    text-shadow: 0 2px 22px #08082270;
+  }
+  .horizon .itinerary {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: end;
+    margin: 0 0 clamp(18px, 3svh, 40px);
+    gap: 0;
+    container-type: inline-size;
+  }
+  .horizon .itinerary summary {
+    gap: 17px;
+    padding: 1.8svh 0;
+    min-height: clamp(72px, 11svh, 124px);
+  }
+  .horizon .itinerary i:first-child {
+    width: clamp(40px, 10cqw, 64px);
+    font-size: clamp(20px, 5cqw, 31px);
+  }
+  .horizon .ports {
+    grid-column: 2;
+    grid-row: 4;
+    gap: 18px;
+    width: 100%;
+    container-type: inline-size;
+  }
+  .horizon .ports a {
+    width: calc(50% - 9px);
+    border-radius: 24px;
+    padding: 4cqw;
+  }
+  .horizon .ports a:hover {
+    border-color: #d6dfffaf;
+  }
+  .horizon .site-links {
+    grid-column: 1/3;
+    grid-row: 6;
+    margin-top: 16px;
+    justify-content: space-between;
+    border-top: 1px solid #ffffff25;
+    padding-top: 16px;
+  }
+}
+@media (min-width: 780px) and (min-height: 491px) and (max-height: 655px) {
+  .frame .home {
+    --gap: 4.7cqh;
+    --row: clamp(59px, 11.8cqh, 78px);
+  }
+  .frame header {
+    top: 12px;
+  }
+  .frame .progress {
+    top: 60px;
+  }
+  .frame .trip {
+    top: 85px;
+  }
+  .frame .chapters {
+    bottom: 4.8cqh;
+  }
+  .frame .enroute .stage .words h2 {
+    font-size: min(4.65cqw, 7.71cqh);
+  }
+  .frame .enroute .stage .words p {
+    margin-top: 2cqh;
+    font-size: clamp(15px, min(1.75cqw, 2.87cqh), 18px);
+  }
+  .frame .stage .routine-picker {
+    height: 38px;
+    margin-bottom: 1.4cqh;
+  }
+}
+@media (min-width: 780px) and (max-width: 985px) and (min-height: 491px) {
+  .frame .home {
+    --map-span: 38.2cqw;
+    --row: clamp(76px, 10.4cqh, 108px);
+  }
+  .frame .route {
+    gap: 12px;
+    font-size: 14px;
+  }
+  .frame .chapters {
+    width: 40%;
+    gap: 8px;
+  }
+  .frame .chapters .later {
+    padding-inline: 1.1em;
+  }
+  .frame .stage .words h2 {
+    font-size: 4.76cqw;
+  }
+  .frame .stage .words p {
+    font-size: clamp(16px, 2.01cqw, 19px);
+  }
+  .frame .chapters .stepcount {
+    margin-left: 3px;
+  }
+  .horizon .ports small {
+    font-size: 13px;
+  }
+}

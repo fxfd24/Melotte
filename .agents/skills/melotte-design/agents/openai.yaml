@@ -1,0 +1,5 @@
+interface:
+  display_name: "Дизайн Мелотт"
+  short_description: "Сохраняй стиль Атлейры и Айлби на сайте и в приложении"
+  brand_color: "#226AFF"
+  default_prompt: "Используй $melotte-design, чтобы сверить экран с правилами Мелотт и проверить его на ПК и телефоне."

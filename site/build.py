@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
+import atlas
 import galaxy
 from team import product_name, Team, PATH as TEAM_PATH, entries
 
@@ -104,12 +105,10 @@ def download(label="Скачать для Windows"):
 def write(url, title, description, main, page_class=""):
     base = "../" * url.count("/") or "./"
     target = (GIT + "/releases/latest/download/Atleyra-Linux-x86_64.tar.gz"
-              if url == "linux/" else SETUP)
+              if url == "linux/" else base + "?scene=download")
     name = OUT / url / "index.html"
     name.parent.mkdir(parents=True, exist_ok=True)
-    brand = f'<a class="brand" href="{base}"><img width="42" height="42" src="{base}assets/melotte.svg" alt="">Melotte</a>'
-    effects = (galaxy.head() + '<link rel="stylesheet" href="assets/home.css">') if page_class == "home" else ""
-    features = '<a href="#actions">Демо</a>' if page_class == "home" else f'<a href="{base}#features">Возможности</a>'
+    brand = f'<a class="brand" href="{base}"><img width="42" height="42" src="{base}assets/melotte.svg" alt="">Мелотт</a>'
     content = f'''<!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -123,30 +122,29 @@ def write(url, title, description, main, page_class=""):
 <meta property="og:image" content="{BASE}assets/{"ubuntu-23" if url == "linux/" else "hero-23"}.png">
 <meta property="og:site_name" content="Melotte">
 <link rel="icon" type="image/svg+xml" href="{base}assets/melotte.svg">
-<link rel="alternate" type="application/atom+xml" title="Блог Melotte" href="{base}feed.xml">
+<link rel="alternate" type="application/atom+xml" title="Блог Мелотт" href="{base}feed.xml">
 <link rel="stylesheet" href="{base}assets/site.css">
 <link rel="stylesheet" href="{base}assets/team.css">
-{effects}
+<link rel="stylesheet" href="{base}assets/brand.css">
 <script src="{base}assets/site.js" defer></script>
 </head><body class="{page_class}">
 <a href="#main" class="skip">Перейти к содержанию</a>
 <header><nav class="wrap">{brand}
-<div class="links">{features}<a href="{base}#models">Модели</a><a href="{base}blog/">Блог</a><a class="crew-link" href="{base}{TEAM_PATH}">Команда</a><a href="{GIT}">GitHub</a></div>
 <a class="small-cta" href="{target}">Скачать</a></nav></header>
 <main id="main">{main}</main>
 <footer class="wrap">{brand}<span>Windows и Ubuntu · x64</span><div class="links">
-<a href="{base}linux/">Ubuntu</a><a href="{base}blog/">Обновления</a><a href="{base}{TEAM_PATH}">Разработчики</a><a href="{base}feed.xml">Atom</a><a href="{GIT}/blob/main/THIRD_PARTY.md">Лицензии</a><a href="{GIT}/issues">Помощь</a><a href="{GIT}">GitHub</a></div></footer>
+<a href="{base}?scene=desktop">Атлейра</a><a href="{base}?scene=actions">Айлби</a><a href="{base}linux/">Ubuntu</a><a href="{base}blog/">Обновления</a><a href="{base}{TEAM_PATH}">Разработчики</a><a href="{base}feed.xml">Atom</a><a href="{GIT}/blob/main/THIRD_PARTY.md">Лицензии</a><a href="{GIT}/issues">Помощь</a><a href="{GIT}">GitHub</a></div></footer>
 </body></html>'''
     name.write_text(content, encoding="utf-8")
 
 
-def homepage(posts, presets):
-    template = (ROOT / "site" / "home.html").read_text(encoding="utf-8")
-    template = galaxy.fill(template, presets)
-    page = (template.replace("@DOWNLOAD@", download()).replace("@SETUP@", SETUP).replace("@EXE@", EXE)
-            .replace("@GIT@", GIT).replace("@LITE@", LITE).replace("@VERSION@", VERSION).replace("@ARTICLE@", article(posts[0]))
-            .replace("@RECENT@", post_links(posts[:1], "")).replace("@COUNT@", str(len(json.loads((ROOT / "models" / "catalog.json").read_text(encoding="utf-8"))))))
-    write("", "Atleyra для Windows и Ubuntu · Айлби от Melotte", "Общайся с Айлби, подбери локальную модель и поручай задачи в приложениях Windows. Бесплатно для Windows 10 и 11, есть лёгкая версия Lite.", page, "home")
+def homepage(posts):
+    files = f"{GIT}/releases/latest/download/"
+    links = {"git": GIT, "url": BASE, "version": VERSION, "setup": SETUP, "exe": EXE, "lite": LITE,
+             "ubuntu": files + "Atleyra-Linux-x86_64.tar.gz", "small": files + "Atleyra-Linux-Lite-x86_64.tar.gz",
+             "sums": files + "SHA256SUMS-Linux.txt", "windows_sums": files + "SHA256SUMS.txt",
+             "blog": article(posts[0])}
+    (OUT / "index.html").write_text(atlas.render(links), encoding="utf-8")
 
 
 def ubuntu():
@@ -156,13 +154,13 @@ def ubuntu():
             .replace("@SMALL@", files + "Atleyra-Linux-Lite-x86_64.tar.gz")
             .replace("@SUMS@", files + "SHA256SUMS-Linux.txt")
             .replace("@GIT@", GIT).replace("@VERSION@", VERSION))
-    write("linux/", "Atleyra для Ubuntu · Melotte",
+    write("linux/", "Атлейра для Ubuntu · Мелотт",
           "Скачать предварительную версию Atleyra для Ubuntu 24.04 x86_64. Чат с Айлби, виджеты и Lite.",
-          page, "home linux")
+          page, "linux")
 
 
 def developers(team):
-    write(TEAM_PATH, "Кто делает Melotte — команда и история изменений",
+    write(TEAM_PATH, "Кто делает Мелотт — команда и история изменений",
           "Разработчики Atleyra, их профили на GitHub и вклад в каждую версию. Версии для Windows и Ubuntu, планы для macOS.",
           team.landing(stamp), "blog crew")
     for login, person in team.people.items():
@@ -175,13 +173,13 @@ def developers(team):
 
 
 def blog(posts, team):
-    title = "Блог Melotte"
+    title = "Блог Мелотт"
     roadmap = (ROOT / "site" / "roadmap.html").read_text(encoding="utf-8")
     write("blog/smart-mode/", "Вечерние подсказки — в планах Atleyra",
           "Как Айлби сможет предлагать навыки для повторяющихся действий. Это идея для будущего релиза.", roadmap, "story")
-    write("blog/", title + " — обновления для Windows и Ubuntu", "Новые возможности, примеры команд и изменения в каждом выпуске Atleyra.",
-          f'''<div class="wrap reading"><div class="eyebrow">Журнал обновлений</div><h1>{title}</h1>
-          <p class="lead">Что нового в островке и как это попробовать.</p>
+    write("blog/", title + " — новости и планы команды", "Обновления приложений Мелотт, примеры и планы команды.",
+          f'''<div class="wrap reading"><div class="eyebrow">Журнал обновлений</div><h1>Блог <em>Мелотт</em></h1>
+          <p class="lead">Что мы уже выпустили и над чем работаем.</p>
           <div class="blog-paths">{team.teaser()}
           <a class="roadmap" href="smart-mode/"><span>В планах · Будущий релиз</span><strong>Что Айлби предложит в конце дня →</strong></a></div>
         <div class="posts">{post_links(posts, "../")}</div></div>''', "blog")
@@ -216,7 +214,7 @@ def blog(posts, team):
 
 def feed(posts, team):
     atom = ET.Element("feed", xmlns="http://www.w3.org/2005/Atom")
-    ET.SubElement(atom, "title").text = "Блог Melotte"
+    ET.SubElement(atom, "title").text = "Блог Мелотт"
     ET.SubElement(atom, "id").text = ORIGINAL + "blog/"
     ET.SubElement(atom, "link", href=BASE + "feed.xml", rel="self")
     ET.SubElement(atom, "link", href=BASE + "blog/")
@@ -295,15 +293,17 @@ def build():
     for post in posts:
         for part in post["highlights"]:
             published_assets.update([part["media"], part["media"] + ".png"])
-    html_source = (ROOT / "site" / "home.html").read_text(encoding="utf-8")
-    published_assets.update(re.findall(r'assets/([a-z0-9._-]+)', html_source))
+    published_assets.add("ubuntu-23.png")
     for folder in (ROOT / "site" / "static", ROOT / "docs"):
         for path in folder.iterdir():
+            if folder.name == "static" and path.suffix not in {".js", ".css", ".svg"} and path.name not in {"MadeWithSlint-logo-whitebg.png", "melotte.webp"}:
+                continue
             if folder.name == "docs" and path.name not in published_assets:
                 continue
             if path.suffix in {".png", ".gif", ".webp", ".svg", ".js", ".css"}:
                 shutil.copyfile(path, ASSETS / path.name)
-    homepage(posts, galaxy.package(OUT))
+    galaxy.package(OUT)
+    homepage(posts)
     ubuntu()
     blog(posts, team)
     developers(team)

@@ -1,4 +1,5 @@
 """Package the same offline presets used on the Melotte home page."""
+import atlas
 import json
 import re
 import zipfile
@@ -29,8 +30,9 @@ def unique(pairs):
 
 def registry(text=None):
     data = json.loads(read(REGISTRY) if text is None else text, object_pairs_hook=unique)
-    if set(data) != {"version", "worlds", "demos"} or data["version"] != 1:
+    if set(data) != {"version", "worlds", "demos", "atlas"} or data["version"] != 1:
         raise ValueError("Unknown version of the preset registry")
+    atlas.validate(data["atlas"])
     if set(data["worlds"]) & set(data["demos"]):
         raise ValueError("Each preset needs its own identifier")
     for key, entry in {**data["worlds"], **data["demos"]}.items():
@@ -71,7 +73,7 @@ def head(base="presets/"):
 SKY = '''<div class="ml-sky" aria-hidden="true"><i></i><i></i><i></i></div>
 <button type="button" class="ml-motion" data-ml-motion hidden>
   <svg aria-hidden="true" viewBox="0 0 24 24"><path class="ml-pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/><path class="ml-resume" d="M6 4l14 8-14 8z"/></svg>
-  <span>Остановить движение</span>
+  <span>Пауза</span>
 </button>'''
 
 
@@ -122,16 +124,17 @@ def gallery(data):
     return f'''<!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Пресеты Melotte · планеты и демо Atleyra</title>
+<title>Пресеты Мелотт · планеты и примеры Атлейры</title>
+<link rel="icon" type="image/svg+xml" href="melotte.svg">
 <meta name="color-scheme" content="dark">
 {head("")}<link rel="stylesheet" href="gallery.css">
 </head><body>{SKY}
 <main>
   <div class="kit-intro">
-    <strong>Melotte</strong>
-    <h1>Планеты и демо</h1>
-    <p>Прокрути страницу, чтобы увидеть все сцены. Для своего проекта возьми фрагмент с таким же именем из папки <code>fragments</code> в архиве.</p>
-    <a href="#clips">К примерам Atleyra ↓</a>
+    <a class="kit-mark" href="atlas.html"><img src="melotte.svg" alt="" width="40" height="38">Мелотт</a>
+    <h1>Библиотека сцен</h1>
+    <p>Две галактики, пять планет и живые примеры. В архиве карта открывается без сети. Отдельные сцены лежат в папке <code>fragments</code>.</p>
+    <div class="kit-links"><a href="atlas.html">Открыть карту ↗</a><a href="#clips">Примеры Атлейры ↓</a></div>
   </div>
   {planets}
   <div id="clips">{clips}</div>
@@ -142,7 +145,7 @@ def package(out):
     data = registry()
     dest = out / "presets"
     dest.mkdir(parents=True, exist_ok=True)
-    contents = {}
+    contents = atlas.package(data["atlas"])
     for name in (*CSS, *SCRIPTS, "planet.js", "surface.worker.js", "gallery.css", "stars.svg", "registry.json", "README.md", "AGENTS.md", "CLAUDE.md"):
         contents[name] = read(SOURCE / name).encode()
     contents["chat-sky.svg"] = read(HERE.parent / "shared" / "chat-sky.svg").encode()

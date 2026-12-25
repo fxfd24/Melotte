@@ -35,7 +35,7 @@
 .return-link{color:var(--aqua);font-size:1rem;min-height:2.5rem;width:fit-content;font-weight:560}
 .return-link:hover{text-decoration:underline;text-underline-offset:.35rem}
 .crew-intro h1{font-size:clamp(3rem,5.55vw,5.05rem);margin:1rem 0 1.25rem}
-.crew-intro .lead{max-width:36rem;text-wrap:pretty;line-height:1.55;color:#c9d8ee}
+
 .orbit-art{position:relative;display:grid;place-items:center;isolation:isolate;aspect-ratio:1.4}
 .orbit-art:before,.orbit-art:after{content:"";position:absolute;inset:28% -2%;border-radius:50%;
   border:1px solid #92c7ff52;transform:rotate(-18deg);z-index:-1}
@@ -132,7 +132,7 @@
   .crew-wrap{padding:2rem 0 4.5rem}
   .crew-intro{grid-template-columns:1fr 23%;margin-bottom:2.2rem}
   .crew-intro h1{font-size:clamp(2.5rem,7.25vw,3.5rem)}
-  .crew-intro .lead{font-size:1.12rem}
+
   .makers{gap:1rem;grid-template-columns:1fr}
   .maker{padding:1.65rem}
   .maker-top{gap:1.4rem}

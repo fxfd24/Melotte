@@ -11,7 +11,7 @@
     for (const button of buttons) {
       button.hidden = false;
       button.setAttribute('aria-pressed',String(!paused));
-      const label = paused ? 'Включить движение' : 'Остановить движение';
+      const label = paused ? 'Продолжить' : 'Пауза';
       button.title = label;
       button.setAttribute('aria-label',label);
       button.querySelector('span').textContent = label;

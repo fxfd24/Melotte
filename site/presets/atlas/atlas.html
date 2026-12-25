@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="ru" data-edition="@EDITION@"
+  ><head>
+    <meta charset="utf-8" /><meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <!--@HEAD@-->
+    <script>
+      (() => {
+        const doc = document.documentElement;
+        doc.classList.add('starting');
+        setTimeout(() => {
+          if (!doc.classList.contains('ready')) doc.classList.remove('starting');
+        }, 6400);
+        const params = new URLSearchParams(location.search);
+        // Resolve old bookmarks directly to a chapter or a current page.
+        if (doc.dataset.edition === 'site' && location.hash) {
+          const key = location.hash.slice(1);
+          const target = new Map([
+            ['blog', 'blog/'],
+            ['presets', 'presets/'],
+            ['stream', 'blog/2.0.0/'],
+          ]).get(key);
+          if (target) {
+            location.replace(target);
+            return;
+          }
+          const chapter = new Map([
+            ['start', 'desktop'],
+            ['island', 'desktop'],
+            ['features', 'tools'],
+            ['workspace', 'appearance'],
+            ['tour', 'actions'],
+            ['models', 'models'],
+            ['actions', 'actions'],
+            ['chat', 'voice'],
+            ['lite', 'download'],
+            ['help', 'download'],
+            ['player', 'player'],
+            ['mini-player', 'compact'],
+            ['appearance', 'appearance'],
+            ['skills', 'routines'],
+            ['melotte', 'names'],
+          ]).get(key);
+          if (chapter && !params.has('scene')) {
+            params.set('scene', chapter);
+            try {
+              history.replaceState(null, '', '?' + params.toString());
+            } catch {}
+          }
+        }
+        if (
+          navigator.connection?.saveData ||
+          params.has('scene') ||
+          params.has('p') ||
+          location.hash ||
+          params.get('intro') === '0' ||
+          matchMedia('(prefers-reduced-motion: reduce)').matches
+        )
+          return;
+        const reloading = performance.getEntriesByType?.('navigation')?.[0]?.type === 'reload';
+        try {
+          if (
+            !reloading &&
+            !['story', '1'].includes(params.get('intro')) &&
+            sessionStorage.getItem('melotte.map.intro') === 'seen'
+          )
+            return;
+        } catch {}
+        if (reloading && 'scrollRestoration' in history) history.scrollRestoration = 'manual';
+        const root = document.documentElement;
+        root.dataset.entry = 'forming';
+        // A failed script or image must never cover the page indefinitely.
+        setTimeout(() => root.removeAttribute('data-entry'), 5500);
+      })();
+    </script>
+    <link rel="stylesheet" href="@BASE@atlas.css" /><script defer src="@BASE@atlas.js"></script> </head
+  ><body>
+    <svg aria-hidden="true" style="position: absolute; width: 0; height: 0">
+      <defs>
+        <symbol id="mark" viewBox="0 0 46 44">
+          <path
+            d="M4 35 10 11 22 26 34 8 41 35"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="4"
+            stroke-linejoin="round"
+          />
+          <g fill="currentColor" stroke="none">
+            <circle cx="4" cy="35" r="4" />
+            <circle cx="10" cy="11" r="5" />
+            <circle cx="22" cy="26" r="4" />
+            <circle cx="34" cy="8" r="5" />
+            <circle cx="41" cy="35" r="4" />
+            <circle cx="20" cy="40" r="2" />
+            <circle cx="21" cy="7" r="2" />
+          </g>
+        </symbol>
+        <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14" /></symbol>
+        <symbol id="dwn" viewBox="0 0 24 24"><path d="M12 3v16m-7-7 7 7 7-7" /></symbol>
+        <symbol id="next" viewBox="0 0 24 24"><path d="M3 12h17M13 5l7 7-7 7" /></symbol>
+        <symbol id="win" viewBox="0 0 24 24">
+          <path
+            stroke="none"
+            fill="currentColor"
+            d="M1 1h10v10H1zm12 0h10v10H13zM1 13h10v10H1zm12 0h10v10H13z"
+          />
+        </symbol>
+        <symbol id="touch" viewBox="0 0 24 24">
+          <path
+            d="M5 10a6 6 0 1 1 10-1m-6 7V6.8a1.6 1.6 0 0 1 3.2 0V12l4.8.8q3 .6 2.5 3.5L18.3 22H10l-5.3-6q-1-2 1.2-2.6Z"
+          />
+        </symbol>
+        <symbol id="back" viewBox="0 0 24 24"><path d="M21 12H4m7-7-7 7 7 7" /></symbol>
+        <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></symbol>
+        <symbol id="pc" viewBox="0 0 24 24">
+          <rect x="2" y="3" width="20" height="14" rx="3" />
+          <path d="M7 21h10m-5-4v4" />
+        </symbol>
+        <symbol id="linux" viewBox="0 0 24 24">
+          <path d="M5 8a8 8 0 0 1 9-4m3 2a8 8 0 0 1 0 12m-3 2a8 8 0 0 1-9-4" stroke-width="2.7" />
+          <g fill="currentColor" stroke="none">
+            <circle cx="3" cy="12" r="2.35" />
+            <circle cx="17.5" cy="3" r="2.35" />
+            <circle cx="17.5" cy="21" r="2.35" />
+          </g>
+        </symbol>
+        <symbol id="phone" viewBox="0 0 24 24">
+          <rect x="5.8" y="1.8" width="12.4" height="20.4" rx="3" />
+          <path d="M11 18.5h2" />
+        </symbol>
+        <symbol id="wifi" viewBox="0 0 24 24">
+          <path d="M3 9Q12 1 21 9m-15 4q6-5 12 0m-9 4q3-3 6 0m-3 3h0M3 2 21 22" />
+        </symbol>
+        <symbol id="watch" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M12 7v5l3 2" />
+        </symbol>
+        <symbol id="motion" viewBox="0 0 24 24">
+          <path d="M3 12c4-14 14-14 18 0M3 12c4 14 14 14 18 0" transform="rotate(-35 12 12)" />
+          <circle cx="12" cy="12" r="2" />
+          <path d="M4 4l16 16" />
+        </symbol>
+        <symbol id="voice" viewBox="0 0 24 24">
+          <rect x="9" y="2" width="6" height="13" rx="3" />
+          <path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-3 0h6" />
+        </symbol>
+      </defs>
+    </svg>
+    <!--@BASIC@-->
+    <main id="main"
+      ><div class="frame"
+        ><canvas class="map-canvas" aria-hidden="true"></canvas>
+        <div class="first-light" aria-hidden="true">
+          <canvas class="stellar"></canvas>
+        </div>
+        <header
+          ><button class="logo" aria-label="Мелотт, к карте" data-at="0"
+            ><svg><use href="#mark" /></svg><span hidden>Мелотт</span></button
+          >
+          <button class="names" data-sheet="names" aria-haspopup="dialog" aria-label="История имён"
+            ><svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M12 19v-8m-2.2 0H12m-2.4 8h4.8" stroke-width="2.1" />
+              <path
+                d="M12 2.2q.4 2.88 3.2 3.25Q12.4 5.86 12 8.7q-.4-2.84-3.2-3.25Q11.6 5.08 12 2.2Z"
+                stroke="none"
+                fill="currentColor"
+              /></svg
+          ></button>
+          <button class="lang" aria-label="RU, русский язык. Переключить на английский" lang="ru"
+            >RU</button
+          ></header
+        >
+        <section class="home" aria-labelledby="map-title">
+          <div class="big"><h1 id="map-title">Мелотт</h1><p>Экосистема приложений</p></div>
+          <button class="gate left" data-way="0" aria-label="Залететь в галактику Атлейры"
+            ><span>Атлейра</span></button
+          >
+          <button class="gate right" data-way="1" aria-label="Залететь в галактику Айлби"
+            ><span>Айлби</span></button
+          >
+          <div class="routes"
+            ><div class="ask"><h2>Куда полетим?</h2></div>
+            <button class="route" data-way="0"
+              ><span class="dot"></span><span><b>Атлейра</b>Островок для Windows и Ubuntu</span
+              ><svg><use href="#arrow" /></svg
+            ></button>
+            <button class="route" data-way="1"
+              ><span class="dot"></span><span><b>Айлби</b>Личный ИИ-помощник в островке</span
+              ><svg><use href="#arrow" /></svg
+            ></button> </div
+        ></section>
+
+        <div class="enroute" inert aria-label="Обзор возможностей">
+          <div class="trip"
+            ><button data-at="0">Мелотт</button><span> / </span><b>Атлейра</b><span class="nested"> / </span
+            ><b class="nested">Айлби</b></div
+          >
+          <div class="progress" aria-label="Этапы полёта"></div>
+          <article class="stage" aria-label="Интерактивный пример">
+            <div class="exhibit"
+              ><div class="glow"></div
+              ><div class="desktop" hidden
+                ><div class="screen"
+                  ><div class="wall"></div
+                  ><button class="desk-island" aria-label="Сменить вид островка"
+                    ><i class="extra"></i><span>18:42</span><i class="pulse" aria-hidden="true"></i
+                    ><img class="face" alt="" src="@BASE@aylbi.png" /></button
+                  ><div class="dock" aria-hidden="true"
+                    ><svg aria-hidden="true"><use href="#win" /></svg><i></i><i></i><i></i><i></i></div></div
+                ><div class="hinge"></div><div class="underlay" aria-hidden="true"><i></i><i></i><i></i></div
+              ></div>
+              <div class="player" hidden>
+                <div class="isle"
+                  ><span class="cover"></span
+                  ><div><b class="track">Северное сияние</b><small>Орбита звука</small></div>
+                  <button class="prev" aria-label="Предыдущий трек"
+                    ><svg viewBox="0 0 24 24"><path d="m18 4-11 8 11 8Z M4 4h1v16H4Z" /></svg
+                  ></button>
+                  <button class="play" aria-label="Пауза в примере"
+                    ><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z" /></svg
+                  ></button>
+                  <button class="forward" aria-label="Следующий трек"
+                    ><svg viewBox="0 0 24 24"><path d="m6 4 11 8-11 8ZM19 4h1v16h-1Z" /></svg
+                  ></button> </div
+                ><div class="wave" aria-hidden="true"></div
+              ></div>
+              <div class="tools" hidden>
+                <div class="native-head">
+                  <button class="tool-fold" aria-expanded="true"
+                    ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg
+                  ></button>
+                  <b>09:46</b><span class="tool-date"></span>
+                  <span class="tool-battery"
+                    ><svg aria-hidden="true" viewBox="0 0 24 24" class="ink">
+                      <path d="m14 2-9 12h6l-1 8 9-12h-6Z" /></svg
+                    >74%</span
+                  >
+                  <button class="tool-pin" aria-pressed="false"
+                    ><svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M8 3h8v7l3 4v1H5v-1l3-4Zm4 12v6" /></svg
+                  ></button>
+                  <button class="tool-look"
+                    ><svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path
+                        d="m9 2-.7 2.8-2.2 1.3L3.4 5.4 1.2 9l2.2 2v2l-2.2 2 2.2 3.6 2.7-.7 2.2 1.3L9 22h6l.7-2.8 2.2-1.3 2.7.7 2.2-3.6-2.2-2v-2l2.2-2-2.2-3.6-2.7.7-2.2-1.3L15 2ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0"
+                      /></svg
+                  ></button>
+                  <img alt="" class="face" src="@BASE@aylbi.png" />
+                </div>
+                <div class="tool-body"></div>
+                <div class="loudness">
+                  <button class="tool-mute"
+                    ><svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M3 9h4l5-5v16l-5-5H3ZM16 8.5a5 5 0 0 1 0 7M19 5a9.5 9.5 0 0 1 0 14" /></svg
+                  ></button>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value="24"
+                    class="tool-level"
+                    style="--level: 24%"
+                  />
+                  <output>24%</output>
+                </div>
+                <div class="tabs"
+                  ><button data-widget="player"
+                    ><svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path
+                        d="M9 17V6L21 3v12M9 10l12-3M9 17.5c0 3.5-7 4-7 .5s7-4.1 7-.5Zm12-2c0 3.5-7 4-7 .5s7-4.1 7-.5Z"
+                      /></svg
+                    ><span></span></button
+                  ><button data-widget="time"
+                    ><svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path
+                        d="M9 2h6m-3 0v3m6 2 2.5-2.5M20 13a8 8 0 1 1-16 0 8 8 0 1 1 16 0Zm-8 .5 2.5-4"
+                      /></svg
+                    ><span></span></button
+                  ><button data-widget="files"
+                    ><svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path
+                        d="M2 7V5a1 1 0 0 1 1-1h6l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7Zm0 3h20"
+                      /></svg
+                    ><span></span></button
+                  ><button data-widget="system"
+                    ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4.5 18 2.8-9H22" /></svg
+                    ><span></span></button
+                ></div>
+              </div>
+              <div class="appearance" hidden data-view="settings">
+                <div class="prefs">
+                  <div class="prefs-head">
+                    <button class="prefs-fold" aria-expanded="true" aria-controls="prefs-form"
+                      ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg
+                    ></button>
+                    <time class="prefs-now"></time><span class="prefs-date"></span>
+                    <span class="prefs-battery"
+                      ><svg aria-hidden="true" viewBox="0 0 24 24" class="ink">
+                        <path d="m14 2-9 12h6l-1 8 9-12h-6Z" /></svg
+                      >80%</span
+                    >
+                    <button class="prefs-pin" aria-pressed="false"
+                      ><svg aria-hidden="true" viewBox="0 0 24 24">
+                        <path d="M8 3h8v7l3 4v1H5v-1l3-4Zm4 12v6" /></svg
+                    ></button>
+                  </div>
+                  <div class="prefs-title">
+                    <strong></strong>
+                    <div class="swatches"
+                      ><button
+                        ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></svg></button
+                      ><button
+                        ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></svg></button
+                      ><button
+                        ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></svg></button
+                      ><button
+                        ><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></svg></button
+                    ></div>
+                  </div>
+                  <div class="prefs-main" id="prefs-form">
+                    <div class="prefs-panel">
+                      <div class="prefs-size"
+                        ><span></span><button>85%</button><button>100%</button><button>115%</button></div
+                      >
+                      <div class="prefs-dock"><span></span><button></button><button></button></div>
+                    </div>
+                    <div class="prefs-grid"
+                      ><button role="switch" aria-checked="true"><span></span><i></i></button
+                      ><button role="switch" aria-checked="true"><span></span><i></i></button
+                      ><button role="switch" aria-checked="true"><span></span><i></i></button
+                      ><button role="switch" aria-checked="true"><span></span><i></i></button
+                      ><button role="switch" aria-checked="true"><span></span><i></i></button
+                      ><button role="switch" aria-checked="true"><span></span><i></i></button
+                    ></div>
+                  </div>
+                </div>
+              </div>
+              <div class="compact" hidden
+                ><div class="music-short"
+                  ><div class="groove"><i></i></div
+                  ><div class="song"><b>Северное сияние</b><small>Орбита звука</small></div></div
+                >
+                <button class="demo-link rewind">Ещё раз ⟳</button></div
+              >
+              <div class="release panel" hidden
+                ><div class="update-sky"><img src="@BASE@pleiades.webp" alt="" /><b>2.3.0</b></div
+                ><div class="notes"
+                  ><b>Первый выпуск для Ubuntu</b><p>В Windows после обновления останутся твои чаты и модели.</p
+                  ><button class="demo-link changelog"
+                    >История версии <svg aria-hidden="true"><use href="#arrow" /></svg></button></div
+              ></div>
+              <div class="execute" hidden
+                ><div class="mockpc">
+                  <div class="ed"
+                    ><div
+                      ><svg aria-hidden="true"><use href="#pc" /></svg> Блокнот<span>×</span></div
+                    ><p>План на завтра</p><p class="inserted"></p><i class="caret"></i
+                  ></div>
+                  <div class="agent-task"
+                    ><div class="agentline"
+                      ><img class="face" alt="" src="@BASE@aylbi.png" /><b>Айлби</b><span>Действия</span></div
+                    ><div class="running">Запиши «Встреча в 10»</div></div
+                  >
+                  <svg class="cursor" viewBox="0 0 34 36" aria-hidden="true">
+                    <path
+                      d="M3 3 14.2 31 18.4 18.3 31 14Z"
+                      fill="#14132c"
+                      stroke="white"
+                      stroke-width="2.7"
+                      stroke-linejoin="round"
+                    /></svg></div
+                ><button class="demo-link actiongo"
+                  >Демонстрация <svg aria-hidden="true"><use href="#next" /></svg></button
+              ></div>
+              <div class="assistant" hidden>
+                <div class="ask-demo"><span>18:42</span><img class="face" alt="" src="@BASE@aylbi.png" /></div>
+                <div class="bubble dictation" aria-hidden="true">
+                  <i class="mic-light"
+                    ><svg><use href="#voice" /></svg
+                  ></i>
+                  <div class="voice-track"><div class="speech"></div><div class="speech-wave"></div></div>
+                </div>
+                <div class="answer-row">
+                  <div class="thinking" aria-hidden="true"><i></i><i></i><i></i><span></span></div>
+                  <div class="answer" aria-hidden="true"><span></span></div>
+                </div>
+                <div class="after-voice">
+                  <button class="approve"></button>
+                  <button class="repeat-voice" aria-label="Повторить пример"
+                    ><svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M4.2 11A8 8 0 1 1 6 17M4 5v6h6" /></svg
+                  ></button>
+                </div>
+                <span class="voice-description"></span>
+              </div>
+              <div class="brains" hidden>
+                <div class="profile">
+                  <div class="orb-core"
+                    ><i></i><i></i><i></i><img class="face" alt="" src="@BASE@aylbi.png"
+                  /></div>
+                  <div class="profile-memory">
+                    <div class="spec"></div>
+                    <div class="hardware" role="group"><button></button><button></button><button></button></div>
+                  </div>
+                </div>
+                <div class="fit-list">
+                  <div class="fit-selector" aria-hidden="true"></div>
+                  <button class="match"
+                    ><b>Qwen 3.5 · 2B</b><svg aria-hidden="true" viewBox="0 0 24 24"><path /></svg
+                  ></button>
+                  <button class="match"
+                    ><b>Qwen 3.5 · 4B</b><svg aria-hidden="true" viewBox="0 0 24 24"><path /></svg
+                  ></button>
+                  <button class="match"
+                    ><b>Qwen 3.5 · 9B</b><svg aria-hidden="true" viewBox="0 0 24 24"><path /></svg
+                  ></button>
+                </div>
+                <span class="voice-description recommendation" role="status"></span>
+              </div>
+              <div class="local" data-turn="receive" hidden>
+                <div class="local-chat panel">
+                  <div class="agentline"
+                    ><img class="face" alt="" src="@BASE@aylbi.png" /><b>Айлби</b
+                    ><span class="offline-info"
+                      ><svg aria-hidden="true"><use href="#wifi" /></svg>Без интернета</span
+                    ></div
+                  >
+                  <div class="task-window">
+                    <div class="infer">
+                      <div class="bubble"
+                        >Разложи по дням и запиши в Блокнот. В пятницу Лена сдаёт макет, в среду Олег пришлёт
+                        смету, в четверг Ира покажет демо.</div
+                      >
+                      <div class="work-start">
+                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                          <rect x="3.7" y="3.7" width="16.6" height="16.6" rx="4" />
+                          <path d="M8 1v3m8-3v3M8 20v3m8-3v3M1 8h3m-3 8h3M20 8h3m-3 8h3" />
+                          <rect x="8" y="8" width="8" height="8" rx="2" />
+                        </svg>
+                        <div><b></b><small></small></div>
+                        <i></i>
+                      </div>
+                      <div class="completion">
+                        <div class="stats"><b>Qwen 3.5 · 4B</b><span class="rate"></span></div>
+                        <div class="day-plan"></div>
+                      </div>
+                    </div>
+                    <div class="saved-offline">
+                      <div class="notebook">
+                        <div class="notepad-bar">
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="4" y="4" width="16" height="17" rx="2" />
+                            <path d="M8 2v4m4-4v4m4-4v4M8 10h8m-8 4h8m-8 4h4" />
+                          </svg>
+                          <b>Блокнот</b><i></i>
+                        </div>
+                        <div class="paper"><b>План на неделю</b><div class="written"></div></div>
+                      </div>
+                      <button class="replay-note"></button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="habits" hidden>
+                <div class="skills" id="music-example">
+                  <div class="skillcard panel" data-routine="offer">
+                    <div class="agentline"
+                      ><img class="face" alt="" src="@BASE@aylbi.png" /><b>Айлби</b
+                      ><span class="in-progress">В разработке</span></div
+                    >
+                    <div class="routine">
+                      <div class="code-song" aria-hidden="true">
+                        <div class="snippet">
+                          <div class="activity-strip">
+                            <svg viewBox="0 0 16 16"><path d="M5 4h6l3 3v7H5zM11 4v3h3M3 11H2V1h7v1" /></svg>
+                            <svg viewBox="0 0 16 16">
+                              <circle cx="9.5" cy="6.5" r="4.6" />
+                              <path d="m6 10-4 4" />
+                            </svg>
+                            <svg viewBox="0 0 16 16">
+                              <circle cx="4" cy="3" r="1.6" />
+                              <circle cx="4" cy="13" r="1.6" />
+                              <circle cx="12" cy="5" r="1.6" />
+                              <path d="M4 5v6M12 7c0 3-8 1-8 4" />
+                            </svg>
+                          </div>
+                          <div class="code-page">
+                            <code class="editor-source"
+                              ><span><i>const</i> app = <em>{</em></span
+                              ><span> theme: <b>'sky'</b>,</span><span> scale: <u>0.85</u></span
+                              ><span><em>}</em></span></code
+                            >
+                            <code class="editor-source" hidden
+                              ><span><i>const</i> star = <em>{</em></span
+                              ><span> id: <u>22</u>,</span><span> hue: <b>'#7af'</b></span
+                              ><span><em>}</em></span></code
+                            >
+                          </div>
+                        </div>
+                        <div class="skill-link"
+                          ><svg viewBox="0 0 40 14"><path d="M1 7h35m-6-5 6 5-6 5" /></svg><i></i
+                        ></div>
+                        <div class="quiet-playlist">
+                          <div class="calm-cover"
+                            ><div class="calm-meter"><i></i><i></i><i></i><i></i><i></i></div
+                          ></div>
+                        </div>
+                      </div>
+                      <p class="routine-note" aria-live="polite" aria-atomic="true"></p>
+                    </div>
+                    <div class="routine-actions"
+                      ><button class="leave-example"></button><button class="run-example"></button
+                    ></div>
+                  </div>
+                </div>
+                <div class="gaming" id="play-example" hidden>
+                  <div class="game-card panel" data-game="offer">
+                    <div class="agentline"
+                      ><img class="face" alt="" src="@BASE@aylbi.png" /><b>Айлби</b
+                      ><span class="in-progress">В разработке</span></div
+                    >
+                    <div class="game-settings">
+                      <div class="game-gpu">
+                        <svg viewBox="0 0 112 57" aria-hidden="true">
+                          <defs>
+                            <linearGradient id="gpu-scale">
+                              <stop stop-color="#8571fb" />
+                              <stop offset=".46" stop-color="#70bcff" />
+                              <stop offset="1" stop-color="#80f6d5" />
+                            </linearGradient>
+                          </defs>
+                          <path class="power-path" d="M9 53 A47 47 0 0 1 103 53" pathLength="100" />
+                          <path
+                            class="power-fill"
+                            d="M9 53 A47 47 0 0 1 103 53"
+                            pathLength="100"
+                            stroke="url(#gpu-scale)"
+                          />
+                          <path
+                            d="M21 53 A35 35 0 0 1 91 53"
+                            pathLength="100"
+                            stroke-dasharray=".46 9.49"
+                            stroke-width="3.3"
+                            stroke="#dedcff91"
+                          />
+                          <g class="needle">
+                            <path d="M52.4 50 56 16 59.6 50Z" fill="#f3f8ff" stroke="none" />
+                            <circle cx="56" cy="50" r="5.1" fill="#e1fff7" stroke="none" />
+                          </g>
+                        </svg>
+                        <div>GPU <b></b></div>
+                      </div>
+                      <div class="tray-apps">
+                        <div class="tray-item" role="img"
+                          ><svg aria-hidden="true" viewBox="0 0 24 24">
+                            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg
+                          ><span></span><i></i
+                        ></div>
+                        <div class="tray-item" role="img"
+                          ><svg aria-hidden="true" viewBox="0 0 24 24">
+                            <path d="M6 17a4 4 0 0 1-.7-7.9A6.4 6.4 0 0 1 18 10a3.6 3.6 0 0 1 0 7.2H6Z" />
+                            <path d="m9 12 3-3 3 3m-3-3v11" /></svg
+                          ><span></span><i></i
+                        ></div>
+                      </div>
+                    </div>
+                    <p class="game-note" aria-live="polite" aria-atomic="true"></p>
+                    <div class="routine-actions"
+                      ><button class="game-back"></button><button class="game-go"></button
+                    ></div>
+                  </div>
+                </div>
+                <div class="habit-guide" aria-hidden="true"
+                  ><svg class="demo-pointer" hidden viewBox="0 0 34 36" aria-hidden="true">
+                    <path
+                      d="M3 3 14.2 31 18.4 18.3 31 14Z"
+                      fill="#14132c"
+                      stroke="white"
+                      stroke-width="2.7"
+                      stroke-linejoin="round"
+                    /></svg
+                  ><i hidden></i
+                ></div>
+              </div> </div
+            ><div class="words"
+              ><div class="tag"></div>
+              <div class="routine-picker" hidden role="group">
+                <button type="button" aria-controls="music-example"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M8 16V6l12-3v12M8 10l12-3" />
+                    <ellipse cx="5" cy="17.5" rx="3" ry="2.5" />
+                    <ellipse cx="17" cy="15.5" rx="3" ry="2.5" /></svg
+                ></button>
+                <button type="button" aria-controls="play-example"
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M7.5 5.5h9c2.54 0 3.64 1.94 4.12 4.4l1.07 6.03c.54 3.32-2.45 4.42-4.28 2.63l-2.68-2.67H9.27l-2.68 2.67c-1.83 1.79-4.82.69-4.28-2.63L3.38 9.9C3.86 7.44 4.96 5.5 7.5 5.5ZM5.8 11h4m-2-2v4"
+                    />
+                    <path d="M15.2 11.84h.1m2.28-2.44h.1" stroke-width="2.55" /></svg
+                ></button>
+              </div>
+              <h2 tabindex="-1"></h2><p></p></div
+          ></article>
+          <div class="chapters" aria-label="Навигация по этапам"
+            ><button class="earlier" aria-label="Предыдущий этап"
+              ><svg aria-hidden="true"><use href="#back" /></svg></button
+            ><span class="stepcount"></span
+            ><button class="pause" aria-label="Пауза анимации"
+              ><svg viewBox="0 0 24 24"><path d="M8.5 6v12m7-12v12" stroke-width="3" /></svg></button
+            ><button class="later"
+              ><span>Дальше</span><svg aria-hidden="true"><use href="#next" /></svg></button
+          ></div>
+        </div>
+        <section class="end" aria-labelledby="final-name" inert>
+          <div class="final-duo">
+            <div class="final-caption"><h2 id="final-name"></h2><p></p></div>
+            <div class="final-art" aria-hidden="true">
+              <div class="sky-trails"><i></i><i></i><i></i></div>
+              <svg class="sparks" viewBox="0 0 360 200">
+                <g fill="currentColor" stroke="none">
+                  <path d="M56 19Q56 28 65 28Q56 28 56 37Q56 28 47 28Q56 28 56 19Z" />
+                  <path d="M294 159Q294 166 301 166Q294 166 294 173Q294 166 287 166Q294 166 294 159Z" />
+                  <path d="M313 57Q313 62 318 62Q313 62 313 67Q313 62 308 62Q313 62 313 57Z" />
+                  <circle cx="87" cy="147" r="2" />
+                  <circle cx="103" cy="24" r="1.5" />
+                  <circle cx="290" cy="40" r="2" />
+                </g>
+              </svg>
+            </div>
+            <div class="final-friend"><img class="face" alt="" src="@BASE@aylbi.png" /></div>
+            <button class="final-island" type="button" data-face="player">
+              <span class="arr-clock"
+                ><svg aria-hidden="true"><use href="#watch" /></svg><b>18:42</b></span
+              >
+              <span class="arr-song"
+                ><i class="album-art"></i><span><b>Северное сияние</b><small>Орбита звука</small></span></span
+              >
+              <span class="arr-time"><i></i><b>24:59</b></span>
+              <span class="arr-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            </button>
+            <div class="companion"><h3></h3><p></p></div>
+          </div>
+          <div class="choices">
+            <p>Windows 10 / 11 · Ubuntu 24.04</p>
+            <button class="windows" data-sheet="download" aria-haspopup="dialog"
+              ><svg aria-hidden="true" viewBox="0 0 24 24">
+                <path class="fall" d="M12 2.8v12.3M7 10.4l5 5 5-5" />
+                <path d="M3.3 14.8v3a2.6 2.6 0 0 0 2.6 2.6h12.2a2.6 2.6 0 0 0 2.6-2.6v-3" /></svg
+              >Выбрать версию</button
+            >
+            <div class="extras"><!--@NEXTSTOP@--></div>
+          </div>
+        </section>
+        <div class="note" role="status" hidden></div></div></main
+    ><section class="horizon" id="future" aria-labelledby="future-heading">
+      <div class="deep">
+        <div class="horizon-head"
+          ><button class="homeward" data-at="0"
+            ><svg><use href="#back" /></svg>К карте</button
+          ><button class="lang" aria-label="RU, русский язык. Переключить на английский" lang="ru"
+            >RU</button
+          ></div
+        >
+        <div class="rise"
+          ><div class="dust"></div><img src="@BASE@umbra.webp" alt="" /><i></i><i></i><i></i>
+          <div class="hcopy"
+            ><h2 tabindex="-1" id="future-heading">Будущие<br />станции</h2></div
+          ></div
+        >
+        <div class="itinerary">
+          <details
+            ><summary
+              ><i
+                ><svg><use href="#pc" /></svg></i
+              ><span>Атлейра для Mac<small>Версия для macOS в планах</small></span
+              ><i class="cross"></i></summary
+            ><p
+              >Хотим перенести островок на Mac. Начнём с чата и компактного режима «Айлби». Сборки для
+              скачивания пока нет.</p
+            ></details
+          >
+          <details
+            ><summary
+              ><i
+                ><svg><use href="#phone" /></svg></i
+              ><span>Плеяри<small>Мобильное приложение в планах</small></span
+              ><i class="cross"></i></summary
+            ><p
+              >Так называется будущее мобильное приложение Мелотт. Сейчас мы собираем идеи для первой версии. О
+              дате выхода расскажем в блоге.</p
+            ></details
+          >
+          <details
+            ><summary
+              ><i
+                ><svg><use href="#watch" /></svg></i
+              ><span>Вечерний обзор<small>Идея для личного помощника</small></span
+              ><i class="cross"></i></summary
+            ><p
+              >Например, в конце дня Айлби мог бы предложить объединить привычные действия в один навык. Что
+              запомнить, решаешь ты.
+              <!--@ROADMAP@--></p
+            ></details
+          >
+        </div>
+        <!--@PORTS@-->
+        <!--@BOTTOMLINKS@-->
+      </div>
+    </section>
+    <img hidden src="@BASE@alpine.png" alt="" />
+    <dialog aria-labelledby="sheetTitle"
+      ><div class="sheet"
+        ><div class="rail"></div
+        ><button class="dismiss" aria-label="Закрыть"
+          ><svg aria-hidden="true"><use href="#close" /></svg></button
+        ><h2 id="sheetTitle"></h2><div class="sheetBody"></div></div
+    ></dialog>
+    <!--@INSTALL@-->
+  </body></html
+>

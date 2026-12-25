@@ -14,7 +14,10 @@ GUIDES = {
     "DESIGN.md": ("Дизайн", "Покажи основной экран, ошибку и состояние без анимации."),
     "SECURITY.md": ("Безопасность", "Назови данные, необходимые разрешения и поведение при отказе."),
 }
-HANDOFF = ("CONCEPT.md", "AGENTS.md", "CLAUDE.md", *GUIDES, "CONTRIBUTING.md",
+DESIGN_SKILL = ".agents/skills/melotte-design/SKILL.md"
+DESIGN_INTERFACE = ".agents/skills/melotte-design/agents/openai.yaml"
+HANDOFF = ("CONCEPT.md", "AGENTS.md", "CLAUDE.md", *GUIDES, "BRAND.md", DESIGN_SKILL,
+           DESIGN_INTERFACE, "CONTRIBUTING.md",
            "MANUAL_REVIEW.md", "shared/CONTRACTS.md",
            "linux/README.md", "linux/AGENTS.md", "linux/CLAUDE.md", "linux/PARITY.md",
            "linux/docs/PR.md", "linux/docs/adr/0001-rust.md", "macos/README.md", "shared/README.md", "shared/scenarios.json",
@@ -75,7 +78,7 @@ def bundle(target, images):
             info = zipfile.ZipInfo(name)
             info.create_system = 3
             info.external_attr = 0o100644 << 16
-            if name.endswith((".md", ".json")):
+            if name.endswith((".md", ".json", ".yaml")):
                 payload = payload.replace(b"\r\n", b"\n")
                 info.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(info, payload)
@@ -85,10 +88,22 @@ def bundle(target, images):
 def check():
     if any(read(p).read_text("utf-8").strip() != "@AGENTS.md" for p in HANDOFF if Path(p).name == "CLAUDE.md"):
         raise ValueError("CLAUDE.md must import the shared AGENTS.md")
+    interface = read(DESIGN_INTERFACE).read_text("utf-8").splitlines()
+    fields = ("display_name", "short_description", "brand_color", "default_prompt")
+    if (len(interface) != 5 or interface[0] != "interface:" or "$melotte-design" not in interface[-1]
+            or any(not re.fullmatch(r'  ' + field + r': "[^"]+"', line)
+                   for field, line in zip(fields, interface[1:]))):
+        raise ValueError("The design skill must have a standalone interface without dependencies")
     images = {name: set() for name in GUIDES}
     local_links = set()
     for name in ("README.md", *(p for p in HANDOFF if p.endswith(".md") and Path(p).name != "CLAUDE.md")):
         text = read(name).read_text("utf-8")
+        if name == DESIGN_SKILL:
+            front, separator, body = text.partition("\n---\n")
+            if (not separator or not front.startswith("---\nname: melotte-design\ndescription: ")
+                    or "TODO" in text or not front.split("description: ", 1)[1].strip()):
+                raise ValueError("Check melotte-design skill description")
+            text = body.lstrip()
         if name not in ("README.md", "models/README.md") and not (text.startswith("# ") and "\n## " in text):
             raise ValueError(f"Missing title or sections in {name}")
         links = {a or b for a, b in LINK.findall(text)}
@@ -100,6 +115,8 @@ def check():
                 required.add("CONCEPT.md")
             if name == "README.md":
                 required.add("AGENTS.md")
+            if name in ("README.md", "AGENTS.md"):
+                required.update({"BRAND.md", DESIGN_SKILL})
             if required - links:
                 raise ValueError(f"{name} must link to {sorted(required - links)}")
         for link in links:
@@ -137,13 +154,15 @@ def git(*args):
 
 def export(folder, images):
     """Write committed bytes to a fresh directory. No cloning, signing or publishing."""
-    inputs = ["tools/guides.py", "CLAUDE.md", "AGENTS.md", *GUIDES, *sorted(set.union(*images.values()))]
+    inputs = ["tools/guides.py", "CLAUDE.md", "AGENTS.md", "BRAND.md", DESIGN_SKILL, DESIGN_INTERFACE,
+              *GUIDES, *sorted(set.union(*images.values()))]
     if git("status", "--porcelain", "--", *inputs):
         raise ValueError("Commit guide and artwork changes before exporting")
     folder.mkdir(parents=True, exist_ok=False)
     for name, (title, focus) in GUIDES.items():
         assets = [name, "CLAUDE.md", *sorted(images[name])]
-        rev = git("log", "-1", "--format=%H", "--", "tools/guides.py", "AGENTS.md", *assets).decode().strip()
+        sources = [*assets, "tools/guides.py", "AGENTS.md", "BRAND.md", DESIGN_SKILL, DESIGN_INTERFACE]
+        rev = git("log", "-1", "--format=%H", "--", *sources).decode().strip()
         origin = "https://github.com/fxfd24/Melotte"
         instructions = f"{origin}/blob/{rev}/AGENTS.md"
         dest = folder / ("Melotte-" + Path(name).stem.title())
@@ -156,6 +175,7 @@ def export(folder, images):
             f"Эта копия правил соответствует [коммиту {rev[:8]} в Melotte]({origin}/commit/{rev}). "
             "Пути к исходникам указаны от корня Melotte. Предложения можно обсуждать в отдельной ветке. "
             "Принятые изменения внеси в основной проект и обнови копию после проверки.\n\n"
+            f"[Бренд]({origin}/blob/{rev}/BRAND.md) · [Навык для ИИ]({origin}/blob/{rev}/{DESIGN_SKILL}) · "
             f"[Все правила для агентов]({instructions}) · [Проект Melotte]({origin})\n",
             encoding="utf-8", newline="\n")
         (dest / "AGENTS.md").write_text(

@@ -1,23 +1,162 @@
-*{box-sizing:border-box}
-html{background:#070c1e;color:#eff4ff;font:100%/1.5 "Segoe UI Variable","Segoe UI",sans-serif;color-scheme:dark}
-body{margin:0;isolation:isolate;overflow-wrap:anywhere}
-main{width:min(90%,70rem);margin-inline:auto}
-a{color:#a1faff;text-underline-offset:.25em}
-a:focus-visible{outline:2px solid currentColor;outline-offset:4px}
-h1,h2{font-weight:620;letter-spacing:-.045em;line-height:1.04;text-wrap:balance;margin:.27em 0}
-h1{font-size:clamp(2.6rem,6.6vw,5.8rem)}
-h2{font-size:clamp(2.1rem,3.8vw,3.55rem)}
-p{color:#c6d6f1;font-size:1.13rem;max-width:38rem;text-wrap:pretty}
-code,.kit-intro strong{font-size:1rem;color:#97f2fc}
-.kit-intro{padding:clamp(3rem,8vw,7.5rem) 0 1rem}
-.kit-world,.kit-clip{display:grid;grid-template-columns:1fr 1.65fr;align-items:center;gap:6%}
-.kit-world{position:relative;isolation:isolate;min-height:clamp(26rem,46vw,37rem);--world-size:min(49rem,70vw);--world-x:67%}
-.kit-world>:last-child{grid-column:1}
-.kit-world:has([data-ml-world="cinder"]),.kit-world:has([data-ml-world="glacier"]),.kit-world:has([data-ml-world="umbra"]){--world-size:min(62rem,91vw)}
-.kit-clip{padding:5.5rem 0;border-top:1px solid #aac2fc38}
-body{overflow-x:clip}
-@media (max-width:800px){
-  .kit-clip,.kit-world{grid-template-columns:minmax(0,1fr);gap:1rem;padding:3rem 0}
-  .kit-world{min-height:calc(68vw + 10rem);align-items:end;text-align:center}
-  .kit-world .ml-world{--world-size:105vw;--world-x:50%;--world-y:34%}
+* {
+  box-sizing: border-box;
+}
+html {
+  overflow-x: clip;
+  background: #070c1e;
+  color: #eff4ff;
+  font:
+    100%/1.5 'Segoe UI Variable',
+    'Segoe UI',
+    sans-serif;
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  isolation: isolate;
+  overflow-wrap: anywhere;
+}
+main {
+  width: min(90%, 70rem);
+  margin-inline: auto;
+}
+a {
+  color: #a1faff;
+  text-underline-offset: 0.25em;
+}
+a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+h1,
+h2 {
+  font-weight: 620;
+  letter-spacing: -0.045em;
+  line-height: 1.04;
+  text-wrap: balance;
+  margin: 0.27em 0;
+}
+h1 {
+  font-size: clamp(2.6rem, 6.6vw, 5.8rem);
+}
+h2 {
+  font-size: clamp(2.1rem, 3.8vw, 3.55rem);
+}
+p {
+  color: #c6d6f1;
+  font-size: 1.13rem;
+  max-width: 38rem;
+  text-wrap: pretty;
+}
+code,
+.kit-intro strong {
+  font-size: 1rem;
+  color: #97f2fc;
+}
+.kit-intro {
+  padding: clamp(3rem, 8vw, 7.5rem) 0 1rem;
+}
+.kit-world,
+.kit-clip {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr;
+  align-items: center;
+  gap: 6%;
+}
+.kit-world {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(26rem, 46vw, 37rem);
+  --world-size: min(49rem, 70vw);
+  --world-x: 67%;
+}
+.kit-world > :last-child {
+  grid-column: 1;
+}
+.kit-world:has([data-ml-world='cinder']),
+.kit-world:has([data-ml-world='glacier']),
+.kit-world:has([data-ml-world='umbra']) {
+  --world-size: min(62rem, 91vw);
+}
+.kit-clip {
+  padding: 5.5rem 0;
+  border-top: 1px solid #aac2fc38;
+}
+body {
+  overflow-x: clip;
+  position: relative;
+  max-width: 100%;
+  background:
+    radial-gradient(ellipse 75% 38rem at 70% 8rem, #1e499842, transparent),
+    radial-gradient(ellipse 55% 52rem at 100% 10rem, #783bb142, transparent);
+}
+.kit-mark {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  color: #f6faff;
+  gap: 0.55rem;
+  font-size: 1.65rem;
+  letter-spacing: -0.055em;
+  font-weight: 700;
+  text-decoration: none;
+}
+.kit-mark img {
+  filter: brightness(0) invert(1);
+}
+.kit-intro {
+  padding-top: 2rem;
+}
+.kit-intro h1 {
+  margin-top: clamp(4rem, 9vw, 7.5rem);
+  line-height: 1.04;
+}
+.kit-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.6rem;
+  align-items: center;
+  margin-top: 1.6rem;
+}
+.kit-links a {
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+}
+.kit-links a:first-child {
+  background: #8cfaff;
+  color: #06122b;
+  border-radius: 4rem;
+  padding: 0.76rem 1.5rem;
+  text-decoration: none;
+}
+.kit-links a:first-child:hover {
+  background: #bafaff;
+}
+.kit-links a:last-child {
+  text-decoration-color: #8cfaff66;
+}
+@media (max-width: 480px) {
+  .kit-intro h1 {
+    font-size: clamp(2rem, 11vw, 3rem);
+  }
+}
+@media (max-width: 800px) {
+  .kit-clip,
+  .kit-world {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    padding: 3rem 0;
+  }
+  .kit-world {
+    min-height: calc(68vw + 10rem);
+    align-items: end;
+    text-align: center;
+  }
+  .kit-world .ml-world {
+    --world-size: 105vw;
+    --world-x: 50%;
+    --world-y: 34%;
+  }
 }

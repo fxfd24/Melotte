@@ -139,5 +139,123 @@
       ],
       "description": "Кольцо Айлби становится стрелкой. Она показывает поле вопроса, выбор модели и кнопку «Действия». Обзор можно завершить клавишей Esc."
     }
+  },
+  "atlas": {
+    "version": 1,
+    "mark": [
+      [
+        4,
+        35,
+        4
+      ],
+      [
+        10,
+        11,
+        5
+      ],
+      [
+        22,
+        26,
+        4
+      ],
+      [
+        34,
+        8,
+        5
+      ],
+      [
+        41,
+        35,
+        4
+      ],
+      [
+        20,
+        40,
+        2
+      ],
+      [
+        21,
+        7,
+        2
+      ]
+    ],
+    "palette": {
+      "ink": "#0c162d",
+      "paper": "#f6faff",
+      "night": "#080b1b",
+      "ice": "#8cfaff",
+      "violet": "#c3a9ff",
+      "focus": "#226aff"
+    },
+    "intro": {
+      "title": "Семь звёзд Мелотт",
+      "directions": 8,
+      "durationMs": 2780
+    },
+    "routes": {
+      "atleyra": [
+        {
+          "scene": "desktop",
+          "title": "Динамический островок",
+          "state": "demo"
+        },
+        {
+          "scene": "player",
+          "title": "Мини-плеер",
+          "state": "demo"
+        },
+        {
+          "scene": "appearance",
+          "title": "Внешний вид",
+          "state": "demo"
+        },
+        {
+          "scene": "tools",
+          "title": "Виджеты",
+          "state": "demo"
+        },
+        {
+          "scene": "compact",
+          "title": "Короткий режим",
+          "state": "demo"
+        },
+        {
+          "scene": "release",
+          "title": "Обновления",
+          "state": "demo"
+        }
+      ],
+      "aylbi": [
+        {
+          "scene": "actions",
+          "title": "Действия в окнах",
+          "state": "demo"
+        },
+        {
+          "scene": "voice",
+          "title": "Голос и текст",
+          "state": "demo"
+        },
+        {
+          "scene": "models",
+          "title": "Локальные модели",
+          "state": "demo"
+        },
+        {
+          "scene": "offline",
+          "title": "Чат без интернета",
+          "state": "demo"
+        },
+        {
+          "scene": "routines",
+          "title": "Привычки",
+          "state": "planned"
+        }
+      ]
+    },
+    "routines": [
+      "coding",
+      "gaming"
+    ]
   }
 }

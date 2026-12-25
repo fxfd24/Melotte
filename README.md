@@ -236,10 +236,13 @@ python -X utf8 site/test_team.py
 
 [Кто делает Melotte](https://fxfd24.github.io/Melotte/blog/developers/) · [Концепция за минуту](CONCEPT.md) · [Как предложить изменение](CONTRIBUTING.md)
 
-Начни с [инструкции для разработчиков и ИИ-агентов](AGENTS.md). В ней есть карта исходников и команды проверок для каждой части приложения. Начни новую ветку от свежей `main`. Для Windows, [клиента Ubuntu](linux/README.md) и [будущего клиента macOS](macos/README.md) есть [общие сценарии](shared/README.md).
+[Карта Мелотт](https://fxfd24.github.io/Melotte/) · [Сцены и пресеты](https://fxfd24.github.io/Melotte/presets/melotte-presets.zip) · [Руководства для работы без сети](https://fxfd24.github.io/Melotte/blog/developers/melotte-guides.zip)
+
+Начни с [инструкции для разработчиков и ИИ-агентов](AGENTS.md). Для работы с интерфейсом подключи [навык melotte-design](.agents/skills/melotte-design/SKILL.md). В ней есть карта исходников и команды проверок для каждой части приложения. Начни новую ветку от свежей `main`. Для Windows, [клиента Ubuntu](linux/README.md) и [будущего клиента macOS](macos/README.md) есть [общие сценарии](shared/README.md).
 
 | Документ | Что в нём искать |
 | --- | --- |
 | [Продукт](PRODUCT.md) | Что должно работать без интернета, как проверить Lite и поручения Айлби |
+| [Бренд Мелотт](BRAND.md) | Имена продуктов, семь звёзд М, цвета и переходы |
 | [Дизайн](DESIGN.md) | Внешний вид островка, состояния планеты, тексты и движение |
 | [Безопасность](SECURITY.md) | Доступ к окнам и данным, проверка обновлений и закрытая отправка отчёта |

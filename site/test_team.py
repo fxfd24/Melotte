@@ -168,6 +168,8 @@ class AuthorTest(unittest.TestCase):
             self.assertEqual(len(names), len(set(names)))
             for required in ("AGENTS.md", "CLAUDE.md", "SECURITY.md", "DESIGN.md",
                              "PRODUCT.md", "CONTRIBUTING.md", "shared/scenarios.json",
+                             "BRAND.md", ".agents/skills/melotte-design/SKILL.md",
+                             ".agents/skills/melotte-design/agents/openai.yaml",
                              "linux/README.md", "linux/AGENTS.md", "linux/CLAUDE.md", "linux/PARITY.md",
                              "linux/docs/PR.md", "linux/docs/adr/0001-rust.md", "macos/README.md",
                              "MANUAL_REVIEW.md", "shared/CONTRACTS.md", "site/AGENTS.md", "site/CLAUDE.md",
@@ -176,9 +178,12 @@ class AuthorTest(unittest.TestCase):
             for name in names:
                 self.assertFalse(Path(name).is_absolute())
                 self.assertNotIn("..", Path(name).parts)
-                self.assertIn(Path(name).suffix, {".md", ".png", ".gif", ".json"})
+                if name.endswith(".yaml"):
+                    self.assertEqual(name, ".agents/skills/melotte-design/agents/openai.yaml")
+                else:
+                    self.assertIn(Path(name).suffix, {".md", ".png", ".gif", ".json"})
                 payload = (ROOT / name).read_bytes()
-                if name.endswith((".md", ".json")):
+                if name.endswith((".md", ".json", ".yaml")):
                     payload = payload.replace(b"\r\n", b"\n")
                 self.assertEqual(kit.read(name), payload, name)
 

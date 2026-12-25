@@ -1,0 +1,321 @@
+/* The opening panel is removed after one pass. The map underneath it is live. */
+.first-light {
+  display: none;
+}
+html[data-entry] .first-light {
+  display: block;
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  z-index: 22;
+  overflow: hidden;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+html[data-entry='forming'] .first-light {
+  background: #030614;
+}
+html[data-entry] .first-light .stellar {
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+html[data-entry] .logo svg {
+  visibility: hidden;
+}
+html[data-entry='dock'] .first-light {
+  pointer-events: none;
+}
+html[data-entry='dock'] .frame :is(.big, .route, .ask, .gate span, header .lang, header .names) {
+  animation: unfold 0.287s cubic-bezier(0.15, 0.64, 0.28, 1) var(--at, 0.313s) both;
+}
+html[data-entry='dock'] .frame .gate span {
+  --at: 0.305s;
+}
+html[data-entry='dock'] .frame .ask {
+  --at: 0.326s;
+}
+html[data-entry='dock'] .frame .route {
+  --at: 0.349s;
+}
+html[data-entry='dock'] .frame .route[data-way='1'] {
+  --at: 0.37s;
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-entry] .first-light {
+    display: none;
+  }
+  html[data-entry] .logo svg {
+    visibility: visible;
+  }
+}
+
+.names {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  width: 44px;
+  aspect-ratio: 1;
+  border: 1px solid #0b245530;
+  border-radius: 50%;
+  background: #ffffff54;
+  color: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.names svg {
+  width: 53%;
+  height: 53%;
+}
+.dark .names {
+  background: #12182a77;
+  color: white;
+  border-color: #def4ff5e;
+}
+
+@media (max-height: 700px) {
+  .names {
+    min-height: 36px;
+    width: 36px;
+  }
+}
+dialog[data-sheet='names'] {
+  container-type: inline-size;
+}
+dialog[data-sheet='names'] .sheet {
+  background:
+    radial-gradient(ellipse at 4% 1%, #173d6a80, transparent 58%),
+    radial-gradient(ellipse at 100% 66%, #47237c4a, transparent 62%), linear-gradient(160deg, #111932, #0c1026);
+  padding-top: clamp(28px, 4.2svh, 40px);
+}
+dialog[data-sheet='names'] .sheet h2 {
+  margin-bottom: 1.04em;
+  font-size: min(7.7cqw, 35px);
+}
+.constellation-tales {
+  position: relative;
+  font-size: clamp(14px, 4.07cqw, 17px);
+}
+.named {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 14.6cqw 1fr;
+  gap: 3.14cqw;
+  position: relative;
+}
+.named:not(:last-child) {
+  padding-bottom: clamp(19px, 3.8svh, 34px);
+}
+.named + .named {
+  padding-top: 0;
+}
+.named:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 14cqw;
+  bottom: 0;
+  left: 7.25cqw;
+  width: 1px;
+  background: linear-gradient(transparent, #7dd4fd80 22%, #b49dff85 76%, transparent);
+}
+.sigil {
+  display: grid;
+  place-items: center;
+  width: 14.6cqw;
+  aspect-ratio: 1;
+  position: relative;
+  isolation: isolate;
+}
+.sigil:before {
+  content: '';
+  position: absolute;
+  inset: -1.38em;
+  z-index: -1;
+  background: radial-gradient(closest-side, #64c1fa26, transparent);
+}
+.cluster-name svg {
+  width: 77%;
+  height: 77%;
+  color: #e6f4ff;
+  filter: drop-shadow(0 0 0.45em #67bfff65);
+}
+.island-name .sigil:after {
+  content: '';
+  position: absolute;
+  inset: 23% 0;
+  z-index: -1;
+  border-radius: 5em;
+  border: 1px solid #8a9bc7;
+  background: #080b16;
+  box-shadow: 0 0.22em 0.75em #090b29a8;
+}
+.island-name .pulse {
+  --tint: #8bf7ff;
+  font-size: 1.18em;
+}
+.friend-name .sigil {
+  background: url('aylbi.png') center/contain no-repeat;
+}
+.named h3 {
+  font-size: 1.45em;
+  margin: 0;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.043em;
+  color: white;
+}
+.named h3 + span {
+  display: block;
+  color: #aab8db;
+  letter-spacing: -0.01em;
+  font-size: 0.88em;
+  margin-top: 0.18em;
+}
+.named p {
+  margin: 0.5em 0 0;
+  color: #e3e7fb;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.named em {
+  font-style: normal;
+  font-weight: 660;
+  color: #8ee9ff;
+}
+.named .our-cluster {
+  display: block;
+  margin-top: 0.45em;
+}
+.named .syllables {
+  display: block;
+  letter-spacing: -0.017em;
+  margin-top: 0.48em;
+  white-space: nowrap;
+  font-size: min(4.09cqw, 1em);
+}
+.island-name h3 em:nth-child(2),
+.syllables span:nth-child(2) em,
+.friend-name em {
+  color: #caaaff;
+}
+.island-name h3 em:nth-child(3),
+.syllables span:nth-child(3) em {
+  color: #ffc19d;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.paused) dialog[open][data-sheet='names'] :is(.sheet, .named, .pulse) {
+    animation-play-state: running !important;
+  }
+  html:not(.paused) dialog[open][data-sheet='names'] .sheet {
+    animation: open-tales 0.34s cubic-bezier(0.16, 0.76, 0.35, 1) both;
+  }
+  html:not(.paused) dialog[open][data-sheet='names'] .named {
+    animation: rise-in 0.4s ease both;
+  }
+  html:not(.paused) dialog[open][data-sheet='names'] .named:nth-child(2) {
+    animation-delay: 0.09s;
+  }
+  html:not(.paused) dialog[open][data-sheet='names'] .named:last-child {
+    animation-delay: 0.16s;
+  }
+}
+@keyframes open-tales {
+  from {
+    transform: translateY(12%);
+    opacity: 0.28;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.named:not(:last-child) {
+  padding-bottom: clamp(11px, 1.96svh, 21px);
+}
+.chronicle {
+  margin-top: 0.1em;
+}
+.chronicle summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  gap: 0.57em;
+  min-height: 44px;
+  font-size: 0.94em;
+  font-weight: 595;
+  cursor: pointer;
+  line-height: 1.28;
+  color: #a6eaff;
+  list-style: none;
+}
+.chronicle summary::-webkit-details-marker {
+  display: none;
+}
+.chronicle summary i {
+  display: block;
+  width: 0.53em;
+  height: 0.53em;
+  border: solid currentColor;
+  border-width: 0 1.6px 1.6px 0;
+  transform: translateY(-0.1em) rotate(45deg);
+  transition: transform 0.28s;
+}
+.chronicle[open] summary i {
+  transform: translateY(0.12em) rotate(225deg);
+}
+.chronicle summary:focus-visible {
+  outline: 2px solid #8ceefe;
+  outline-offset: 3px;
+  border-radius: 0.28em;
+}
+.chronicle p {
+  font-size: 0.96em;
+  letter-spacing: -0.009em;
+  line-height: 1.42;
+  margin: 0 0 0.68em;
+  color: #dae2fc;
+}
+.chronicle p:last-child {
+  margin-bottom: 0.65em;
+}
+@media (min-height: 700px) {
+  .named p {
+    line-height: 1.36;
+  }
+}
+
+/* Keep the close button in reach when a historical note expands. */
+dialog[data-sheet='names'] {
+  overflow: hidden;
+}
+dialog[data-sheet='names'] .sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: 92svh;
+  padding-bottom: 0;
+}
+dialog[data-sheet='names'] .sheet h2 {
+  flex: none;
+}
+dialog[data-sheet='names'] .sheetBody {
+  margin: 0 -6.83%;
+  padding: 0 6.83% max(6.83%, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #8087ad transparent;
+}
+.chronicle summary {
+  -webkit-tap-highlight-color: transparent;
+}
