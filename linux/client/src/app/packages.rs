@@ -538,16 +538,17 @@ impl App {
             return;
         }
         let r = &mut self.releases;
+        let index = r.news().card_index(r.number);
         if !r.available()
             && r.frames.is_empty()
-            && let Some(pic) = news_picture(update::illustration(r.number))
+            && let Some(pic) = news_picture(update::illustration(index))
         {
             r.frames.push(pic);
         }
         let display = r.frames.get(r.frame).cloned();
         let news = r.news();
-        let feature = &news.highlights[r.number];
-        let more = if r.number == 0 && !news.fixes.is_empty() {
+        let feature = &news.highlights[index];
+        let more = if index == 0 && !news.fixes.is_empty() {
             format!("{}\n\n• {}", feature.example, news.fixes.join("\n• "))
         } else {
             feature.example.clone()
@@ -565,7 +566,7 @@ impl App {
             available: r.available(),
             fetched: r.fetched,
             status: if r.status.is_empty() {
-                "Канал Linux пока не опубликован"
+                "Обновления ещё не проверяли"
             } else {
                 r.status.as_str()
             }
@@ -576,7 +577,7 @@ impl App {
                 if r.available() {
                     "Подписанный выпуск"
                 } else {
-                    "Обзор версии Windows"
+                    "Что нового в этой версии"
                 }
             )
             .into(),

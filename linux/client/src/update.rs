@@ -94,6 +94,20 @@ fn version(s: &str) -> Option<[u16; 3]> {
     parts.next().is_none().then_some(number)
 }
 impl News {
+    // Keep the signed article and archive in source order. Only the Linux
+    // presentation moves its own card to the front.
+    pub fn card_index(&self, page: usize) -> usize {
+        let first = self
+            .highlights
+            .iter()
+            .position(|item| item.media.starts_with("ubuntu-") || item.media.starts_with("linux-"))
+            .unwrap_or(0);
+        match page {
+            0 => first,
+            n if n <= first => n - 1,
+            n => n,
+        }
+    }
     fn valid(&self) -> bool {
         let clean = |s: &str, n: usize| {
             !s.trim().is_empty()
@@ -282,6 +296,7 @@ impl Release {
         if !self.available() || index >= self.notes.highlights.len() {
             return Err(INVALID);
         }
+        let index = self.notes.card_index(index);
         asset.download(cancel, |_| {})?;
         let mut zip = zip::ZipArchive::new(asset.checked(cancel)?).map_err(|_| INVALID)?;
         if zip.len() > 128 {
@@ -347,6 +362,27 @@ mod tests {
         assert!(signed(envelope.to_string().as_bytes(), &n, &e).is_err());
         data["repository"] = json!("demo/Other");
         assert!(parse(data.to_string().as_bytes()).is_err());
+    }
+    #[test]
+    fn linux_card_keeps_the_signed_media_index() {
+        let mut notes = INSTALLED.clone();
+        let card = notes.highlights[0].clone();
+        notes.highlights = vec![card; 4];
+        for item in &mut notes.highlights {
+            item.media = "shared.png".into();
+        }
+        let order = |n: &News| {
+            (0..n.highlights.len())
+                .map(|page| n.card_index(page))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(order(&notes), [0, 1, 2, 3]);
+        notes.highlights[3].media = "ubuntu-check.png".into();
+        assert_eq!(order(&notes), [3, 0, 1, 2]);
+        notes.highlights[1].media = "linux-setup.png".into();
+        assert_eq!(order(&notes), [1, 0, 2, 3]);
+        notes.highlights[0].media = "ubuntu-start.png".into();
+        assert_eq!(order(&notes), [0, 1, 2, 3]);
     }
     #[test]
     fn update_review() {

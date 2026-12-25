@@ -42,6 +42,8 @@ cargo build --locked --release -p atleyra-linux
 cargo build --locked --release -p atleyra-linux --features lite
 ```
 
+На машине с 4 ГБ памяти перед сборкой и тестами выполни `export CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0`. В нашей виртуальной Ubuntu при двух параллельных заданиях компиляция тестов исчерпала память. Эти параметры влияют только на сборку.
+
 Сборка с флагом Lite заменяет файл `target/release/atleyra-linux`. Для сборки обеих редакций и проверки упаковки запусти `bash tests/package.sh`. Выходные файлы находятся в `target/packages/`. Модели для свободного диалога в архивы не входят.
 
 ## Перед изменениями
