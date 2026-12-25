@@ -1,0 +1,155 @@
+import {Host,Label,Action,Aylbi,Drag,Icon,Note,Rail,RowInfo} from "base.slint";
+
+export struct Paragraph {
+    text:string, formatted:styled-text, code:bool, heading:bool, depth:int, rich:bool,
+}
+export struct MessageView {
+    user:bool, caption:string, paragraphs:[Paragraph], identifier:int, copyable:bool,
+}
+export global Talk {
+    in-out property <[MessageView]> messages;
+    in-out property <[string]> choices;
+    in-out property <[RowInfo]> threads;
+    in-out property <bool> history;
+    in-out property <bool> tools;
+    in-out property <bool> actions;
+    in-out property <bool> listening;
+    in-out property <bool> busy;
+    in-out property <bool> paused;
+    in-out property <int> step: -1;
+    in-out property <string> draft;
+    in-out property <string> status;
+    in-out property <string> detail;
+    in-out property <string> goal;
+    in-out property <string> handoff;
+    in-out property <int> tool-index;
+    in-out property <bool> left-grip;
+    in-out property <bool> top-grip;
+    in-out property <int> chat-w;
+    in-out property <int> chat-h;
+    out property <float> zoom: Host.prefs.zoom / 100;
+    out property <bool> tour: step >= 0;
+}
+component Bubble inherits Rectangle {
+    in property <MessageView> message;
+    height: 40px + body.preferred-height;
+    background: message.user ? #1a2531 : transparent;
+    border-radius: 17px;
+    Label {
+        x: 13px; y: 6px; height: 20px; width: root.width - 56px;
+        text: root.message.caption; font-size: 13px; font-weight: 600;
+        color: root.message.user ? #bdc7da : Host.accent;
+    }
+    if root.message.copyable: Action {
+        x: parent.width - 36px; y: 1px; width: 32px; height: 29px;
+        name: "Скопировать"; icon:"copy"; icon-size:15px;
+        command: "copy"; arg: root.message.identifier;
+    }
+    body := VerticalLayout {
+        x: 13px; y: 30px; width: parent.width - 26px; height: self.preferred-height; spacing: 5px;
+        for paragraph[i] in root.message.paragraphs: Rectangle {
+            property <length> indent: min(60px,paragraph.depth*18px);
+            property <length> pad: paragraph.code ? 9px : 0px;
+            property <length> f: (paragraph.code ? 14px : paragraph.heading ? 18px : 15.5px)*Talk.zoom;
+            height: (paragraph.rich ? styled.preferred-height : plain.preferred-height) + self.pad*2;
+            background: paragraph.code ? #131823 : transparent; border-radius: 9px;
+            accessible-role: text; accessible-label: paragraph.text;
+            plain := Label {
+                visible: !paragraph.rich; text: paragraph.text; x: parent.indent + parent.pad; y: parent.pad;
+                width: parent.width - self.x - parent.pad; height: self.preferred-height;
+                wrap: word-wrap; overflow: clip; font-family: paragraph.code ? "DejaVu Sans Mono" : "";
+                vertical-alignment: top; font-size: parent.f;
+                font-weight: paragraph.heading ? 700 : 400; color: paragraph.code ? #abe6e9 : #f6f8fd;
+            }
+            styled := StyledText {y:0px;
+                visible: paragraph.rich; x: parent.indent; width: parent.width - self.x; height: self.preferred-height;
+                text: paragraph.formatted; font-size: parent.f; color: #f6f8fd; wrap: word-wrap;
+                vertical-alignment: top; font-weight: paragraph.heading ? 700 : 400;
+            }
+        }
+    }
+}
+export component Transcript inherits Rectangle {
+    public function bottom() { log.viewport-y = min(0px, log.height - log.viewport-height); }
+    public function shift(n:int){log.viewport-y=clamp(log.viewport-y + n*log.height*0.9,log.height - log.viewport-height,0px);}
+    public pure function following() -> bool {return log.viewport-height + log.viewport-y - log.height < 50px;}
+    log := Flickable {x:0px;y:0px;
+        width: parent.width; height: parent.height;
+        viewport-width: self.width; viewport-height: max(self.height,list.preferred-height + 14px);
+        list := VerticalLayout {
+            spacing: 8px; width: log.width - 10px; height: self.preferred-height;
+            for message in Talk.messages: Bubble { message: message; }
+            for choice[index] in Talk.choices: Action {
+                height: 43px; radius: 14px; solid: true;
+                label: choice; ink: Host.accent; command:"choice"; arg:index; size: 14px;
+                active: !Talk.busy;
+            }
+            if Talk.handoff != "": Action {
+                height:44px; solid:true; icon:"pc"; label: "Перенести в «Действия»"; command:"handoff";
+            }
+        }
+    }
+    Rail {y:0px; x: parent.width - 7px; height: log.height; total: log.viewport-height; offset <=> log.viewport-y; }
+    if !root.following(): Action {
+        x: parent.width - 48px; y: parent.height - 44px; width: 37px; height: 37px;
+        icon:"down"; primary:true; name:"К последнему ответу"; clicked => {root.bottom();}
+    }
+}
+export component Threads inherits Rectangle {
+    Label { x:3px; y:5px; height:31px; font-size:20px; font-weight:600; text:"История чатов"; }
+    Note { x:3px; y:38px; width:parent.width - 8px; height:41px; wrap:word-wrap;
+        text:Host.prefs.history ? "Сохранение включено. До 24 диалогов по 80 сообщений." : "Чаты остаются в памяти только до выхода из Atleyra."; }
+    list := Flickable {x:0px;
+        y: 87px; width:parent.width; height:parent.height - 149px; viewport-width: self.width;
+        viewport-height:max(self.height,Talk.threads.length*58px);
+        if Talk.threads.length == 0: Note { y: 20px; height:24px; text:"Здесь появятся твои разговоры."; horizontal-alignment:center; }
+        for thread[i] in Talk.threads: Rectangle {x:0px;
+            y:i*58px; width:list.width - 9px; height:52px; border-radius:14px; background:#181d26;
+            Action {x:0px;y:0px;width:parent.width - 48px; height:parent.height; icon:"chat"; icon-ink:Host.accent; start:true; label:thread.title; command:"thread"; arg:thread.index; }
+            Action {x:parent.width - 43px; y:6px; width:40px; height:40px; icon:"close"; name:"Удалить разговор"; command:"remove-thread"; arg:thread.index;}
+        }
+    }
+    Rail {x:parent.width - 7px; y:list.y; height:list.height; offset <=> list.viewport-y; total:list.viewport-height;}
+    Action {x:0px;y:parent.height - 45px;width:parent.width - 111px;height:41px; solid:true; label:Host.prefs.history ? "Отключить сохранение" : "Сохранять на ПК"; command:"save-chats";}
+    Action {x:parent.width - 105px;y:parent.height - 45px;width:105px;height:41px; label:"В чат"; command:"history";}
+}
+export component Tools inherits FocusScope {
+    function select(index:int) {
+        if index == 0 {Host.act("widgets", -1);}
+        if index == 1 {Host.act("section",1);}
+        if index == 2 {Host.act("section",2);}
+        if index == 3 {Host.act("tour",0);}
+        if index == 4 {Host.act("options",0);}
+    }
+    capture-key-pressed(e) => {
+        if e.text==Key.DownArrow || e.text==Key.UpArrow {
+            Talk.tool-index=mod(Talk.tool-index + (e.text==Key.DownArrow ? 1 : 4),5);return accept;
+        }
+        if e.text==Key.Return && root.has-focus {if !e.repeat {root.select(Talk.tool-index);}return accept;}
+        return reject;
+    }
+    Rectangle {background:#03091263; border-radius:33px; TouchArea {clicked=>{Host.act("tools",0);}}}
+    Rectangle {
+        width:294px; height:351px; x:parent.width - 309px; y:59px;
+        background:#171a22; border-width:1px; border-color:#404656; border-radius:21px;
+        TouchArea {}
+        for item[i] in [{label:"Виджеты",icon:"grid"},{label:"Навыки",icon:"spark"},{label:"Защита эфира",icon:"shield"},{label:"Обзор",icon:"pointer"},{label:"Настройки Atleyra",icon:"gear"}]: Action {
+            x:10px;y:9px+i*39px;width:274px;height:39px;
+            label:item.label; icon:item.icon; icon-ink:#bdc7da; current:root.has-focus&&Talk.tool-index==i;
+            start:true; radius:12px; active:!Talk.busy;
+            clicked=>{root.select(i);}
+        }
+        Rectangle {x:19px;y:212px;width:256px;height:1px;background:#363b49;}
+        Note {x:21px;y:219px;width:126px;height:25px;text:"Размер чата"; font-weight:600;}
+        Note {x:151px;y:219px;width:120px;height:25px;horizontal-alignment:right;text:Talk.chat-w + " × " + Talk.chat-h;}
+        for label[i] in ["Узкий","Обычный","Широкий"]: Action {
+            x:15px+i*89px; y:248px; width:86px; height:35px;
+            label:label; size:13px; solid:true; radius:11px; primary:Talk.chat-w==[342,394,640][i]&&Talk.chat-h==[476,604,792][i];
+            command:"format";arg:i;
+        }
+        Label{x:21px;y:296px;width:95px;height:36px;text:"Текст";font-size:14px;}
+        Action{x:126px;y:296px;width:36px;height:36px;solid:true;icon:"minus";name:"Уменьшить текст";active:Host.prefs.zoom>80;command:"zoom";arg:-1;}
+        Action{x:164px;y:296px;width:69px;height:36px;label:Host.prefs.zoom+"%";name:"Сбросить размер текста";command:"zoom";arg:0;}
+        Action{x:235px;y:296px;width:36px;height:36px;solid:true;icon:"plus";name:"Увеличить текст";active:Host.prefs.zoom<160;command:"zoom";arg:1;}
+    }
+}

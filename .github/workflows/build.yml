@@ -1,4 +1,4 @@
-name: Windows x64
+name: Atleyra desktop
 
 "on":
   push:
@@ -13,6 +13,10 @@ defaults:
     shell: pwsh
 
 jobs:
+  linux:
+    if: github.event.deleted != true
+    uses: ./.github/workflows/linux.yml
+
   build:
     if: github.event.deleted != true
     runs-on: windows-2025

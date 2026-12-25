@@ -1,0 +1,211 @@
+import {Host,Label,Action,Aylbi,Drag,Icon,Note} from "base.slint";
+import {Talk,Transcript,Threads,Tools} from "conversation.slint";
+import {Download} from "library.slint";
+
+component Welcome inherits Rectangle {
+    property <bool> small: self.height < 354px;
+    property <bool> tiny: self.height < 271px;
+    property <length> row-height: small ? min(44px,(self.height - 56px)/3) : 50px;
+    property <length> start: tiny ? 42px : small ? 107px : 181px;
+    property <float> unit: tiny ? (Talk.tour && self.height > 62px ? min(0.88,self.height/118px) : 0) : small ? 0.65 : min(1,self.width/360px);
+    property <length> pad: max(0px,(self.height - (Talk.tour ? (tiny ? unit*109px : start - 6px) : start + row-height*3 + 14px))*0.42);
+    if root.unit > 0: Rectangle {
+        width:360px*root.unit; height:150px*root.unit; x:(parent.width - self.width)/2; y:root.pad - 19px*root.unit;
+        background:@radial-gradient(circle,#5078ff66 0%,#5078ff00 39%);
+        for star[i] in [20,67,87,43,26,91,65,38,77,34,81,56]: Rectangle {
+            x:(28 + mod(i,3)*35 + floor(i/6)*221 + mod(i,2)*12) * root.unit*1px;
+            y:(star + 19)*root.unit*1px; width:i==1||i==11 ? 3px : 1.6px; height:self.width;
+            border-radius:1px; background:i==4||i==11 ? #9ff6fa : #aa96ff;
+        }
+        Aylbi {x:110px*root.unit; y:23px*root.unit; width:140px*root.unit; height:100px*root.unit;}
+        if !Talk.tour: TouchArea {mouse-cursor:pointer;clicked=>{Host.act("tour",0);}}
+    }
+    if !tiny || !Talk.tour: Label {
+        y:root.pad + (root.tiny ? 3px : root.small ? 67px : 105px);height:39px;text:"Привет, я Айлби";
+        horizontal-alignment:center;font-size:root.small ? 20px : 25.5px;font-weight:600;
+    }
+    if !small: Note {
+        y:root.pad+147px;height:22px;text:"Помогу разобраться и настроить Atleyra";
+        horizontal-alignment:center;font-size:14.5px;color:#bdc7da;
+    }
+    if !Talk.tour: Rectangle {
+        y:root.pad+root.start;
+        for tip[i] in [{icon:"spark",title:"Настрой всё под меня",ink:#72e6eb},{icon:"cube",title:"Хочу сделать 3D-модель",ink:#d4c6ff},{icon:"pulse",title:"Почему компьютер тормозит?",ink:#82ebbd}]: Rectangle {
+            y:i*(root.row-height+7px);height:root.row-height;
+            background:#181d26;border-radius:16px;
+            Action {label:tip.title;icon:tip.icon;icon-size:22px;icon-ink:tip.ink;start:true;size:root.width<330px ? 13px : 14px;clicked=>{Host.field("tip",tip.title);}}
+            Icon {x:parent.width - 34px;y:(parent.height - 16px)/2;width:16px;height:16px;glyph:"arrow";ink:#abb1bf;}
+        }
+    }
+}
+
+component Tour inherits Rectangle {
+    in property <length> base;
+    in property <length> keys;
+    in property <length> mode-w;
+    in property <length> actions-w;
+    in property <length> gap;
+    property <int> n:clamp(Talk.step,0,5);
+    property <[{x:length,y:length,w:length,h:length}]> targets:[
+        {x:1px,y:base,w:self.width - 2px,h:keys - base - 4px},
+        {x:self.width - 106px,y:keys,w:41px,h:41px},
+        {x:9px,y:keys,w:mode-w,h:41px},
+        {x:14px+mode-w,y:keys,w:actions-w,h:41px},
+        {x:self.width+5px - gap*2,y:13px,w:gap - 2px,h:gap - 2px},
+        {x:48px,y:10px,w:self.width - gap*5 - 46px,h:43px}
+    ];
+    property <[{title:string,note:string}]> steps:[
+        {title:"С чего начнём?",note:"Напиши, что хочешь сделать. Например, «Оставь только планетку». Я помогу с настройкой."},
+        {title:"Можно голосом",note:"Нажми на микрофон. При первом запуске предложу скачать распознавание русской речи. Запись останется на ПК."},
+        {title:"Выбери модель",note:"Aylbi Mini уже здесь. Для беседы я подберу модель по памяти твоего компьютера."},
+        {title:"Работа в приложениях",note:"Включи «Действия» и опиши задачу. Перед работой покажу окно и спрошу разрешение. Esc останавливает задачу."},
+        {title:"Всё под рукой",note:"Нажми на три точки. Здесь собраны виджеты, навыки, защита эфира и этот обзор. Здесь же можно менять размер текста."},
+        {title:"Удобное место",note:"Потяни за шапку, чтобы перенести островок. За угол с точками можно растянуть чат. Ctrl и колесо меняют размер текста."}
+    ];
+    Rectangle {
+        x:root.targets[root.n].x - 2px;y:root.targets[root.n].y - 2px;
+        width:root.targets[root.n].w+4px;height:root.targets[root.n].h+4px;
+        border-width:1.5px;border-radius:15px;border-color:Host.accent;
+        animate x,y,width,height {duration:Host.animate ? 360ms : 0ms;easing:ease-in-out;}
+        Rectangle {
+            x:parent.width*0.68;y:parent.height - 21px;width:26px;height:26px;
+            border-color:Host.accent;border-width:2px;border-radius:13px;background:#1f3546bb;
+            Icon {x:4px;y:4px;width:18px;height:18px;glyph:"pointer";ink:Host.accent;}
+        }
+    }
+    Rectangle {
+        width:min(440px,parent.width);x:(parent.width - self.width)/2;
+        y:root.base - 194px;height:180px;border-radius:22px;background:#161d2c;border-width:1px;border-color:#465474;
+        Label {x:17px;y:10px;height:22px;font-size:12.5px;color:Host.accent;text:"Знакомство    "+(root.n+1)+" / 6";}
+        for step in 6: Rectangle {x:parent.width - 157px + step*23px;y:20px;height:4px;width:18px;border-radius:2px;background:step<=root.n ? Host.accent : #394159;}
+        Label {x:17px;y:32px;height:29px;font-size:18px;font-weight:600;text:root.steps[root.n].title;}
+        Label {x:17px;y:63px;width:parent.width - 32px;height:65px;wrap:word-wrap;vertical-alignment:top;font-size:parent.width<335px ? 13px : 14px;text:root.steps[root.n].note;color:#bdc7da;}
+        Action {x:9px;y:130px;width:109px;height:40px;label:"Завершить";command:"end-tour";}
+        Action {x:parent.width - 185px;y:130px;width:40px;height:40px;active:Host.animate;icon:Talk.paused ? "play" : "pause";name:"Пауза";solid:true;command:"pause-tour";}
+        Action {x:parent.width - 137px;y:130px;width:124px;height:40px;primary:true;label:root.n==5 ? "В чат" : "Дальше";command:"next";}
+    }
+}
+export component ChatPanel inherits FocusScope {
+    focus-on-tab-navigation:false;
+    property <length> w:self.width - 34px;
+    property <length> step-w:min(41px,(w - 118px)/5);
+    property <length> extra:max(0px, ceil((2*1.25*16*Talk.zoom+10) - 57)*1px);
+    property <length> base:self.height - 134px - extra;
+    property <length> keys-y:base+66px+extra;
+    property <length> pick-w:w<348px ? w - 170px : min(303px,w - 226px);
+    property <length> actions-w:w<348px ? 43px : 99px;
+    property <bool> hint:Talk.detail!=""&&!Talk.tour;
+    property <bool> transfer:Host.downloading&&!Talk.tour;
+    property <length> hint-height:hint ? (Talk.goal=="" ? 42px : 68px) : 0px;
+    property <length> transfer-height:transfer ? 44px : 0px;
+    public function take-focus(){
+        if Talk.tools {tools.focus();}else if Talk.history {scope.focus();}else {entry.focus();}
+    }
+    public function bottom(){transcript.bottom();}
+    public pure function following()->bool{return transcript.following();}
+    function send(){if !Talk.busy && Talk.draft!="" {Host.field("submit",Talk.draft);draft-scroll.viewport-y=0px;}}
+    capture-key-pressed(e)=>{
+        if e.text==Key.PageUp {transcript.shift(1);return accept;}
+        if e.text==Key.PageDown {transcript.shift(-1);return accept;}
+        if e.modifiers.control && (e.text=="+"||e.text=="="||e.text=="-"||e.text=="0"){
+            Host.act("zoom",e.text=="-" ? -1 : e.text=="0" ? 0 : 1);return accept;
+        }
+        return reject;
+    }
+    scope := FocusScope {
+        x:17px;width:root.w;enabled:!Talk.tools;focus-on-tab-navigation:false;
+        Aylbi {x:-9px;y:12px;width:56px;height:42px;}
+        Label {x:49px;y:7px;height:29px;width:parent.width - 45px - root.step-w*5;text:"Айлби";font-size:19.5px;font-weight:600;}
+        Label {x:50px;y:34px;height:17px;width:parent.width - 49px - root.step-w*5;text:Talk.tour ? "Обзор" : Talk.status;font-size:12px;color:Host.accent;}
+        Drag {x:-7px;y:2px;width:parent.width - root.step-w*5+10px;height:56px;}
+        for item[i] in [
+            {icon:"history",name:"История чатов",cmd:"history"},
+            {icon:"plus",name:"Новый чат",cmd:"new-chat"},
+            {icon:"pin",name:"Закрепить чат",cmd:"pin"},
+            {icon:"more",name:"Инструменты",cmd:"tools"},
+            {icon:Host.prefs.bottom ? "down" : "up",name:"Свернуть · Esc",cmd:"fold"}
+        ]: Action {
+            x:parent.width+5px - (5-i)*root.step-w;y:10px+(46px - self.height)/2;
+            width:root.step-w - 2px;height:self.width;icon:item.icon;icon-size:19px;
+            name:item.name;command:item.cmd;current:(i==2&&Host.prefs.pin)||(i==0&&Talk.history);
+            active: !Talk.busy || i>=2;
+        }
+        room := Rectangle {
+            y:63px; height:max(0px,root.base - 71px - root.hint-height - root.transfer-height);
+            visible:!Talk.history;
+            if Talk.messages.length==0 || Talk.tour: Welcome {y:0px;
+                width:min(parent.width,510px);x:(parent.width - self.width)/2;
+                height:Talk.tour ? max(0px,root.base - 258px) : parent.height;
+            }
+            transcript := Transcript {visible:Talk.messages.length>0&&!Talk.tour;}
+        }
+        if root.transfer && !Talk.history: Download {
+            y:root.base - root.hint-height - root.transfer-height; height:40px;
+        }
+        if root.hint && !Talk.history: Rectangle{
+            y:root.base - root.hint-height;height:root.hint-height - 4px;border-radius:12px;background:#15232f;
+            if Talk.goal!="": Label {x:10px;y:4px;width:parent.width - 95px;height:21px;text:Talk.goal;font-weight:600;font-size:14px;}
+            Note {x:10px;y:parent.height - 38px;height:38px;width:parent.width - (Talk.goal=="" ? 20px : 95px);text:Talk.detail;color:#bad7eb;wrap:word-wrap;font-size:12px;}
+            if Talk.goal!="": Action {x:parent.width - 77px;y:12px;width:69px;height:40px;label:"Стоп";solid:true;command:"stop";}
+        }
+        composer := Rectangle {
+            visible: !Talk.history;
+            y:root.base; height:117px+root.extra;background:#181a20;border-radius:22px;
+            border-width:1px;border-color:entry.has-focus ? Host.accent : #60708a;
+            draft-scroll := Flickable {
+                x:16px;y:8px;width:parent.width - 32px;height:53px+root.extra;
+                viewport-width:self.width;viewport-height:max(self.height,entry.preferred-height);
+                if Talk.draft=="": Note {
+                    x:0px;y:0px;width:draft-scroll.width;height:draft-scroll.height;
+                    text:Talk.actions ? "Опиши задачу в приложении…" : "Спроси или попроси настроить…";
+                    font-size:min(16px,16px*Talk.zoom);
+                }
+                entry := TextInput {x:0px;y:0px;
+                    width:draft-scroll.width;height:draft-scroll.viewport-height;single-line:false;wrap:word-wrap;
+                    vertical-alignment:self.height>draft-scroll.height ? top : center;
+                    text <=> Talk.draft;color:#f6f8fd;font-size:16px*Talk.zoom;selection-background-color:#395c78;
+                    accessible-label:"Сообщение Айлби. Enter отправляет, Shift и Enter для новой строки.";
+                    edited=>{Host.act("edited",0);}
+                    cursor-position-changed(p)=>{
+                        draft-scroll.viewport-y=clamp(draft-scroll.viewport-y,draft-scroll.height - p.y - 20px*Talk.zoom,-p.y);
+                        draft-scroll.viewport-y=clamp(draft-scroll.viewport-y,draft-scroll.height - self.height,0px);
+                    }
+                    key-pressed(e)=>{
+                        if e.text==Key.Return && !e.modifiers.shift {
+                            if !e.repeat {root.send();}
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+            }
+            Action {x:9px;y:66px+root.extra;height:41px;width:root.pick-w;solid:true;name:"Смена модели";command:"models";
+                Icon {x:7px;y:12px;width:17px;height:17px;glyph:"spark";ink:Host.accent;}
+                Label {x:28px;width:parent.width - 51px;text:Host.prefs.model;font-size:13px;font-weight:600;}
+                Icon {x:parent.width - 22px;y:13px;width:15px;height:15px;glyph:"down";ink:#abb1bf;}
+            }
+            Action {x:14px+root.pick-w;y:66px+root.extra;height:41px;width:root.actions-w;solid:true;current:Talk.actions;
+                icon:root.w<348px ? "pc" : "";label:root.w<348px ? "" : Talk.actions ? "✓ Действия" : "Действия";name:"Действия";size:13px;command:"actions";active:!Talk.busy;}
+            Action {x:parent.width - 106px;y:66px+root.extra;height:41px;width:41px;solid:true;
+                icon:Talk.listening ? "stop" : "mic";name:Talk.listening ? "Закончить запись" : "Микрофон";
+                active: !Talk.busy || Talk.listening;primary:Talk.listening;command:"voice";}
+            Action {x:parent.width - 58px;y:63px+root.extra;height:47px;width:47px;radius:24px;
+                primary:true;icon:Talk.busy ? "stop" : "send";icon-size:22px;name:Talk.busy ? "Стоп" : "Отправить";
+                clicked=>{if Talk.busy {Host.act("stop",0);}else{root.send();}}}
+        }
+        if Talk.tour: Tour {base:root.base;keys:root.keys-y;gap:root.step-w;mode-w:root.pick-w;actions-w:root.actions-w;}
+        if Talk.history: Threads {y:65px;height:root.height - 80px;}
+    }
+    Drag {x:Talk.left-grip ? 0px : parent.width - 9px;y:33px;width:9px;height:parent.height - 66px;handle:1;}
+    Drag {x:36px;y:Talk.top-grip ? 0px : parent.height - 10px;width:parent.width - 72px;height:10px;handle:2;}
+    Drag {
+        x:Talk.left-grip ? 3px : parent.width - 27px;y:Talk.top-grip ? 3px : parent.height - 27px;
+        width:24px;height:24px;handle:3;
+        for i in 3: Rectangle {
+            width:2px;height:2px;border-radius:1px;background:#8895a4;
+            x:Talk.left-grip ? 6px+i*3px : 16px - i*3px;
+            y:Talk.top-grip ? 13px - i*3px : 9px+i*3px;
+        }
+    }
+    tools := Tools {visible:Talk.tools; enabled:Talk.tools;}
+}

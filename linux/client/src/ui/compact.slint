@@ -1,0 +1,101 @@
+import {Host,Action,Drag,Label,Note,Icon,Aylbi} from "base.slint";
+import {Dash,Wave,Cover,Gauge} from "widgets.slint";
+
+export component Disc inherits Rectangle {
+    in property <bool> example;
+    in property <int> cover: Host.prefs.cover;
+    border-radius: self.width/2; background:#0b0e16;
+    if root.cover==0: Cover {x:4px;y:4px;width:parent.width - 8px;height:self.width;border-radius:self.width/2;example:root.example;}
+    if root.cover==2: Aylbi {x:2px;y:4px;width:parent.width - 4px;height:parent.height - 8px;alive:false;}
+    if root.cover==1: Rectangle {
+        x:4px;y:4px;width:parent.width - 8px;height:self.width;
+        border-radius:self.width/2;background:@linear-gradient(125deg,#232535,#677186,#0c1022,#293145,#101423);
+        for i in 4: Rectangle {
+            x:i*3px;y:self.x;width:parent.width - i*6px;height:self.width;
+            border-radius:self.width/2;border-width:1px;border-color:#98a3b54a;
+        }
+        Rectangle {x:(parent.width - self.width)/2;y:self.x;width:parent.width*0.41;height:self.width;
+            border-radius:self.width/2;background:Host.accent;
+            Rectangle {x:(parent.width - self.width)/2;y:self.x;width:parent.width*0.35;height:self.width;
+                border-radius:self.width/2;background:#090f16;}
+        }
+    }
+    Gauge {x:1px;y:1px;width:parent.width - 2px;height:self.width;stroke:2px;fraction:root.example ? 0.68 : Host.media.progress;base:#384153;}
+}
+component QuickStrip inherits Rectangle {
+    for item[i] in [
+        {icon:"prev",available:Host.media.previous,title:"Предыдущий трек"},
+        {icon:Host.media.playing ? "pause" : "play",available:Host.media.toggle,title:Host.media.playing ? "Пауза" : "Продолжить"},
+        {icon:"next",available:Host.media.next,title:"Следующий трек"}
+    ]: Action {
+        x:i==0 ? 8px : i==1 ? 53px : 103px;y:i==1 ? 6px : 8px;
+        width:i==1 ? 48px : 43px;height:self.width;radius:self.width/2;
+        icon:item.icon;icon-size:22px;name:item.title;primary:i==1;ink:i==1 ? #09131a : white;
+        active:item.available;command:"quick";arg:i - 1;
+    }
+    Rectangle {
+        x:152px;y:5px;width:150px;height:50px;
+        background:Host.accent.with-alpha(Dash.hold*0.22);border-radius:17px;
+        Cover {x:5px;y:5px;width:40px;height:40px;example:!Host.media.has-art;}
+        Label {x:53px;y:3px;width:93px;height:22px;font-size:14px;font-weight:600;text:Dash.headline;}
+        Note {x:53px;y:24px;width:93px;height:18px;font-size:12px;text:Dash.subtitle;}
+        Rectangle {x:53px;y:45px;width:88px*Dash.hold;height:2px;background:Host.accent;}
+        Action {name:"Открыть плеер";command:"quick";arg:2;background:transparent;}
+    }
+    Aylbi {x:304px;y:8px;width:60px;height:44px;}
+    Drag {x:304px;width:62px;handle:4;}
+}
+component Banner inherits Rectangle {
+    if Dash.kind==7: Rectangle {
+        Rectangle {x:13px;y:13px;width:40px;height:40px;border-radius:14px;background:#181b22;
+            if Dash.symbol=="music" && Host.media.has-art: Cover {border-radius:10px;}
+            if Dash.symbol!="music" || !Host.media.has-art: Icon {x:9px;y:9px;width:22px;height:22px;glyph:Dash.symbol;ink:Host.accent;}
+        }
+        Label {x:64px;y:10px;width:225px;height:22px;text:Dash.headline;font-weight:600;}
+        Note {x:64px;y:33px;width:225px;height:21px;text:Dash.subtitle;}
+    }
+    if Dash.kind==8: Rectangle {
+        Icon {x:13px;y:13px;width:22px;height:22px;glyph:Dash.symbol;ink:Host.accent;}
+        Rectangle {x:43px;y:21px;width:134px;height:6px;border-radius:3px;background:#252b35;
+            Rectangle {x:0px;width:parent.width*(Host.media.muted ? 0 : Host.media.volume)/100;border-radius:3px;background:Host.accent;}
+        }
+        Label {x:185px;width:42px;text:(Host.media.muted ? 0 : Host.media.volume)+"%";horizontal-alignment:right;font-size:14px;}
+    }
+}
+export component Compact inherits FocusScope {
+    accessible-role:button;accessible-label:"Открыть чат с Айлби";
+    accessible-action-default=>{Host.act("chat",0);}
+    key-pressed(e)=>{if e.text==Key.Return || e.text==" " {if !e.repeat {Host.act("chat",0);}return accept;}return reject;}
+    if Dash.kind==0: Aylbi {x:4px;y:2px;width:60px;height:44px;}
+    if Dash.kind==1: Rectangle {
+        Wave {x:8px;y:11px;width:25px;height:20px;}
+        Label {x:37px;width:parent.width - 94px;text:Dash.headline;horizontal-alignment:center;
+            font-size:root.width>214px ? 14px : 16px;font-weight:600;
+            color:Host.timers.started || Host.timers.watch-started ? Host.accent : #f6f8fd;}
+        Aylbi {x:parent.width - 56px;y:3px;width:50px;height:36px;}
+    }
+    if Dash.kind==2: Rectangle {
+        Label {x:8px;y:2px;width:93px;height:24px;text:Dash.degrees;font-size:17px;font-weight:600;horizontal-alignment:center;}
+        Note {x:8px;y:26px;width:93px;height:18px;text:Dash.weather;font-size:12.5px;horizontal-alignment:center;}
+        Aylbi {x:parent.width - 64px;y:2px;width:60px;height:44px;}
+    }
+    if Dash.kind==3: Disc {example:!Host.media.has-art;}
+    if Dash.kind==4 || Dash.kind==5: Rectangle {
+        Cover {x:6px;y:6px;width:40px;height:40px;border-radius:16px;example:!Host.media.has-art;}
+        if Host.media.playing: Wave {x:Dash.kind==4 ? 57px : 214px;y:15px;width:23px;height:22px;}
+        if Dash.kind==5: Rectangle {
+            x:56px;width:150px;
+            Label {y:4px;height:21px;font-weight:600;text:Host.media.title;}
+            Note {y:25px;height:19px;text:Host.media.playing ? Host.media.artist : "На паузе";}
+        }
+        Aylbi {x:parent.width - 63px;y:4px;width:60px;height:44px;}
+    }
+    if (Dash.kind==3||Dash.kind==4) && !Host.media.playing: Rectangle {
+        x:Dash.kind==4 ? 60px : 26px;y:Dash.kind==4 ? 16px : 26px;
+        width:21px;height:21px;border-radius:11px;background:#090a0e;
+        Icon {x:4px;y:4px;width:13px;height:13px;glyph:"pause";ink:Host.accent;}
+    }
+    if Dash.kind>6: Banner {}
+    Drag {handle:4;}
+    if Dash.kind==6: QuickStrip {}
+}

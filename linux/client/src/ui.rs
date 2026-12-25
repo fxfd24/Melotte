@@ -1,0 +1,1 @@
+slint::slint! {export {Atleyra, Output, Glass, Center, Desk, ShieldView, Story, ModelRow, Dash, Talk, MessageView, Paragraph, Host, Preferences, TrackView, TimerView, RowInfo, Dialog} from "atleyra.slint";}
