@@ -31,7 +31,7 @@ jobs:
           rustc --version
           cargo --version
           sudo apt-get -o Acquire::Retries=3 update -qq
-          sudo apt-get -y --no-install-recommends install xvfb xauth xdotool x11-xkb-utils x11-xserver-utils libxkbcommon-x11-0 libgl1-mesa-dri libegl1 libglx-mesa0 libfontconfig1-dev libx11-dev libxcb1-dev libxext-dev libxfixes-dev libxrandr-dev libxkbcommon-dev libxi-dev libxtst-dev libxdo-dev libdbus-1-dev libudev-dev libasound2-dev libatspi2.0-dev libssl-dev python3-gi gir1.2-gtk-3.0 at-spi2-core dbus-x11 openbox tesseract-ocr-rus tesseract-ocr-eng libtesseract5 fonts-dejavu-core
+          sudo apt-get -y --no-install-recommends install xvfb xauth xdotool x11-xkb-utils x11-xserver-utils libxkbcommon-x11-0 libgl1-mesa-dri libegl1 libglx-mesa0 libfontconfig1-dev libx11-dev libxcb1-dev libxext-dev libxfixes-dev libxrandr-dev libxkbcommon-dev libxi-dev libxtst-dev libxdo-dev libdbus-1-dev libudev-dev libasound2-dev libatspi2.0-dev libssl-dev python3-gi gir1.2-gtk-3.0 at-spi2-core dbus-x11 openbox tesseract-ocr tesseract-ocr-rus tesseract-ocr-eng libtesseract5 fonts-dejavu-core
       - name: Build locked sources
         run: cargo build --locked
       - name: Test full workspace
@@ -43,15 +43,32 @@ jobs:
       - name: Formatting
         if: always() && !cancelled()
         run: cargo fmt --all --check
-      - name: Clippy
-        if: always() && !cancelled()
-        run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Check OCR on synthetic text
         if: always() && !cancelled()
         run: cargo test --locked -p orbit-linux --lib -- --ignored --exact ocr::tests::synthetic_text
       - name: Check app in virtual X11
         if: always() && !cancelled()
-        run: timeout 150s env SHELLOPTS=xtrace tests/x11-smoke.sh
+        run: |
+          if timeout 150s env SHELLOPTS=xtrace tests/x11-smoke.sh; then exit 0; fi
+          # Failure diagnostics are limited to the synthetic Xvfb session.
+          cat >target/review-screen.py <<'PY'
+          import gi
+          gi.require_version('Gdk', '3.0')
+          from gi.repository import Gdk
+          w = Gdk.get_default_root_window()
+          Gdk.pixbuf_get_from_window(w, 0, 0, w.get_width(), w.get_height()).savev("target/fixture.png", "png", [], [])
+          PY
+          cat >target/show-fixture <<'SH'
+          /usr/bin/python3 target/review-screen.py
+          tesseract target/fixture.png stdout --psm 11 -l rus+eng tsv | awk -F'\t' '$12!="" {print $7, $8, $12}' | tail -65
+          SH
+          /usr/bin/python3 - <<'PY'
+          from pathlib import Path
+          code = Path("tests/x11-smoke.sh").read_text()
+          Path("tests/inspect-fixture.sh").write_text(code.replace("trap 'stop;", "trap 'bash target/show-fixture || true; stop;"))
+          PY
+          timeout 150s env SHELLOPTS=xtrace bash tests/inspect-fixture.sh || true
+          exit 1
       - name: Check GTK messaging fixture
         if: always() && !cancelled()
         run: |
@@ -60,3 +77,9 @@ jobs:
             bin=$(cargo test --locked --lib -p orbit-linux --no-run --message-format=json | /usr/bin/python3 -c 'import json,sys; print(next(o["executable"] for s in sys.stdin if (o:=json.loads(s)).get("executable")))')
             ORBIT_FIXTURE_MODE=capture timeout 60s tests/isolated.sh tests/fixtures/gtk.sh capture "$bin" --ignored --exact lab::selected_gtk_window
           done
+      - name: Compact startup and idle sample in Xvfb
+        if: always() && !cancelled()
+        run: timeout 60s tests/isolated.sh /usr/bin/python3 tests/idle.py
+      - name: Clippy
+        if: always() && !cancelled()
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings

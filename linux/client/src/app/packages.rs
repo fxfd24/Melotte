@@ -616,8 +616,8 @@ impl App {
                 let i=r.number;
                 self.ask(Pending::Download(Job::Art(i)),"Загрузить иллюстрацию?","Скачаю архив выпуска с GitHub и проверю его по подписанному описанию. Можно читать текст без иллюстрации.","Скачать");
             }
-            "story-zoom"=>r.zoom=!r.zoom,
-            "story-pause"=>r.paused=!r.paused,
+            "story-zoom" => r.zoom = !r.zoom,
+            "story-pause" => r.paused = !r.paused,
             "update" if r.available()&&r.fetched=>{
                 let title=if installed(&self.paths){"Установить обновление?"}else{"Сохранить новую версию?"};
                 self.ask(Pending::ApplyUpdate,title,"Проверю пакет повторно. В установленной версии заменю программу в профиле. Для переносной копии выбери новое имя файла.","Продолжить");

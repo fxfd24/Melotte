@@ -481,7 +481,9 @@ mod tests {
         assert!(!check(json!([])));
         assert!(!check(json!([cloud])));
         assert!(!check(json!([local, cloud])));
-        assert!(!check(json!([{"name": OLLAMA_MODEL, "remote_model": "cloud"}])));
+        assert!(!check(
+            json!([{"name": OLLAMA_MODEL, "remote_model": "cloud"}])
+        ));
         assert!(!check(json!([{"name": OLLAMA_MODEL, "remote_host": null}])));
         assert!(!check(json!([{"name": OLLAMA_MODEL, "model": "other"}])));
     }

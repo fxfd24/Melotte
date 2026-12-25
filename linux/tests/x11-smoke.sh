@@ -7,7 +7,11 @@ unset WAYLAND_DISPLAY
 export LP_NUM_THREADS=2
 exec xvfb-run -a -s '-screen 0 1280x1024x24 -nolisten tcp -noreset' bash -eu <<'LAB'
 work=$(mktemp -d)
-export XDG_CONFIG_HOME=$work/config XDG_CACHE_HOME=$work/cache
+mkdir -m 700 "$work"/{config,cache,data,runtime,state}
+export HOME=$work XDG_CONFIG_HOME=$work/config XDG_CACHE_HOME=$work/cache
+export XDG_DATA_HOME=$work/data XDG_RUNTIME_DIR=$work/runtime XDG_STATE_HOME=$work/state
+export PULSE_SERVER=unix:$work/no-audio PIPEWIRE_REMOTE=offline-orbit
+export XDG_SESSION_TYPE=x11 GSETTINGS_BACKEND=memory
 export DBUS_SESSION_BUS_ADDRESS=unix:path=$work/absent
 stop() {
     if [[ -n ${pid:-} ]]; then
@@ -23,14 +27,24 @@ start() {
     pid=$!
     win=$(timeout 15 xdotool search --all --sync --onlyvisible --pid "$pid" --name '^Orbit$' | head -1)
     [[ -n "$win" ]]
-    xdotool windowfocus "$win"
+    timeout 5 xdotool windowfocus --sync "$win"
 }
 geometry() {
+    # X11 resizes the window before Slint dispatches the new focus. Wait
+    # for stable geometry and keyboard ownership before the next key.
+    local stable=0
     for attempt in {1..60}; do
-        if xdotool getwindowgeometry "$win" | grep -q "Geometry: $1$"; then return; fi
+        if xdotool getwindowgeometry "$win" | grep -q "Geometry: $1$" &&
+            [[ $(xdotool getwindowfocus -f) == "$win" ]]; then
+            stable=$((stable+1))
+            if (( stable == 3 )); then return; fi
+        else
+            stable=0
+        fi
         sleep 0.1
     done
     echo "Expected $1 after line ${BASH_LINENO[0]}" >&2
+    xdotool getwindowfocus -f >&2
     xdotool getwindowgeometry "$win"
     exit 1
 }

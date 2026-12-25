@@ -196,13 +196,18 @@ impl App {
             "monitor"=>{l.monitor=(l.monitor+1)%self.desktop.areas.len();l.dock(0.5,l.y>0.5);}
             "format"=>l.format(n as usize),
             "zoom"=>if n==0{l.zoom=100;}else{l.zoom_by(n.signum() as i16);},
-            "hover"=>s.hover=!s.hover,
+            "hover" => s.hover = !s.hover,
             "motion" if s.performance.lite(self.forced_lite,self.hardware.small())=>self.open_center(Section::Performance),
-            "motion"=>s.motion=!s.motion,
-            "face"=>s.face=!s.face,
-            "show-volume"=>s.show_volume=!s.show_volume,
-            "track"=>s.music.show_track=!s.music.show_track,
-            "fullscreen"=>{s.fullscreen=!s.fullscreen;if self.desktop.xwayland{self.toast("В Wayland часть полноэкранных окон недоступна.");}}
+            "motion" => s.motion = !s.motion,
+            "face" => s.face = !s.face,
+            "show-volume" => s.show_volume = !s.show_volume,
+            "track" => s.music.show_track = !s.music.show_track,
+            "fullscreen" => {
+                s.fullscreen = !s.fullscreen;
+                if self.desktop.xwayland {
+                    self.toast("В Wayland часть полноэкранных окон недоступна.");
+                }
+            }
             "auto"=>{self.set_auto(!self.auto);}
             "notifications" if s.notices=>s.notices=false,
             "notifications"=>self.request_notices(),
