@@ -151,10 +151,7 @@ impl App {
             Some(Pending::TaskTargets(selector)) => self.prepare(selector, i),
             Some(Pending::Cities(cities)) => {
                 if let Some(c) = cities.get(i) {
-                    self.chat.settings.city = Some(c.clone());
-                    self.chat.settings.view = View::Weather;
-                    self.weather.reset();
-                    self.forecast();
+                    self.weather.select(&mut self.chat.settings, c.clone());
                     self.toast(format!("Погода · {}", c.name));
                 }
             }
@@ -205,10 +202,7 @@ impl App {
                     self.toast("Введи название города буквами. Например, Казань.");
                     return;
                 }
-                self.city_chat = true;
-                self.search_city(&field);
-                self.status = "Ищу город в Open-Meteo…".into();
-                self.sync_chat();
+                self.search_city(&field, weather::Search::Chat);
             }
             Pending::Extension => match notices::install() {
                 Ok(()) => self.ask(Pending::Information, "Расширение скопировано", "Войди в сеанс GNOME заново и включи Atleyra в «Расширениях». Затем вернись в настройки Atleyra и разреши приём. Приём пока выключен.", ""),

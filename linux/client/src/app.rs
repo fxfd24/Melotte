@@ -148,7 +148,6 @@ struct App {
     banner: Option<widgets::Banner>,
     notices: Option<notices::Notices>,
     weather: weather::Weather,
-    city_chat: bool,
     job: Option<Transfer>,
     releases: packages::Updates,
     section: Section,
@@ -265,7 +264,6 @@ impl App {
             banner: None,
             notices: None,
             weather: weather::Weather::default(),
-            city_chat: false,
             job: None,
             releases: packages::Updates::default(),
             section: Section::Models,
@@ -317,7 +315,10 @@ impl App {
         }
     }
     fn busy(&self) -> bool {
-        self.voice.is_some() || self.generation.is_some() || self.flight.is_some()
+        self.voice.is_some()
+            || self.generation.is_some()
+            || self.flight.is_some()
+            || self.weather.searching(weather::Search::Chat)
     }
     fn talk(&self) -> Talk<'_> {
         self.ui.global::<Talk>()

@@ -158,6 +158,10 @@ impl App {
         self.talk().set_tools(false);
         self.talk().set_history(false);
         if page != Page::Chat {
+            if self.weather.searching(weather::Search::Chat) {
+                self.weather.clear_search();
+                self.status.clear();
+            }
             self.chat.interrupt();
             self.sync_chat();
         }

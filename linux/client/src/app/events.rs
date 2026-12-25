@@ -299,7 +299,11 @@ impl App {
                 } else if token == 0 {
                     match cmd.as_str() {
                         "submit" | "tip" => self.submit(&text, cmd == "tip"),
-                        "find-city" => self.search_city(&text),
+                        "find-city"
+                            if place == Place::Center && self.section == Section::Appearance =>
+                        {
+                            self.search_city(&text, weather::Search::Settings)
+                        }
                         "model-search" => self.model_page(true),
                         _ => {}
                     }

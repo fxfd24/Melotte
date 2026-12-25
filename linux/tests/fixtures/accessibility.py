@@ -32,6 +32,10 @@ def inspect():
             continue
         tree = list(nodes(app))
         names = {node.get_name() for node in tree}
+        if expected == "city-pending":
+            return "Стоп" in names and "Отправить" not in names
+        if expected == "city-idle":
+            return "Отправить" in names and "Стоп" not in names
         if expected == "widgets":
             return {"Плеер", "Время", "Файлы", "Система"} <= names
         if expected == "timer":

@@ -41,7 +41,7 @@ fi
 export ORBIT_BIN=$PWD/target/test/Atleyra
 [[ -x "$ORBIT_BIN" && -x "$ORBIT_BIN-Lite" ]] || { echo 'Run tests/build-pair.sh first' >&2; exit 2; }
 for name in install-roundtrip x11-smoke window-lab accessibility reading desktop widgets file-shelf \
-    music-hover voice private-skills profile-compat catalog local-conversation handoff shortcuts planner task-review \
+    music-hover voice private-skills profile-compat catalog weather local-conversation handoff shortcuts planner task-review \
     access-lab stream-mask lite; do
     echo "== $name =="
     "tests/$name.sh"

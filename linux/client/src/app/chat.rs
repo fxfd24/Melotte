@@ -736,6 +736,9 @@ impl App {
         }
     }
     pub(super) fn abort_work(&mut self) {
+        if self.weather.searching(weather::Search::Chat) {
+            self.weather.clear_search();
+        }
         self.desktop.escape(false);
         if let Some(v) = self.voice.take() {
             v.abort();

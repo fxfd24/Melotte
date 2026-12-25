@@ -257,10 +257,7 @@ impl App {
             }
             "set-city" => {
                 if let Some(c) = self.weather.choices.get(n as usize).cloned() {
-                    s.city = Some(c);
-                    s.view = View::Weather;
-                    self.weather.reset();
-                    self.forecast();
+                    self.weather.select(s, c);
                     self.update_weather();
                     if let Some(d) = self.desk() {
                         d.set_query("".into());
@@ -310,7 +307,7 @@ impl App {
         } else {
             dash.set_degrees("—".into());
             dash.set_weather(
-                if self.weather.pending() {
+                if self.weather.updating() {
                     "Обновляю…"
                 } else {
                     "Нет данных"
@@ -322,14 +319,18 @@ impl App {
             d.set_matches(strings(
                 self.weather.choices.iter().map(|c| c.name.as_str()),
             ));
-            d.set_weather_hint(self.weather.status.as_str().into());
-            d.set_fetching(self.weather.pending());
+            d.set_weather_hint(self.weather.hint().into());
+            d.set_fetching(self.weather.searching(weather::Search::Settings));
             self.host().set_prefs(self.preferences());
         }
     }
-    pub(super) fn search_city(&mut self, q: &str) {
-        if let Some((id, q)) = self.weather.search(q) {
+    pub(super) fn search_city(&mut self, q: &str, source: weather::Search) {
+        if let Some((id, q)) = self.weather.search(q, source) {
             self.worker(move || Worker::Cities(id, weather::find(&q)));
+            if source == weather::Search::Chat {
+                self.status = self.weather.status.clone();
+                self.sync_chat();
+            }
         }
         self.update_weather();
     }

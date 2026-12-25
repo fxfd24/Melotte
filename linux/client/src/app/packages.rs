@@ -158,10 +158,13 @@ impl App {
                     }
                 }
                 Worker::Cities(id, result) => {
-                    self.weather.found(id, result);
+                    let Some(source) = self.weather.found(id, result) else {
+                        continue;
+                    };
                     self.update_weather();
-                    if self.city_chat && !self.weather.pending() {
-                        self.city_chat = false;
+                    if source == weather::Search::Chat {
+                        let cities = std::mem::take(&mut self.weather.choices);
+                        let message = std::mem::take(&mut self.weather.status);
                         self.status.clear();
                         self.sync_chat();
                         if self.page == Page::Chat
@@ -169,17 +172,12 @@ impl App {
                             && self.review.is_none()
                             && !self.busy()
                         {
-                            if self.weather.choices.is_empty() {
-                                self.toast(self.weather.status.clone());
+                            if cities.is_empty() {
+                                self.toast(message);
                             } else {
-                                let labels = self
-                                    .weather
-                                    .choices
-                                    .iter()
-                                    .map(|c| c.name.clone())
-                                    .collect();
+                                let labels = cities.iter().map(|c| c.name.clone()).collect();
                                 self.choose(
-                                    Pending::Cities(self.weather.choices.clone()),
+                                    Pending::Cities(cities),
                                     "Выбери город",
                                     "После выбора включу погоду на островке.",
                                     labels,

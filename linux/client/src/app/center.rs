@@ -48,6 +48,9 @@ impl App {
             self.center = Some(c);
         }
         self.section = section;
+        if section != Section::Appearance {
+            self.weather.clear_search();
+        }
         self.desk().unwrap().set_section(section as i32);
         self.sync_settings();
         self.update_transfer();
@@ -65,6 +68,7 @@ impl App {
         if self.center.is_none() {
             return;
         }
+        self.weather.clear_search();
         self.dismiss();
         self.end_preview();
         self.releases.zoom = false;
