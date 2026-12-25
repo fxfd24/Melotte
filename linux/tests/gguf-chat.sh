@@ -28,27 +28,26 @@ start_client
 wait_for active
 sleep .5
 snapshot ready
-submit 'Capital of France? One word.'
-snapshot asking
-reply() { /usr/bin/python3 tests/fixtures/accessibility.py "$pid" "turns-$1"; }
-reply 1
+ask() {
+    local question=$1
+    submit "$question"
+    printf reset | xclip -selection clipboard
+    /usr/bin/python3 tests/fixtures/accessibility.py "$pid" copy-reply "$question" "$win"
+    wait_for copied_answer "$question"
+}
+copied_answer() {
+    local word
+    word=$(get_clipboard)
+    [[ -n "$word" && "$word" != reset && "$word" != "$1" ]]
+}
+ask 'Capital of France? One word.'
 server=$(pgrep -P "$pid" -x llama-server)
 [[ -n "$server" ]]
 if [[ ${ORBIT_TEST_VULKAN:-0} == 1 ]]; then
     grep -Fq 'libggml-vulkan.so' "/proc/$server/maps"
 fi
 snapshot first-reply
-printf reset | xclip -selection clipboard
-tap 298 130
-copied_answer() {
-    local word
-    word=$(get_clipboard)
-    [[ -n "$word" && "$word" != reset && "$word" != 'Capital of France? One word.' ]]
-}
-wait_for copied_answer
-
-submit 'A second city? One word.'
-reply 2
+ask 'A second city? One word.'
 snapshot second-reply
 [[ $(pgrep -P "$pid" -x llama-server) == "$server" ]]
 submit 'List 500 names of cities, one per line.'

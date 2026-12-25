@@ -102,8 +102,16 @@ impl Dispatch {
         let d = self.clone();
         let mut ctrl = false;
         let mut cursor = None;
+        let mut first_frame = place == Place::Island;
         w.on_winit_window_event(move |window, e| {
             match e {
+                WindowEvent::RedrawRequested if first_frame => {
+                    // The initial X11 surface can still have the chat dimensions
+                    // when the first compact frame is swapped. A static island
+                    // (including Lite) has no animation to paint it again.
+                    first_frame = false;
+                    window.with_winit_window(|w| w.request_redraw());
+                }
                 WindowEvent::ModifiersChanged(m) => ctrl = m.state().control_key(),
                 WindowEvent::KeyboardInput { event, .. }
                     if ctrl

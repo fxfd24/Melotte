@@ -7,7 +7,7 @@ case "${1:-}" in
     *) echo "Usage: tests/check.sh [--gui]" >&2; exit 2;;
 esac
 for cmd in cargo xvfb-run Xvfb xauth xdotool xrandr xrdb xprop xwininfo xclip openbox xcompmgr \
-    import convert dbus-run-session gdbus gjs gnome-keyring-daemon pulseaudio pactl \
+    import convert dbus-run-session gdbus gsettings gjs gnome-keyring-daemon pulseaudio pactl \
     parec desktop-file-validate ip unshare openssl; do
     command -v "$cmd" >/dev/null || { echo "Missing $cmd. See README.md" >&2; exit 2; }
 done

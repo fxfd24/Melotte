@@ -1,5 +1,6 @@
-"""Read the AT-SPI tree of our own Atleyra process in the private test bus."""
+"""Check AT-SPI controls of our own Atleyra process on the private test bus."""
 import os
+import subprocess
 import sys
 import time
 
@@ -31,10 +32,27 @@ def inspect():
             continue
         tree = list(nodes(app))
         names = {node.get_name() for node in tree}
-        if expected.startswith("turns-"):
-            turns = int(expected.removeprefix("turns-"))
-            return ("Отправить" in names and "Стоп" not in names and
-                    sum(n.get_name() == "Скопировать" for n in tree) == 2 * turns)
+        if expected == "widgets":
+            return {"Плеер", "Время", "Файлы", "Система"} <= names
+        if expected == "timer":
+            return {"Убавить минуту", "Добавить минуту", "Запустить"} <= names
+        if expected == "stopwatch":
+            return {"Круг", "Запустить"} <= names and "Убавить минуту" not in names
+        if expected == "copy-reply":
+            if "Отправить" not in names or "Стоп" in names:
+                return False
+            # AccessKit omits controls scrolled out of view. A long reply
+            # can hide all copy buttons. Find the answer after this prompt,
+            # even if previous turns are outside the visible viewport.
+            for index, node in enumerate(tree):
+                if node.get_name() == sys.argv[3] and node.get_role() == Atspi.Role.LABEL:
+                    for button in tree[index + 1:]:
+                        if (button.get_name() == "Скопировать" and
+                                button.get_role() == Atspi.Role.PUSH_BUTTON):
+                            return button.get_action_iface().do_action(0)
+            subprocess.run(["xdotool", "mousemove", "--window", sys.argv[4],
+                            "115", "200", "click", "4"], check=True, timeout=3)
+            return False
         if expected in ("offer", "no-offer"):
             return ("Действия" in names and
                     ("Перенести в «Действия»" in names) == (expected == "offer"))
@@ -63,7 +81,7 @@ Atspi.init()
 try:
     # AccessKit publishes visibility changes after the next painted frame.
     time.sleep(.4)
-    for _ in range(1200 if expected.startswith("turns-") else 20):
+    for _ in range(1200 if expected == "copy-reply" else 20):
         if inspect():
             print(f"AT-SPI · {expected} OK")
             break

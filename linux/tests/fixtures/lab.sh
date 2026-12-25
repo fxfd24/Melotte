@@ -50,8 +50,9 @@ start_client() {
     pid=$!
     win=$(timeout 15 xdotool search --all --sync --onlyvisible --pid "$pid" --name "^${client_title:-Atleyra}$" | head -1)
     [[ -n "$win" ]]
-    # Openbox can report a mapped XID while the first Slint frame is still drawing.
-    sleep .55
+    # The window manager can map an empty XID before Slint has laid out the UI.
+    /usr/bin/python3 tests/fixtures/first_frame.py "$win"
+    sleep .3
 }
 size() {
     xdotool getwindowgeometry "$win" | awk '/Geometry:/ {print $2}'

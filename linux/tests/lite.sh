@@ -19,7 +19,11 @@ xdotool key Escape
 geometry 58x41
 stop_client
 echo '{"met_orbi":true,"motion":true,"performance":"Full","brain":"ollama:qwen3.5:4b"}' >"$profile"
-start_client "${flags[@]}"
+# With no animation there may be no later frame to repair a blank tray startup.
+start_client "${flags[@]}" --tray
+geometry 58x41
+snapshot lite-island
+tap 29 20
 geometry 335x513
 wait_for active
 tap 78 470

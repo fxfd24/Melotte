@@ -6,6 +6,8 @@ if [[ -z "${ORBIT_BIN:-}" ]]; then cargo build --locked; fi
 tests/isolated.sh bash <<'LAB'
 source tests/fixtures/lab.sh
 start_wm
+gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status ScreenReaderEnabled '<true>'
+controls() { /usr/bin/python3 tests/fixtures/accessibility.py "$pid" "$1"; }
 echo '{"met_orbi":true,"motion":false,"minutes":180}' >"$profile"
 start_client
 wait_for active
@@ -13,7 +15,10 @@ xdotool key Ctrl+comma
 sleep .35
 tap 119 74
 geometry 335x284
+# The X11 size can change before the new panel accepts input.
+controls widgets
 tap 124 252
+controls timer
 capture_digits() {
     import -window "$win" "$HOME/frame.png"
     convert "$HOME/frame.png" -crop 205x58+28+81 +repage "rgb:$HOME/$1"
@@ -38,6 +43,7 @@ tap 308 179
 capture_digits reset
 cmp "$HOME/initial" "$HOME/reset"
 tap 138 69
+controls stopwatch
 tap 279 110
 sleep .6
 tap 227 180

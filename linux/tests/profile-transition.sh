@@ -48,6 +48,7 @@ tap 143 205
 geometry 335x417
 sleep .3
 tap 119 247
+wait_for test -s "$auto"
 wait_for grep -qF "$old" "$auto"
 stop_client
 sha256sum "$chats" >"$HOME/before"
@@ -77,9 +78,13 @@ stop_client
 "$binary" --uninstall
 [[ -s "$chats" && -f "$profile" && ! -e "$auto" && ! -e "$new" ]]
 if [[ "$product" == Orbit ]]; then
-    # Returning to the previous client should preserve the newly chosen view.
-    client_title=Orbit binary="$old" start_client --tray
+    # Check that Orbit reads the new view. Its original --tray build can
+    # leave a static planet transparent on startup, so fold the old chat.
+    client_title=Orbit binary="$old" start_client
+    wait_for active
+    xdotool key Escape
     geometry 58x41
+    /usr/bin/python3 tests/fixtures/first_frame.py "$win"
     stop_client
 fi
 echo "Profile, history, learning refusal and autostart from $product OK"

@@ -61,3 +61,41 @@ for _ in {1..6}; do tap 248 361; done
 snapshot after-tour
 echo 'Manual tour without motion OK'
 LAB
+
+tests/isolated.sh bash <<'LAB'
+source tests/fixtures/lab.sh
+start_wm
+export GSETTINGS_BACKEND=keyfile
+# Use the private config directory for the GNOME animation preference.
+fixed_lite=false
+if "$binary" --version | grep -q "^Atleyra Lite "; then fixed_lite=true; fi
+capture_planet() {
+    import -window "$win" "$HOME/frame.png"
+    convert "$HOME/frame.png" "rgb:$HOME/$1"
+}
+for mode in motion face system live; do
+    gsettings set org.gnome.desktop.interface enable-animations true
+    case "$mode" in
+        motion) echo '{"motion":false}' >"$profile" ;;
+        face) echo '{"motion":true,"face":false}' >"$profile" ;;
+        system)
+            echo '{"motion":true,"face":true}' >"$profile"
+            gsettings set org.gnome.desktop.interface enable-animations false ;;
+        live) echo '{"motion":true,"face":true,"performance":"Full"}' >"$profile" ;;
+    esac
+    xdotool mousemove 75 910
+    start_client --tray
+    geometry 58x41
+    capture_planet before
+    xdotool mousemove 1110 140
+    sleep .65
+    capture_planet after
+    if [[ "$mode" == live && $fixed_lite == false ]]; then
+        if cmp -s "$HOME/before" "$HOME/after"; then echo "Missing animation"; exit 1; fi
+    else
+        cmp "$HOME/before" "$HOME/after"
+    fi
+    echo "Compact frame with $mode setting OK"
+    stop_client
+done
+LAB
