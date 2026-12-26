@@ -1,12 +1,44 @@
 use super::*;
 use slint::{
     CloseRequestResponse,
+    platform::WindowEvent as SlintEvent,
     winit_030::{
         EventResult,
         winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent},
+        winit::keyboard::{Key, KeyCode, ModifiersState, PhysicalKey},
     },
 };
 use std::{cell::Cell, rc::Weak};
+
+// Slint matches editing shortcuts by Latin text. On a Russian layout the
+// physical copy key produces Cyrillic "с". Keep ordinary input, alternative
+// Latin layouts, AltGr and system shortcuts on their normal path.
+fn editing_key(
+    modifiers: ModifiersState,
+    physical: PhysicalKey,
+    key: &Key,
+) -> Option<&'static str> {
+    if !matches!(key, Key::Character(c) if !c.is_ascii()) {
+        return None;
+    }
+    let PhysicalKey::Code(code) = physical else {
+        return None;
+    };
+    if modifiers == (ModifiersState::CONTROL | ModifiersState::SHIFT) && code == KeyCode::KeyZ {
+        return Some("z");
+    }
+    if modifiers != ModifiersState::CONTROL {
+        return None;
+    }
+    match code {
+        KeyCode::KeyA => Some("a"),
+        KeyCode::KeyC => Some("c"),
+        KeyCode::KeyV => Some("v"),
+        KeyCode::KeyX => Some("x"),
+        KeyCode::KeyZ => Some("z"),
+        _ => None,
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Place {
@@ -100,7 +132,7 @@ impl Dispatch {
             CloseRequestResponse::KeepWindowShown
         });
         let d = self.clone();
-        let mut ctrl = false;
+        let mut modifiers = ModifiersState::empty();
         let mut cursor = None;
         let mut first_frame = place == Place::Island;
         w.on_winit_window_event(move |window, e| {
@@ -112,20 +144,42 @@ impl Dispatch {
                     first_frame = false;
                     window.with_winit_window(|w| w.request_redraw());
                 }
-                WindowEvent::ModifiersChanged(m) => ctrl = m.state().control_key(),
-                WindowEvent::KeyboardInput { event, .. }
-                    if ctrl
+                WindowEvent::ModifiersChanged(m) => modifiers = m.state(),
+                WindowEvent::KeyboardInput {
+                    event,
+                    is_synthetic: false,
+                    ..
+                } => {
+                    if modifiers == ModifiersState::CONTROL
                         && place == Place::Island
-                        && event.physical_key
-                            == slint::winit_030::winit::keyboard::KeyCode::Comma
-                        && event.state == ElementState::Pressed =>
-                {
-                    if !event.repeat {
-                        d.queue(Signal::Tools);
+                        && event.physical_key == KeyCode::Comma
+                        && event.state == ElementState::Pressed
+                    {
+                        if !event.repeat {
+                            d.queue(Signal::Tools);
+                        }
+                        return EventResult::PreventDefault;
                     }
-                    return EventResult::PreventDefault;
+                    if let Some(key) =
+                        editing_key(modifiers, event.physical_key, &event.logical_key)
+                    {
+                        let text = key.into();
+                        window.dispatch_event(match event.state {
+                            ElementState::Pressed if event.repeat => {
+                                SlintEvent::KeyPressRepeated { text }
+                            }
+                            ElementState::Pressed => SlintEvent::KeyPressed { text },
+                            ElementState::Released => SlintEvent::KeyReleased { text },
+                        });
+                        return EventResult::PreventDefault;
+                    }
                 }
-                WindowEvent::Focused(v) => d.queue(Signal::Focus(place, *v)),
+                WindowEvent::Focused(v) => {
+                    if !v {
+                        modifiers = ModifiersState::empty();
+                    }
+                    d.queue(Signal::Focus(place, *v));
+                }
                 WindowEvent::ScaleFactorChanged { scale_factor, .. } if place == Place::Island => {
                     d.queue(Signal::Dpi(*scale_factor as f32))
                 }
@@ -169,9 +223,12 @@ impl Dispatch {
                         MouseScrollDelta::PixelDelta(p) => p.y as f32,
                     };
                     if n != 0. {
-                        d.queue(Signal::Wheel(if n > 0. { 2 } else { -2 }, ctrl));
+                        d.queue(Signal::Wheel(
+                            if n > 0. { 2 } else { -2 },
+                            modifiers.control_key(),
+                        ));
                     }
-                    if ctrl {
+                    if modifiers.control_key() {
                         return EventResult::PreventDefault;
                     }
                 }
@@ -455,5 +512,34 @@ impl App {
             125
         };
         self.dispatch.schedule(&self.tick, delay);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn editing_shortcuts_leave_text_and_other_combinations_unchanged() {
+        let ctrl = ModifiersState::CONTROL;
+        let key =
+            |m, code, s: &str| editing_key(m, PhysicalKey::Code(code), &Key::Character(s.into()));
+        for (code, letter, mapped) in [
+            (KeyCode::KeyA, "ф", "a"),
+            (KeyCode::KeyC, "с", "c"),
+            (KeyCode::KeyX, "ч", "x"),
+            (KeyCode::KeyV, "м", "v"),
+            (KeyCode::KeyZ, "я", "z"),
+        ] {
+            assert_eq!(key(ctrl, code, letter), Some(mapped));
+            assert_eq!(key(ModifiersState::empty(), code, letter), None);
+            assert_eq!(key(ctrl | ModifiersState::ALT, code, letter), None);
+            assert_eq!(key(ctrl | ModifiersState::SUPER, code, letter), None);
+            assert_eq!(key(ctrl, code, "q"), None);
+        }
+        let shifted = ctrl | ModifiersState::SHIFT;
+        assert_eq!(key(shifted, KeyCode::KeyZ, "Я"), Some("z"));
+        assert_eq!(key(shifted, KeyCode::KeyV, "М"), None);
+        assert_eq!(key(ctrl, KeyCode::KeyD, "в"), None);
     }
 }

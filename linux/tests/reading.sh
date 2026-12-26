@@ -47,3 +47,41 @@ xdotool key --repeat 36 --delay 12 Page_Down
 inspect bottom
 echo 'Reading position, selected draft and return to the bottom OK'
 LAB
+
+# Match the editing shortcuts by their physical keys with an actual XKB layout.
+# Do not synthesize Cyrillic by pasting text from the clipboard.
+tests/isolated.sh --loopback bash <<'LAB'
+source tests/fixtures/lab.sh
+start_wm
+setxkbmap -layout ru
+echo '{"met_orbi":true,"motion":false,"auto_updates":false}' >"$profile"
+start_client
+wait_for active
+draft='который час'
+copied() { [[ $(get_clipboard) == "$draft" ]]; }
+select_copy() {
+    xdotool key --delay 70 Ctrl+Cyrillic_ef Ctrl+Cyrillic_es
+    sleep .25
+}
+printf reset | xclip -selection clipboard
+xdotool key --delay 70 Cyrillic_ka Cyrillic_o Cyrillic_te Cyrillic_o Cyrillic_er Cyrillic_yeru \
+    Cyrillic_shorti space Cyrillic_che Cyrillic_a Cyrillic_es
+select_copy
+wait_for copied
+printf reset | xclip -selection clipboard
+xdotool key Ctrl+Cyrillic_che
+wait_for copied
+xdotool key --delay 90 Ctrl+Cyrillic_em Ctrl+Cyrillic_ya
+sleep .35
+printf reset | xclip -selection clipboard
+select_copy
+[[ $(get_clipboard) == reset ]]
+xdotool key Ctrl+Shift+Cyrillic_ya
+select_copy
+wait_for copied
+snapshot russian-draft
+xdotool key Return
+sleep .5
+snapshot russian-answer
+echo 'Russian input, select, copy, cut, paste, undo and redo OK'
+LAB
