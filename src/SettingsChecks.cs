@@ -32,10 +32,23 @@ namespace Orbit {
             ArrangeTestSurface();
             var b=VisibleButtons(center.shell).FirstOrDefault(x=>AutomationProperties.GetName(x).StartsWith(name+" ·",StringComparison.Ordinal) || AutomationProperties.GetName(x)==name);
             Assert(b!=null && b.IsEnabled,"Missing or disabled settings button "+name+" on "+center.Current);
-            var position=b.TranslatePoint(new Point(b.ActualWidth/2,b.ActualHeight/2),surface);
-            var hit=VisualTreeHelper.HitTest(surface,position);
-            Assert(hit!=null && (hit.VisualHit==b || b.IsAncestorOf(hit.VisualHit)),"Unreachable settings button "+name);
+            CheckControlHit(b);
             b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        void CheckControlHit(Button button) {
+            var point=button.TranslatePoint(new Point(button.ActualWidth/2,button.ActualHeight/2),surface);
+            DependencyObject hit=null;
+            // A raw visual hit test includes the stale geometry of collapsed siblings.
+            // Apply WPF input visibility without requiring a live desktop window.
+            VisualTreeHelper.HitTest(surface,delegate(DependencyObject node) {
+                var item=node as UIElement;
+                return item!=null && (item.Visibility!=Visibility.Visible || !item.IsHitTestVisible)?
+                    HitTestFilterBehavior.ContinueSkipSelfAndChildren:HitTestFilterBehavior.Continue;
+            },delegate(HitTestResult result) {
+                hit=result.VisualHit;return HitTestResultBehavior.Stop;
+            },new PointHitTestParameters(point));
+            Assert(hit!=null && (hit==button || button.IsAncestorOf(hit)),
+                "Unreachable button on "+center.Current+" / "+AutomationProperties.GetName(button));
         }
         void CheckSettingsPage(Section section) {
             ArrangeTestSurface();
@@ -48,6 +61,7 @@ namespace Orbit {
                 width.Value*map.Scale<=map.Area.Width+1 && height.Value*map.Scale<=map.Area.Height+1,"Fit settings: "+section);
             foreach(var b in VisibleButtons(center.shell)) {
                 var pos=b.TranslatePoint(new Point(b.ActualWidth/2,b.ActualHeight/2),surface);
+                if(b.IsEnabled) CheckControlHit(b);
                 Assert(clip.FillContains(pos),"Settings control outside surface: "+section+" / "+AutomationProperties.GetName(b));
             }
         }
@@ -106,6 +120,44 @@ namespace Orbit {
             }
             field.Clear();
         }
+        void CheckChatSettings() {
+            var book=chats;
+            bool remember=prefs.SaveChats;
+            int w=prefs.ChatWidth,h=prefs.ChatHeight,zoom=prefs.ChatZoom;
+            string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"settings-"+Guid.NewGuid().ToString("N")+".dat");
+            try {
+                chats=new Dialogues(file,false);prefs.SaveChats=false;
+                ClickSetting("Чат и история");CheckSettingsPage(Section.Chat);
+                ClickSetting("Размер чата · Широкий");CheckSettingsPage(Section.Chat);
+                Assert(map.ChatW==640 && map.ChatH==792 && width.Target==Wide,"Chat preset cannot expand the settings panel");
+                ClickSetting("Размер чата · Узкий");ClickSetting("Размер чата · Обычный");
+                Assert(map.ChatW==394 && map.ChatH==604,"Reset chat size from its settings");
+                ClickSetting("Вернуть размер текста 100%");ClickSetting("Увеличить текст");
+                Assert(prefs.ChatZoom==110 && (string)textReset.Content=="110%","Quick menu and settings share chat zoom");
+                for(int i=0;i<5;i++) ClickSetting("Увеличить текст");
+                CheckSettingsPage(Section.Chat);Snapshot("settings-chat-large");
+                Assert(prefs.ChatZoom==160 && !textMore.IsEnabled,"Same upper limit in both views");
+                ClickSetting("Уменьшить текст");ClickSetting("Вернуть размер текста 100%");
+                Snapshot("settings-chat");Assert(prefs.ChatZoom==100,"Reset text from settings");
+                ClickSetting("Сохранять чаты на ПК");CheckSettingsPage(Section.Chat);
+                Snapshot("settings-chat-question");
+                Assert(!prefs.SaveChats && !File.Exists(file),"No storage before consent");
+                center.HandleKey(Key.Escape);CheckSettingsPage(Section.Chat);
+                Assert(!prefs.SaveChats && !File.Exists(file),"Esc declines storage first");
+                ClickSetting("Сохранять чаты на ПК");ClickSetting("Да, сохранять");
+                Assert(prefs.SaveChats && File.Exists(file),"Explicitly enable history");
+                ClickSetting("Отключить и удалить с ПК");ClickSetting("Отмена");
+                Assert(prefs.SaveChats && File.Exists(file),"Declining deletion keeps the saved data");
+                ClickSetting("Отключить и удалить с ПК");ClickSetting("Удалить с ПК");
+                Assert(!prefs.SaveChats && !File.Exists(file),"Delete only after confirmation");
+                center.HandleKey(Key.Escape);CheckSettingsPage(Section.Home);
+            } finally {
+                chats=book;prefs.SaveChats=remember;
+                SetChatDimensions(w,h);ZoomChat(zoom);
+                if(File.Exists(file)) File.Delete(file);
+                if(File.Exists(file+".tmp")) File.Delete(file+".tmp");
+            }
+        }
         void CheckSettingsFlow() {
             OpenPanel(Page.Agent);EditCommand();NewChat();
             SetChatDimensions(510,668);
@@ -114,7 +166,7 @@ namespace Orbit {
             var thread=ChatBook.Current;
             ToggleChatMenu();toolsSettings.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             CheckSettingsPage(Section.Home);CheckFaceTransition();
-            Snapshot("settings-home");
+            Snapshot("settings-home");CheckChatSettings();
             ClickSetting("Внешний вид");CheckSettingsPage(Section.Appearance);CheckFaceTransition();
             var oldAccent=prefs.Accent;var oldScale=prefs.Scale;
             ClickSetting("Цвет · Сирень");ClickSetting("Масштаб · 115%");ClickSetting("Вид островка · Часы");
@@ -174,7 +226,12 @@ namespace Orbit {
             modeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));CheckSettingsPage(Section.Models);
             ClickSetting("Вернуться в чат");
             Assert(IsChat && center==null && phraseBox.Text==text,"Direct model picker returns to chat");
-            OpenPanel(Page.Music);
+            OpenCenter(Section.Home);ClickSetting("Чат и история");ClickSetting("Открыть историю чатов");
+            Assert(IsChat && historyOpen && center==null && phraseBox.Text==text,"History is in the same island");
+            ToggleChatMenu();toolsSettings.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            center.HandleKey(Key.Escape);
+            Assert(IsChat && historyOpen && phraseBox.Text==text,"Back returns to history when it was the source");
+            ShowHistory(false);OpenPanel(Page.Music);
             SkillCreated(new Skill {Name="Пример",Code="timer:10|timer:15"});
             Assert(toast!=null,"Test skill toast visible before opening preferences");
             OpenCenter(Section.Player);
@@ -184,6 +241,10 @@ namespace Orbit {
             center.HandleKey(Key.Escape);
             Assert(expanded && page==Page.Music && center==null,"Direct player settings return to player");
             ClosePanel();OpenCenter(Section.Appearance);CheckSettingsPage(Section.Appearance);
+            Assert(VisibleButtons(center.shell).Count(b=>AutomationProperties.GetName(b)=="Свернуть островок")==1,
+                "No duplicated collapse action from the compact island");
+            ClickSetting("Все настройки");CheckSettingsPage(Section.Home);
+            ClickSetting("Внешний вид");ClickSetting("Назад");CheckSettingsPage(Section.Home);
             ClickSetting("Свернуть островок");Assert(!expanded && center==null,"Exit via fold");
             OpenCenter(Section.Performance);CheckSettingsPage(Section.Performance);
             if(!forcedLite) {

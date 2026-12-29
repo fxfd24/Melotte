@@ -13,11 +13,11 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace Orbit {
-    enum Section {Models,Skills,Updates,Appearance,Performance,Shield,Player,About,Home,General,Weather}
+    enum Section {Models,Skills,Updates,Appearance,Performance,Shield,Player,About,Home,General,Weather,Chat}
     partial class Island {
         Center center;
         Page settingsOrigin;
-        bool returnCompact;
+        bool returnCompact,returnHistory;
         int savedSelection,savedLength;
         bool InSettings {get{return expanded && page==Page.Options && center!=null;}}
         void OpenCenter(Section choice) {
@@ -29,7 +29,7 @@ namespace Orbit {
             }
             if(InSettings) {center.Page(choice);return;}
             returnCompact=!expanded;
-            settingsOrigin=page;
+            settingsOrigin=page;returnHistory=IsChat && historyOpen;
             savedSelection=phraseBox.SelectionStart;savedLength=phraseBox.SelectionLength;
             center=new Center(this);
             center.Attach(dashboard);
@@ -40,7 +40,7 @@ namespace Orbit {
         void SettingsBack() {
             if(!InSettings || center.Back()) return;
             if(returnCompact) {ClosePanel();return;}
-            if(settingsOrigin==Page.Agent) SettingsChat();
+            if(settingsOrigin==Page.Agent) {SettingsChat();if(returnHistory) ShowHistory(true);}
             else OpenPanel(settingsOrigin);
         }
         void SettingsChat() {
@@ -48,7 +48,7 @@ namespace Orbit {
             OpenPanel(Page.Agent);EditCommand();ChatPaint(false);
             if(resume) phraseBox.Select(Math.Min(savedSelection,phraseBox.Text.Length),savedLength);
             if(!checking) Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(delegate {
-                if(IsChat) phraseBox.Focus();
+                if(IsChat && !historyOpen) phraseBox.Focus();
             }));
         }
         void LeaveSettings() {
@@ -126,7 +126,8 @@ namespace Orbit {
                 host.EndPreview();
             }
             internal void FocusHeader() {
-                if(!host.checking && IsVisible) back.Focus();
+                if(host.checking || !IsVisible) return;
+                if(back.IsVisible) back.Focus();else if(home.IsVisible) home.Focus();else pinButton.Focus();
             }
             internal bool HandleKey(Key key) {
                 if(NewsKey(key)) return true;
@@ -134,7 +135,7 @@ namespace Orbit {
                 host.SettingsBack();return true;
             }
             internal bool Back() {
-                if(NewsKey(Key.Escape)) return true;
+                if(DismissHistory() || NewsKey(Key.Escape)) return true;
                 if(trail.Count==0) return false;
                 Page(trail.Pop(),false);FocusHeader();return true;
             }
@@ -156,11 +157,15 @@ namespace Orbit {
                 else PlaceAvatar(head,w-53,0);
                 Canvas.SetLeft(fold,w-94);
                 Canvas.SetLeft(pinButton,w-135);
-                Canvas.SetLeft(home,w-176);
                 bool direct=active!=Section.Home && trail.Count==0;
+                bool fromCompact=host.returnCompact && trail.Count==0;
+                UI.Show(back,!fromCompact);
                 UI.Show(home,direct);
-                title.Width=w-(direct?228:187);
-                UI.Name(back,trail.Count>0?"Назад":host.returnCompact?"Свернуть островок":
+                Canvas.SetLeft(home,fromCompact?0:w-176);
+                double start=fromCompact && !direct?9:47;
+                Canvas.SetLeft(title,start);
+                title.Width=w-(direct && !fromCompact?181:140)-start;
+                UI.Name(back,trail.Count>0?"Назад":
                     host.settingsOrigin==Orbit.Page.Agent?"Вернуться в чат":"Вернуться к виджетам");
                 UI.Name(pinButton,host.pinned?"Открепить островок":"Закрепить островок");
                 pinButton.Content=UI.Icon("pin",18,host.pinned?cyan:UI.Grey);
@@ -215,6 +220,7 @@ namespace Orbit {
                 opened=true;
                 StopNews();
                 if(choice!=Section.Updates) {zoomStory=false;newsPaused=false;}
+                if(choice!=Section.Chat) {confirmHistory=false;storageError=null;}
                 forecast=degree=timeSample=null;
                 if(active==Section.Weather && choice!=active) CancelCitySearch();
                 active=choice;
@@ -227,6 +233,7 @@ namespace Orbit {
                 Header();
                 switch(choice) {
                     case Section.Home: HomePage();break;
+                    case Section.Chat: ChatPage();break;
                     case Section.General:
                         Heading("Основные",null);host.MakeOptions();
                         UI.Put(body,host.options,0,0);break;

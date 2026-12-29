@@ -133,7 +133,7 @@ namespace Orbit {
         }
         void SetChatDimensions(int w,int h) {
             prefs.ChatWidth=w;prefs.ChatHeight=h;
-            prefs.ValidateLayout();Relocate(IsChat,IsChat && Motion && !checking);Retarget();Save();
+            prefs.ValidateLayout();Relocate(IsChat || InSettings,IsChat && Motion && !checking);Retarget();Save();
             SyncChatMenu();
         }
         Border Grip(bool x,bool y) {

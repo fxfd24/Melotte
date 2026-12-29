@@ -111,7 +111,7 @@ namespace Orbit {
                 move.IsEnabled=host.Motion;
                 UI.Name(move,on?"Выключить движение Айлби":"Включить движение Айлби");
                 UI.Panel(body,0,428,360,47,16,card);
-                HomeLink(428,Section.Weather,"cloud","Город для погоды",host.CityReady?p.WeatherCity:"Выбрать",true);
+                HomeLink(428,Section.Weather,"cloud","Город для погоды",host.CityReady?p.WeatherCity:"Выбрать",true,47);
 
             }
             void ExplainCity(string message) {

@@ -318,20 +318,29 @@ namespace Orbit {
             ChatStatus(null);AnimateAgent();
             if(!show && expanded && page==Page.Agent) phraseBox.Focus();
         }
+        string StorageQuestion {
+            get {
+                return prefs.SaveChats || ChatBook.Broken?
+                    "Переписка на диске будет удалена. Открытые чаты останутся до выхода из Атлейры.":
+                    "Сохранить текущие и следующие чаты в профиле Windows? До 24 разговоров по 80 сообщений. Черновики остаются в памяти до выхода.";
+            }
+        }
+        // Both entry points require their own explicit decision. Opening the
+        // settings card or looking at a conversation never implies consent.
+        string ApplyChatStorage(bool erase) {
+            if(prefs.ReadFailed) return "Нет доступа к настройкам. Сохранение чатов отключено.";
+            if(erase) {
+                if(!ChatBook.EraseSaved()) return "Не удалось удалить файл истории.";
+            } else if(!ChatBook.Save()) return "Проверь место на диске и доступ к папке OrbitIsland.";
+            prefs.SaveChats=!erase;
+            Save();return null;
+        }
         void ToggleChatStorage() {
-            if(prefs.ReadFailed) {
-                ShowHistory(false);AssistantStatus("Нет доступа к настройкам. Сохранение чатов отключено.");return;
-            }
-            if(prefs.SaveChats || ChatBook.Broken) {
-                if(!AskUser("Удалить сохранённые чаты из профиля? Открытые чаты останутся в памяти до выхода.","Отключить сохранение?")) return;
-                if(!ChatBook.EraseSaved()){AssistantStatus("Не удалось удалить файл истории.");return;}
-                prefs.SaveChats=false;
-            } else {
-                if(!AskUser("Сохранить текущие и следующие чаты на этом ПК под защитой учётной записи Windows? В истории до 24 разговоров, в каждом до 80 сообщений.","Сохранять историю?")) return;
-                if(!ChatBook.Save()){ShowHistory(false);AssistantStatus("Проверь место на диске и доступ к папке OrbitIsland.");return;}
-                prefs.SaveChats=true;
-            }
-            Save();ShowHistory(historyOpen);
+            bool erase=prefs.SaveChats || ChatBook.Broken;
+            if(!prefs.ReadFailed && !AskUser(StorageQuestion,erase?"Отключить сохранение?":"Сохранять историю?")) return;
+            var problem=ApplyChatStorage(erase);
+            if(problem!=null) {ShowHistory(false);AssistantStatus(problem);return;}
+            ShowHistory(historyOpen);
         }
     }
 }
