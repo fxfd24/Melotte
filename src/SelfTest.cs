@@ -15,9 +15,9 @@ namespace Orbit {
         static BitmapSource RenderCenter(Center view,Section section,int scale) {
             view.Page(section,false);
             var visual=view.shell;
-            var size=new Size(890,656);
+            var size=new Size(visual.Width,visual.Height);
             visual.Measure(size);visual.Arrange(new Rect(size));visual.UpdateLayout();
-            var img=new RenderTargetBitmap(890*scale,656*scale,96*scale,96*scale,PixelFormats.Pbgra32);
+            var img=new RenderTargetBitmap((int)visual.Width*scale,(int)visual.Height*scale,96*scale,96*scale,PixelFormats.Pbgra32);
             img.Render(visual);img.Freeze();return img;
         }
         void CheckRelease() {

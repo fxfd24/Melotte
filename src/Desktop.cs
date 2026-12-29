@@ -41,7 +41,7 @@ namespace Orbit {
             hotKey=RegisterHotKey(hwnd,99,0x4003,0x4F); // MOD_NOREPEAT, Ctrl+Alt+O
             voiceKey=RegisterHotKey(hwnd,100,0x4003,0x20);
             ShowVoiceKey();
-            hint.Text=hotKey?"Ctrl + Alt + O    ·    Открыть Atleyra":"Atleyra   ·   Ctrl + Alt + O занято";
+            hint.Text=hotKey?"Ctrl + Alt + O    ·    Открыть Атлейру":"Сочетание Ctrl + Alt + O занято";
         }
         IntPtr HandleMessage(IntPtr handle,int msg,IntPtr wp,IntPtr lp,ref bool handled) {
             if (msg==0x06 && (wp.ToInt64()&65535)!=0 && lp!=IntPtr.Zero && lp!=hwnd) previousApp=lp;
@@ -108,7 +108,7 @@ namespace Orbit {
             menu.Items.Add("Модели и навыки",null,delegate{OpenCenter(Section.Models);});
             menu.Items.Add("Режим работы",null,delegate{OpenCenter(Section.Performance);});
             menu.Items.Add("Обновления  ·  "+ReleaseInfo.Version,null,delegate{OpenCenter(Section.Updates);});
-            menu.Items.Add("Настройки",null,delegate{BringBack();Switch(Page.Options);});
+            menu.Items.Add("Настройки",null,delegate{OpenCenter(Section.Home);});
             menu.Items.Add("Вернуть в центр",null,delegate{
                 prefs.Monitor=Array.FindIndex(Forms.Screen.AllScreens,s=>s.Primary);DockAt(.5,false);
                 Rebuild();BringBack();

@@ -13,68 +13,43 @@ namespace Orbit {
         TextBlock hint;
         void MakeOptions() {
             options.Children.Clear();
-            UI.Symbol(options,0,0,32,"back","Назад",delegate{OpenAssistant(false);});
-            UI.Text(options,"Настройки",40,1,135,20,UI.White,true);
-            UI.Button(options,150,1,67,30,Lite?"Lite":"Режим","Режим работы",delegate{OpenCenter(Section.Performance);},UI.Soft).Foreground=Lite?Accent:UI.Grey;
-            for (int i=0;i<4;i++) {
-                int index=i;
-                UI.Button(options,226+i*35,1,29,29,i==prefs.Accent?UI.Icon("check",16,UI.Dark):null,
-                    new[]{"Бирюза","Сирень","Мята","Персик"}[i],delegate{prefs.Accent=index;Rebuild();},UI.Colors[i]);
-            }
-            UI.Panel(options,0,43,360,87,16,UI.Well);
-            UI.Text(options,"Масштаб",13,55,96,14,UI.White);
-            for (int i=0;i<3;i++) {
-                int index=i;
-                string scale=new[]{"85%","100%","115%"}[i];
-                var b=UI.Button(options,136+i*70,50,68,31,scale,"Масштаб "+scale,delegate{
-                    prefs.Scale=index;Rebuild();
-                },prefs.Scale==i?UI.Soft:UI.Clear);
-                b.Foreground=prefs.Scale==i?Accent:UI.Grey;
-            }
-            UI.Text(options,"Положение",13,96,105,14,UI.White);
-            dockButton=UI.Button(options,126,91,107,30,DockLabel,prefs.Floating?"Вернуть островок к верхнему краю":"Сменить край экрана",delegate {
-                DockAt(prefs.Anchor,prefs.Floating?false:!prefs.Bottom);Rebuild();
-            },UI.Soft);
-            screenButton=UI.Button(options,238,91,110,30,"Экран "+(prefs.Monitor+1),"Следующий экран и центровка",delegate{
-                prefs.Monitor=(prefs.Monitor+1)%Forms.Screen.AllScreens.Length;DockAt(.5,prefs.Bottom);Rebuild();
-            },UI.Soft);
-            ToggleRow(137,"При наведении",prefs.Hover,delegate{prefs.Hover=!prefs.Hover;},
+            UI.Panel(options,0,0,360,92,16,UI.Well);
+            UI.Panel(options,0,102,360,92,16,UI.Well);
+            UI.Panel(options,0,204,360,92,16,UI.Well);
+            ToggleRow(0,"Открывать при наведении",prefs.Hover,delegate{prefs.Hover=!prefs.Hover;},
                 "Открывать при наведении мыши");
-            ToggleRow(137,"Анимации",!Lite && prefs.Animate,delegate{if(Lite) OpenCenter(Section.Performance);else {prefs.Animate=!prefs.Animate;RefreshFaces();}},
-                Lite?"В Lite анимации отключены. Выбрать режим":"Учитываются эффекты Windows",true);
-            ToggleRow(178,"Громкость",prefs.ShowVolume,delegate{prefs.ShowVolume=!prefs.ShowVolume;},"Показывать изменение громкости");
-            ToggleRow(178,"Новый трек",prefs.ShowTrack,delegate{prefs.ShowTrack=!prefs.ShowTrack;},"Показывать смену трека",true);
-            ToggleRow(219,"Автозапуск",autoStart,delegate {
-                if (Preferences.SetAutoStart(!autoStart)) autoStart=!autoStart;
+            ToggleRow(46,"Анимации",!Lite && prefs.Animate,delegate{if(Lite) OpenCenter(Section.Performance);else {prefs.Animate=!prefs.Animate;RefreshFaces();}},
+                Lite?"В Lite анимации отключены. Выбрать режим":"Учитываются эффекты Windows");
+            ToggleRow(102,"Изменение громкости",prefs.ShowVolume,delegate{prefs.ShowVolume=!prefs.ShowVolume;},"Показывать изменение громкости");
+            ToggleRow(148,"Название нового трека",prefs.ShowTrack,delegate{prefs.ShowTrack=!prefs.ShowTrack;},"Показывать смену трека");
+            ToggleRow(204,"Запускать вместе с Windows",autoStart,delegate {
+                if (!checking && Preferences.SetAutoStart(!autoStart)) autoStart=!autoStart;
                 else Balloon("Автозапуск","Windows не разрешила изменить автозапуск.");
             },"Запускать при входе в Windows");
-            ToggleRow(219,"Скрыть в игре",prefs.FullScreen,delegate{prefs.FullScreen=!prefs.FullScreen;},
-                "Скрывать в полноэкранных играх и видео",true);
-            UI.Panel(options,0,267,360,84,16,UI.Well);
-            UI.Text(options,"Уведомления Windows",13,279,182,14,UI.White);
-            noticeSwitch=UI.Button(options,195,274,153,31,notices.Status,"Включить или отключить доступ к новым уведомлениям",delegate{
+            ToggleRow(250,"Скрывать в играх",prefs.FullScreen,delegate{prefs.FullScreen=!prefs.FullScreen;},
+                "Скрывать в полноэкранных играх и видео");
+            UI.Panel(options,0,306,360,95,16,UI.Well);
+            UI.Text(options,"Уведомления Windows",13,320,182,14,UI.White);
+            noticeSwitch=UI.Button(options,195,313,153,35,notices.Status,"Включить или отключить доступ к новым уведомлениям",delegate{
                 if (notices.Enabled) notices.Disable();
                 else notices.Enable(true);
             },UI.Soft);
             UpdateNoticeSwitch();
-            var privacy=UI.Button(options,6,309,348,34,prefs.Private?"Текст сообщений скрыт":"Показывать текст сообщений",
+            var privacy=UI.Button(options,6,354,348,38,prefs.Private?"Текст сообщений скрыт":"Показывать текст сообщений",
                 "Изменить видимость содержимого уведомлений",delegate {
                     prefs.Private=!prefs.Private;ClearNotice();Save();MakeOptions();
                 });
             privacy.Foreground=UI.Grey;
-            hint=UI.Text(options,hotKey?"Ctrl + Alt + O    ·    Открыть Atleyra":"Atleyra   ·   Ctrl + Alt + O занято",6,401,334,13,UI.Grey);
-            UI.Button(options,0,360,90,34,"Вид","Внешний вид и погода",delegate{OpenCenter(Section.Appearance);},UI.Soft).Foreground=Accent;
-            UI.Button(options,96,360,83,34,"Модели","Модели и навыки",delegate{OpenCenter(Section.Models);},UI.Well);
-            UI.Button(options,185,360,104,34,"Обновления","Проверить обновления",delegate{OpenCenter(Section.Updates);},UI.Well);
-            UI.Button(options,295,360,65,34,"Выйти","Завершить Atleyra",Close,UI.Soft);
+            hint=UI.Text(options,hotKey?"Ctrl + Alt + O    ·    Открыть Атлейру":"Сочетание Ctrl + Alt + O занято",6,423,348,13,UI.Grey,false,TextAlignment.Center);
+            UI.Button(options,0,466,360,42,"Выйти из Атлейры","Завершить Атлейру",Close,UI.Soft,15);
         }
-        void ToggleRow(double y,string label,bool active,Action toggle,string tip,bool right=false) {
-            var c=UI.Box(null,0,0,170,36);
+        void ToggleRow(double y,string label,bool active,Action toggle,string tip) {
+            var c=UI.Box(null,0,0,360,46);
             c.IsHitTestVisible=false;
-            UI.Text(c,label,6,8,121,13,UI.White);
-            UI.Panel(c,130,8,35,20,10,active?Accent:UI.Soft);
-            UI.Panel(c,active?147:133,11,14,14,7,active?UI.Dark:UI.White);
-            var b=UI.Button(options,right?183:0,y,177,38,c,tip,delegate{toggle();Save();MakeOptions();},null,12);
+            UI.Text(c,label,14,12,282,15,UI.White);
+            UI.Panel(c,305,12,40,22,11,active?Accent:Artwork.Ink("#404654"));
+            UI.Panel(c,active?326:308,15,16,16,8,active?UI.Dark:UI.White);
+            var b=UI.Button(options,0,y,360,46,c,tip,delegate{toggle();Save();MakeOptions();},null,14);
             UI.Name(b,tip+" · "+(active?"Вкл":"Выкл"));
         }
         void UpdateNoticeSwitch() {

@@ -126,7 +126,7 @@ namespace Orbit {
             DeviceChanged();Assert(bannerTitle.Text=="Время вышло","Alarm precedence");ClearAlarm();
             CheckRelease();CheckAgent();CheckOrbit2();
             File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"check.log"),
-                "OK "+ModeLabel+" | timer, spring, shelf, privacy, alarm, commands, scoped window actions, Mini, models, skills, signed releases, local chat, model search, weather, agent tour, adaptive player, masked preview, free placement, chat sizing, mascot gaze, WPF renders");
+                "OK "+ModeLabel+" | timer, spring, shelf, privacy, alarm, commands, scoped window actions, Mini, models, skills, signed releases, local chat, model search, weather, agent tour, adaptive player, masked preview, free placement, chat sizing, mascot gaze, embedded settings, WPF renders");
         }
     }
 }

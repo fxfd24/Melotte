@@ -78,15 +78,17 @@ namespace Orbit {
             if(prepared==source.Number) {
                 try {
                     if(setup) {
-                        if(MessageBox.Show(center,"Atleyra закроется и запустит установщик "+source.Number+". Настройки и навыки сохранятся. Таймер, секундомер и полка сбросятся. Продолжить?",
-                            "Установить обновление?",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
+                        if(!AskUser("Atleyra закроется и запустит установщик "+source.Number+". Настройки и навыки сохранятся. Таймер, секундомер и полка сбросятся. Продолжить?",
+                            "Установить обновление?")) return;
                         using(var verified=source.VerifyBinary(true)) {
                             Process.Start(new ProcessStartInfo(verified.Name){UseShellExecute=false,WorkingDirectory=source.DirectoryName,Arguments="--upgrade"});
                         }
                         Close();
                     } else {
                         var picker=new SaveFileDialog {Filter="Приложение Atleyra|*.exe",FileName=(Release.LightEdition?"Atleyra-Lite-":"Atleyra-")+source.Number+".exe",DefaultExt=".exe",OverwritePrompt=false};
-                        if(picker.ShowDialog(center)!=true) return;
+                        dialog=true;
+                        try {if(picker.ShowDialog(this)!=true) return;}
+                        finally {dialog=false;}
                         using(var verified=source.VerifyBinary(false))
                         using(var copy=File.Open(picker.FileName,FileMode.CreateNew,FileAccess.Write)) verified.CopyTo(copy);
                         updateStatus="Копия сохранена. Закрой Atleyra и открой новый файл.";
@@ -126,7 +128,7 @@ namespace Orbit {
             string storyVersion;
             TextBlock updateLine;
             void AnimateNews(object sender,EventArgs e) {
-                if(!IsVisible || WindowState==WindowState.Minimized || frames==null || frames.Length<2 || newsPaused) return;
+                if(!IsVisible || frames==null || frames.Length<2 || newsPaused) return;
                 artImage.Source=frames[++artIndex%frames.Length];
             }
             void StopNews() {

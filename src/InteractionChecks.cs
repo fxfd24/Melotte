@@ -207,7 +207,7 @@ namespace Orbit {
                 Assert(workPlanet.Expression==state && Observing && progressState.Text.Length>0 && workStop.IsEnabled &&
                     working.Visibility==Visibility.Visible && panelHead.Visibility!=Visibility.Visible &&
                     workPointer.Opacity==1 && !workPointer.IsHitTestVisible,"Task expression and stop control");
-                Snapshot("task-"+state);
+                CheckFaceTransition();Snapshot("task-"+state);
             }
             CompactFlight(false);
             Review("Шаг 2","Проверка","Проверь действие","Разрешить",Orbi.Mood.Review);

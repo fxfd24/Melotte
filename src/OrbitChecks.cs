@@ -166,6 +166,7 @@ namespace Orbit {
                 Assert(recordVisible && width.Target==52 && (roundCover!=null)==(style==0),"Selected face");
                 Assert(recordDot.Visibility!=Visibility.Visible,"No pause glyph over playing track");
                 Snapshot(new[]{"disc-clean","vinyl","planet-player"}[style]);
+                CheckFaceTransition();
                 SyncQuick(true,false,art,"Полюс","Автор",true);
                 Assert(recordVisible && recordDot.Visibility==Visibility.Visible,"Paused indicator");
                 if(style==0) Snapshot("disc-paused");
