@@ -106,18 +106,35 @@ namespace Orbit {
             }
             prefs.Brain=key;NewChat();
         }
-        static int ChatFaces(DependencyObject node) {
+        static int ChatFaces(DependencyObject node,bool visibleOnly=false) {
+            var part=node as UIElement;
+            if(visibleOnly && part!=null && (part.Visibility!=Visibility.Visible || part.Opacity<=0)) return 0;
             int count=node is Orbi?1:0;
             foreach(object item in LogicalTreeHelper.GetChildren(node)) {
                 var child=item as DependencyObject;
-                if(child!=null) count+=ChatFaces(child);
+                if(child!=null) count+=ChatFaces(child,visibleOnly);
             }
             return count;
+        }
+        // WPF check windows stay off-screen. Inspect what the island will actually draw,
+        // including both opacity layers when the spring reverses mid-flight.
+        void CheckFaceTransition() {
+            double saved=openness.Value;
+            try {
+                for(int i=0;i<=100;i++) {
+                    openness.Value=i/100.0;
+                    LayoutSurface();
+                    int seen=ChatFaces(surface,true);
+                    Assert(seen<=1,"Two Aylbis during transition at "+i+"%, "+page);
+                    if(i==100 || i==0 && !hasBanner && !alarm && (!recordVisible || prefs.MusicLook!=0 || prefs.CoverStyle==2))
+                        Assert(seen==1,"Missing Aylbi at rest in "+page);
+                }
+            } finally {openness.Value=saved;LayoutSurface();}
         }
         void CheckTourPath() {
             double left=Canvas.GetLeft(tourGuide),top=Canvas.GetTop(tourGuide);
             double inset=Math.Min(1,commandPage.Width/360);
-            var content=new Rect(left+14*inset,top+9*inset,332*inset,161*inset);
+            var content=new Rect(left+14*inset,top+9*inset,332*inset,(GuideHeight-19)*inset);
             for(int i=0;i<tourSteps.Length;i++) {
                 var from=i==0?PlanetCenter:tourSteps[i-1].Tip;
                 for(int j=0;j<=90;j++) {
@@ -130,6 +147,7 @@ namespace Orbit {
             }
         }
         void CheckRing() {
+            CheckFaceTransition();
             Assert(ChatFaces(commandPage)==1 && ChatFaces(chatHead)==1 &&
                 ChatFaces(reviewPage)==1 && reviewBadge.Parent!=null,"One Aylbi per panel, in the header");
             Assert(welcomeSky.Source==reviewSky.Source && !welcomeSky.IsHitTestVisible &&
@@ -195,7 +213,7 @@ namespace Orbit {
             Review("Шаг 2","Проверка","Проверь действие","Разрешить",Orbi.Mood.Review);
             Assert(!Observing && reviewBadge.Expression==Orbi.Mood.Review && reviewStatus.Text=="Жду подтверждения" &&
                 !workPlanet.Running && !progressTimer.IsEnabled && workPlanet.Departure==0,"Review restores the ring");
-            Snapshot("task-review");
+            CheckFaceTransition();Snapshot("task-review");
             Busy(run,"Проверяю результат…");
             workStop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(run.Stop.IsCancellationRequested && flight==null && !progressTimer.IsEnabled && IsChat &&

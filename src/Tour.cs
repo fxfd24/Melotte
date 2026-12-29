@@ -9,7 +9,7 @@ namespace Orbit {
     partial class Island {
         // A drawn pointer lives inside the chat. The tutorial does not send input,
         // activate programs or obtain a desktop observation.
-        const double StepSeconds=4.2;
+        const double StepSeconds=4.2, GuideHeight=154, GuideGap=14;
         sealed class Stopover {
             public readonly string Name,Text;
             public readonly Rect Target;
@@ -29,16 +29,16 @@ namespace Orbit {
             double scale=Math.Min(1,w/360);
             tourGuide.RenderTransform=new ScaleTransform(scale,scale);
             Canvas.SetLeft(tourGuide,(w-360*scale)*.5);
-            Canvas.SetTop(tourGuide,cy-195*scale);
+            Canvas.SetTop(tourGuide,cy-(GuideHeight+GuideGap)*scale);
             double dots=Canvas.GetLeft(chatOptions),button=chatOptions.Width;
             double keys=cy+Canvas.GetTop(modeButton);
             tourSteps=new[]{
-                new Stopover("С чего начнём?","Напиши, что хочешь сделать. Например, «Оставь только планетку». Я помогу с настройкой.",1,cy,w-2,keys-cy-4),
-                new Stopover("Можно голосом","Нажми на микрофон. При первом запуске предложу скачать распознавание русской речи. Запись останется на ПК.",w-106,keys,41,41),
-                new Stopover("Выбери модель","Aylbi Mini уже здесь. Для беседы я подберу модель по памяти твоего компьютера.",9,keys,modeButton.Width,41),
-                new Stopover("Работа в приложениях","Включи «Действия» и опиши задачу. Перед работой покажу окно и спрошу разрешение. Esc останавливает задачу.",Canvas.GetLeft(actionToggle),keys,actionToggle.Width,41),
-                new Stopover("Всё под рукой","Нажми на три точки. Здесь собраны виджеты, навыки, защита эфира и этот обзор. Здесь же можно менять размер текста.",dots,10+Canvas.GetTop(chatOptions),button,button),
-                new Stopover("Удобное место","Потяни за шапку, чтобы перенести островок. За угол с точками можно растянуть чат. Ctrl и колесо меняют размер текста.",48,10,Canvas.GetLeft(historyButton)-51,43)
+                new Stopover("Напиши в чат","Например, «Поставь таймер на 10 минут». Начни печатать, чтобы закрыть обзор.",1,cy,w-2,keys-cy-4),
+                new Stopover("Можно голосом","Нажми на микрофон и скачай голосовой модуль. Речь распознаётся на этом ПК.",w-106,keys,41,41),
+                new Stopover("Выбери модель","Айлби Мини знает команды островка. Здесь можно выбрать модель для беседы.",9,keys,modeButton.Width,41),
+                new Stopover("Действия на ПК","Я спрошу разрешение на работу в выбранном окне. Esc остановит задачу.",Canvas.GetLeft(actionToggle),keys,actionToggle.Width,41),
+                new Stopover("Меню чата","Здесь собраны виджеты, настройки и навыки. Отсюда можно повторить обзор.",dots,10+Canvas.GetTop(chatOptions),button,button),
+                new Stopover("Удобное место","Тяни за шапку, чтобы переместить островок. За угол с точками можно растянуть чат.",48,10,Canvas.GetLeft(historyButton)-51,43)
             };
             Canvas.SetLeft(actionCue,Canvas.GetLeft(actionToggle)-2);
             Canvas.SetTop(actionCue,Canvas.GetTop(actionToggle)-2);
@@ -78,7 +78,7 @@ namespace Orbit {
         Border tourRing;
         Button tourNext,tourPause;
         TextBlock tourHead,tourNote,tourIndex;
-        Border[] tourDots;
+        Button tourSkip;
         readonly MotionClock tourTimer=new MotionClock();
         void MakeTour() {
             if(touring) EndTour();
@@ -91,19 +91,18 @@ namespace Orbit {
             tourLayer=UI.Box(commandPage,0,0,360,600);
             tourRing=UI.Panel(tourLayer,0,0,1,1,16,UI.Clear);
             tourRing.BorderBrush=Accent;tourRing.BorderThickness=new Thickness(2);tourRing.IsHitTestVisible=false;
-            var guide=tourGuide=UI.Box(tourLayer,0,241,360,180);
-            var border=UI.Panel(guide,0,0,360,180,22,Artwork.Ink("#161D2C"));
-            border.BorderBrush=Artwork.Ink("#465474");border.BorderThickness=new Thickness(1);
-            tourIndex=UI.Text(guide,"",17,13,157,12.5,Accent,true);
-            tourDots=new Border[tourSteps.Length];
-            for(int i=0;i<tourDots.Length;i++) tourDots[i]=UI.Panel(guide,188+i*26,20,20,4,2,UI.Soft);
-            tourHead=UI.Text(guide,"",17,36,329,18,UI.White,true);
-            tourNote=UI.Text(guide,"",17,64,330,14.1,sideInk);
-            tourNote.Height=62;tourNote.TextWrapping=TextWrapping.Wrap;
+            var guide=tourGuide=UI.Box(tourLayer,0,241,360,GuideHeight);
+            var border=UI.Panel(guide,0,0,360,GuideHeight,20,cardGlass);
+            border.BorderBrush=Artwork.Ink("#363E52");border.BorderThickness=new Thickness(1);
+            tourIndex=UI.Text(guide,"",277,16,65,13,Accent,true,TextAlignment.Right);
+            tourHead=UI.Text(guide,"",17,11,255,18,UI.White,true);
+            tourNote=UI.Text(guide,"",17,40,326,14.1,sideInk);
+            tourNote.Height=60;tourNote.TextWrapping=TextWrapping.Wrap;
             AutomationProperties.SetLiveSetting(tourNote,AutomationLiveSetting.Polite);
-            UI.Button(guide,9,130,119,40,"Завершить","Завершить знакомство",EndTour).Foreground=sideInk;
-            tourPause=UI.Symbol(guide,156,130,40,"pause","Приостановить показ",PauseTour,UI.White,UI.Soft);
-            tourNext=UI.Button(guide,205,130,141,40,"Дальше","Следующий шаг",delegate {
+            tourSkip=UI.Button(guide,7,103,116,40,"Пропустить","Закрыть обзор",EndTour);
+            tourSkip.Foreground=sideInk;
+            tourPause=UI.Symbol(guide,156,103,40,"pause","Приостановить показ",PauseTour,UI.White,UI.Soft);
+            tourNext=UI.Button(guide,205,103,141,40,"Дальше","Следующий шаг",delegate {
                 if(tourStep+1>=tourSteps.Length) {EndTour();return;}
                 // Continue from the position actually shown, even on rapid clicks.
                 skippedStep=tourStep+1;
@@ -151,7 +150,7 @@ namespace Orbit {
             if(t<=0) return from;
             if(t>=1) return target;
             double top=Canvas.GetTop(tourGuide);
-            double bottom=top+180*Math.Min(1,commandPage.Width/360);
+            double bottom=top+GuideHeight*Math.Min(1,commandPage.Width/360);
             bool down=target.Y>=bottom && from.Y<bottom;
             bool up=target.Y<top && from.Y>=top;
             if(!down && !up) return RingPointer.At(from,target,RingPointer.Ease(t));
@@ -170,10 +169,10 @@ namespace Orbit {
             if(tourStep!=n) {
                 tourStep=n;
                 tourHead.Text=step.Name;tourNote.Text=step.Text;
-                tourIndex.Text="Знакомство    "+(n+1)+" / "+tourSteps.Length;
+                tourIndex.Text=(n+1)+" / "+tourSteps.Length;
+                UI.Show(tourSkip,n<tourSteps.Length-1);
                 tourNext.Content=n==tourSteps.Length-1?"В чат":"Дальше";
                 UI.Name(tourNext,n==tourSteps.Length-1?"Завершить и вернуться в чат":"Следующая подсказка");
-                for(int i=0;i<tourDots.Length;i++) tourDots[i].Background=i<=n?Accent:chatEdge;
                 var r=step.Target;
                 tourRing.Width=r.Width+4;tourRing.Height=r.Height+4;
                 Canvas.SetLeft(tourRing,r.X-2);Canvas.SetTop(tourRing,r.Y-2);

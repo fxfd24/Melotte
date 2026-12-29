@@ -97,16 +97,16 @@ namespace Orbit {
         }
         void LayoutWelcome(double w,double h) {
             double block=Math.Min(w,510);
-            if(touring) h=Math.Max(0,Canvas.GetTop(composer)-195*Math.Min(1,w/360)-63);
+            if(touring) h=Math.Max(0,Canvas.GetTop(composer)-(GuideHeight+GuideGap)*Math.Min(1,w/360)-63);
             bool shortView=h<354,tiny=h<271;
-            double art=tiny?(touring && h>62?Math.Min(.88,h/118):0):shortView?.65:Math.Min(1,w/360);
+            double art=touring?(h>62?Math.Min(.82,h/121):0):tiny?0:shortView?.65:Math.Min(1,w/360);
             double row=shortView?Math.Min(44,Math.Floor((h-56)/3)):50;
             double start=tiny?42:shortView?107:181;
-            double content=touring?(tiny?art*109:start-6):start+row*3+14;
+            double content=touring?art*112:start+row*3+14;
             welcome.Width=block;welcome.Height=content;
             Canvas.SetLeft(welcome,(w-block)*.5);Canvas.SetTop(welcome,Math.Max(0,(h-content)*.42));
             UI.Show(welcomeSky,art>0);UI.Show(heroButton,art>0 && !touring);
-            UI.Show(welcomeTitle,!tiny || !touring);UI.Show(heroNote,!shortView);
+            UI.Show(welcomeTitle,!touring);UI.Show(heroNote,!touring && !shortView);
             welcomeSky.Width=360*art;welcomeSky.Height=112*art;
             Canvas.SetLeft(welcomeSky,(block-welcomeSky.Width)*.5);
             Canvas.SetLeft(heroButton,(block-160)*.5);heroButton.Height=shortView?61:102;

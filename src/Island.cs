@@ -265,16 +265,20 @@ namespace Orbit {
             clip.Rect=new Rect(0,0,w,h);clip.RadiusX=clip.RadiusY=radius;
             Canvas.SetLeft(dashboard,(w-PageWidth)*map.X);
             Canvas.SetTop(dashboard,0);
-            dashboard.Opacity=Math.Max(0,(t-.32)/.68);
-            UI.Show(dashboard,t>.32);
+            // The compact avatar and the header share one hand-off point, even
+            // when the user reverses the spring by clicking again mid-animation.
+            const double handoff=.38;
+            dashboard.Opacity=WindowMap.Clamp((t-handoff)/(1-handoff),0,1);
+            UI.Show(dashboard,t>handoff);
             dashboard.IsHitTestVisible=expanded;
-            UI.Show(compact,t<.62 && !hasBanner && !alarm && !quick);
-            UI.Show(quickStrip,quick && !hasBanner && !alarm && !expanded);
+            UI.Show(compact,t<=handoff && !hasBanner && !alarm && !quick);
+            UI.Show(quickStrip,t<=handoff && quick && !hasBanner && !alarm && !expanded);
             Canvas.SetLeft(quickStrip,(w-QuickWidth)/2);
             Canvas.SetTop(quickStrip,(h-QuickHeight)/2);
             quickStrip.IsHitTestVisible=quick && Math.Abs(w-QuickWidth)<25;
             UI.Show(banner,t<.62 && (hasBanner||alarm));
-            compact.Opacity=banner.Opacity=Math.Max(0,1-t/.62);
+            compact.Opacity=WindowMap.Clamp(1-t/handoff,0,1);
+            banner.Opacity=WindowMap.Clamp(1-t/.62,0,1);
             Canvas.SetLeft(compact,(w-compact.Width)/2); Canvas.SetTop(compact,(h-compact.Height)/2);
             Canvas.SetLeft(banner,(w-banner.Width)/2); Canvas.SetTop(banner,(h-banner.Height)/2);
         }
