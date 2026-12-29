@@ -24,6 +24,8 @@
 
 [Новый обзор](island-welcome.png) · [Настройки](island-settings-home.png) · [Внешний вид](island-settings-appearance.png) · [Музыка](island-settings-track.png) · [Чат и история](island-settings-chat.png)
 
+См. также [проверку карты экранов и смены подсказок](atleyra-reference.md) и [сборку карты](../tools/Reference/README.md).
+
 ## Границы проверки
 
 - Windows x64, WPF, обычная версия и Lite. Проверки в изолированном режиме `--check`, без доступа к рабочим окнам и реальным сообщениям.

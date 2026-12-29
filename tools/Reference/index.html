@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0a101e">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; font-src 'none'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<title>Атлейра · Карта интерфейса</title>
+<link rel="icon" href="data:image/svg+xml;base64,__LOGO__">
+<style>__STYLE__</style>
+</head>
+<body>
+<a href="#content" class="skip">К содержанию</a>
+<header class="bar">
+ <button class="icon hamburger" data-i="menu" id="hamburger" aria-controls="sections" aria-expanded="false" aria-label="Разделы"></button>
+ <a href="#overview" class="brand" aria-label="Атлейра · Обзор">
+  <svg width="35" height="34" viewBox="0 0 46 44" aria-hidden="true">__MARK__</svg>Атлейра
+ </a>
+ <div class="bar-title">Карта интерфейса</div>
+ <div class="search">
+  <span data-i="search" aria-hidden="true"></span>
+  <input type="search" id="query" placeholder="Найти экран" maxlength="96" aria-label="Найти экран" autocomplete="off" spellcheck="false">
+  <kbd>/</kbd><button id="clear" class="icon" data-i="close" aria-label="Очистить поиск" hidden></button>
+ </div>
+ <button id="watch" class="tool" aria-label="Примеры на видео" title="Подсказки и настройки на видео"><span data-i="play"></span><span>Видео</span></button>
+ <a id="pdf" class="tool" href="pdf/Atleyra.pdf" download="Atleyra.pdf" aria-label="Скачать карту в PDF" hidden><span data-i="download"></span>PDF</a>
+</header>
+<div id="mask" hidden></div>
+<aside id="sections" aria-label="Разделы карты">
+ <nav id="nav" aria-label="Разделы"></nav>
+ <div class="local"><span data-i="monitor"></span><span>Windows 10 и 11<small>Тестовая сборка</small></span></div>
+</aside>
+<main id="content" tabindex="-1"></main>
+<dialog id="modal" aria-labelledby="modal-heading">
+ <div class="modal-head"><h2 id="modal-heading">Крупный план</h2><button class="icon" data-i="close" aria-label="Закрыть" id="close" autofocus></button></div>
+ <div id="view"></div><div id="modal-foot"></div>
+</dialog>
+<div id="speak" class="sr" aria-live="polite"></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>__CODE__</script>
+</body></html>

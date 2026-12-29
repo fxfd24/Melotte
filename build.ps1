@@ -100,7 +100,7 @@ if ($Check) {
     $proc = Start-Process -FilePath '.\build\Atleyra-Lite.exe' -ArgumentList '--check' -WindowStyle Hidden -PassThru -Wait
     if ($proc.ExitCode -ne 0) {throw 'Lite checks failed. See build\check.log'}
     Copy-Item build\check.log build\lite-check.log -Force
-    Copy-Item build\Performance.png build\lite-mode.png -Force
+    Copy-Item build\raw-Performance.png build\lite-mode.png -Force
     Get-Content build\lite-check.log -Encoding UTF8
     $proc = Start-Process -FilePath '.\build\Atleyra.exe' -ArgumentList '--check' -WindowStyle Hidden -PassThru -Wait
     if ($proc.ExitCode -ne 0) {throw 'Checks failed. See build\check.log'}

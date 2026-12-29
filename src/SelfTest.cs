@@ -165,7 +165,7 @@ namespace Orbit {
             foreach(Section section in Enum.GetValues(typeof(Section))) {
                 var bmp=RenderCenter(view,section,1);
                 var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
-                using(var output=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,section.ToString()+".png"))) png.Save(output);
+                using(var output=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"raw-"+section.ToString()+".png"))) png.Save(output);
             }
             view.CheckNews();
             view.Close();

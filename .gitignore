@@ -8,3 +8,6 @@ Atleyra-Lite.exe
 *.user
 __pycache__/
 *.py[cod]
+# Local interface reference and its print proofs
+/output/
+/tmp/pdfs/

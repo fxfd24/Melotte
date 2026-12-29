@@ -35,7 +35,7 @@ namespace Orbit {
             CheckControlHit(b);
             b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
-        void CheckControlHit(Button button) {
+        bool CanReachButton(Button button) {
             var point=button.TranslatePoint(new Point(button.ActualWidth/2,button.ActualHeight/2),surface);
             DependencyObject hit=null;
             // A raw visual hit test includes the stale geometry of collapsed siblings.
@@ -47,7 +47,10 @@ namespace Orbit {
             },delegate(HitTestResult result) {
                 hit=result.VisualHit;return HitTestResultBehavior.Stop;
             },new PointHitTestParameters(point));
-            Assert(hit!=null && (hit==button || button.IsAncestorOf(hit)),
+            return hit!=null && (hit==button || button.IsAncestorOf(hit));
+        }
+        void CheckControlHit(Button button) {
+            Assert(CanReachButton(button),
                 "Unreachable button on "+(InSettings?center.Current.ToString():page.ToString())+" / "+AutomationProperties.GetName(button));
         }
         void CheckSettingsPage(Section section) {
