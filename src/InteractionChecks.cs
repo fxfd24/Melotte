@@ -254,13 +254,27 @@ namespace Orbit {
                 CheckFaceTransition();Snapshot("task-"+state);
             }
             CompactFlight(false);
-            Review("Шаг 2","Проверка","Проверь действие","Разрешить",Orbi.Mood.Review);
+            const string goal="Отправь «Буду в 18:00» в чат «Роман» через Meridian";
+            var app=new DeskApp {Name="Meridian Desktop",Window=new IntPtr(430),Pid=11,Started=1000};
+            var permit=run.Permit=new WindowPermit(app,goal,false);
+            var view=new Scene {App=app,Title="Роман @ Пример"};
+            var editor=new ControlView {Key="editor",Kind="edit",Name="Сообщение",Value="",Edit=true,Enabled=true};
+            view.Controls.Add(editor);
+            var write=new DeskAction {Op=Operation.Type,Item=editor,View=view,Argument=permit.Text.Payload};
+            permit.CheckStep(write,goal);permit.Record(write);editor.Value=write.Argument;
+            var submit=new DeskAction {Op=Operation.Enter,View=view,Item=editor};
+            permit.CheckStep(submit,goal);
+            Review("Отправить сообщение?",ApprovalBody(submit,goal,"","",permit),
+                ApprovalNote(submit,goal,permit),"Отправить",Orbi.Mood.Review);
+            Assert(draftBox.Text.Contains(view.Title) && draftBox.Text.Contains("Буду в 18:00") &&
+                draftBox.IsReadOnly && preview.Text.Contains("один раз") && !permit.Submitted,
+                "The real draft and account must be readable before submission");
             Assert(!Observing && reviewBadge.Expression==Orbi.Mood.Review && reviewStatus.Text=="Жду подтверждения" &&
                 !workPlanet.Running && !progressTimer.IsEnabled && workPlanet.Departure==0,"Review restores the ring");
             CheckFaceTransition();Snapshot("task-review");
             Busy(run,"Проверяю результат…");
             workStop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert(run.Stop.IsCancellationRequested && flight==null && !progressTimer.IsEnabled && IsChat &&
+            Assert(run.Stop.IsCancellationRequested && flight==null && !permit.Submitted && !progressTimer.IsEnabled && IsChat &&
                 !touring && !workPlanet.Running,"Stop cancels task and motion");
             run.Stop.Dispose();NewChat();
             CheckPointerArtwork();
