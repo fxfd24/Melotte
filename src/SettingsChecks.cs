@@ -48,7 +48,7 @@ namespace Orbit {
                 hit=result.VisualHit;return HitTestResultBehavior.Stop;
             },new PointHitTestParameters(point));
             Assert(hit!=null && (hit==button || button.IsAncestorOf(hit)),
-                "Unreachable button on "+center.Current+" / "+AutomationProperties.GetName(button));
+                "Unreachable button on "+(InSettings?center.Current.ToString():page.ToString())+" / "+AutomationProperties.GetName(button));
         }
         void CheckSettingsPage(Section section) {
             ArrangeTestSurface();
@@ -164,7 +164,8 @@ namespace Orbit {
             const string text="Проверь этот черновик";
             phraseBox.Text=text;phraseBox.Select(8,4);
             var thread=ChatBook.Current;
-            ToggleChatMenu();toolsSettings.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ArrangeTestSurface();CheckControlHit(chatOptions);ToggleChatMenu();ArrangeTestSurface();
+            CheckControlHit(toolsSettings);toolsSettings.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             CheckSettingsPage(Section.Home);CheckFaceTransition();
             Snapshot("settings-home");CheckChatSettings();
             ClickSetting("Внешний вид");CheckSettingsPage(Section.Appearance);CheckFaceTransition();

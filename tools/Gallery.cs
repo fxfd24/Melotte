@@ -123,9 +123,8 @@ namespace Orbit {
                 double local=position-n;
                 // Keep the full motion, condense only the pauses in the web preview.
                 var elapsed=smooth?n*StepSeconds+local*2.4+(StepSeconds-2.4)*Ease((local-.5)*8):position*StepSeconds;
-                planet.Frame(i/rate);headerPlanet.Frame(i/rate);TourFrame(elapsed);
+                headerPlanet.Frame(i/rate);TourFrame(elapsed);
                 var tip=tourPointer.Tip;
-                planet.AdvancePose(1d/rate,Orbi.Target(tip.X-180,tip.Y-130,120));
                 headerPlanet.AdvancePose(1d/rate,Orbi.Target(tip.X-19,tip.Y-32,70));
                 var shot=View();
                 var frame=Paint(784,540,1,delegate(DrawingContext dc) {
@@ -218,8 +217,7 @@ namespace Orbit {
             var badge=new Orbi(true);badge.Set(false,Orbi.Mood.Ready,false);
             SavePng(Raster(badge,60,44,6),Path.Combine(docs,"aylbi-badge-23.png"));
             NewChat();GalleryState(Page.Agent);
-            planet.Frame(1.25);
-            planet.AdvancePose(.5,Orbi.Target(-100,20,124));
+            headerPlanet.Frame(1.25);
             headerPlanet.AdvancePose(.32,Orbi.Target(-190,180,64));
             var chat=View(2);
             SavePng(Paint(462,672,2,delegate(DrawingContext dc) {
@@ -249,23 +247,28 @@ namespace Orbit {
                 }),Path.Combine(docs,names[i]+".png"));
             }
             ClosePanel();
-            var current=new Center(this);
+            OpenCenter(Section.Home);
             var example=new Skill {Name="Время писать",Code="volume:20|timer:25",Enabled=true};
             Book.Items.Add(example);
             foreach(Section section in new[]{Section.Models,Section.Skills,Section.Appearance,Section.Performance,Section.Player,Section.Shield}) {
+                center.Page(Section.Home,false);
                 if(section==Section.Shield) {
                     var src=new CaptureSource();
                     var sample=Masker.Snapshot(src,true,new System.Drawing.Rectangle[0],System.Threading.CancellationToken.None);
                     shield=new Shield {Source=src,Frame=sample,Status="Учебный пример   ·   маски наложены"};
                 }
-                var shot=RenderCenter(current,section,2);
+                // Capture the same clipped island and background the user sees, at its own aspect ratio.
+                center.Page(section);
+                CheckSettingsPage(section);
+                var shot=View(2);
+                int w=shot.PixelWidth/2,h=shot.PixelHeight/2;
                 string name=section==Section.Models?"catalog":section==Section.Player?"controls":section.ToString().ToLowerInvariant();
-                SavePng(Paint(970,736,2,delegate(DrawingContext dc) {
-                    Backdrop(dc,970,736,(int)section%4+1);
-                    DrawPanelShot(dc,shot,40,40,890,656);
+                SavePng(Paint(w+80,h+80,2,delegate(DrawingContext dc) {
+                    Backdrop(dc,w+80,h+80,(int)section%4+1);
+                    DrawPanelShot(dc,shot,40,40,w,h);
                 }),Path.Combine(docs,name+"-23.png"));
             }
-            shield=null;current.Close();
+            shield=null;ClosePanel();
             WriteGaze(docs);
             WriteLive(rootPath);
             WriteLayout(rootPath,docs);

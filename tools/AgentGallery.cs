@@ -20,8 +20,7 @@ namespace Orbit {
             SetChatDimensions(394,604);ZoomChat(100);
             ReviewIllustration(rootPath,docs,"В приложении Пример отправь ❤️ в чат „Роман“","❤️","message-23.png",false);
             prefs.Brain="mini";Rebuild();NewChat();GalleryState(Page.Agent);
-            planet.Frame(1.25);
-            planet.AdvancePose(.5,Orbi.Target(-100,20,124));
+            headerPlanet.Frame(1.25);
             headerPlanet.AdvancePose(.32,Orbi.Target(-190,180,64));
             var chat=View(2);
             SavePng(Paint(1040,576,2,delegate(DrawingContext dc) {
