@@ -15,17 +15,29 @@ namespace Orbit {
         const string Action=@"(?:отправь(?:те)?|отправить|отправляй|пошли|вышли|напиши(?:те)?|написать|введи|send|write)\s+";
         const string Message=@"(?:(?:сообщение|текст|эмодзи|смайл(?:ик)?|message)\s*[:—-]?\s*)?"+Literal;
         const string OptionalProgram=@"(?:\s+"+Program+@")?";
-        const string Prefix=@"(?:" + Brand.Agent + @",?\s+)?(?:пожалуйста,?\s+)?";
+        const string Prefix=@"(?:" + Brand.Agent + @",?\s+)?(?:пожалуйста,?\s+)?(?:(?:мне\s+)?(?:надо|нужно)\s+)?";
         const string Before=@"(?:"+Program+@",?\s+)?";
+        // Recognize a single sentence, not an instruction queue. The optional
+        // app is a search hint only. The addressee must occur explicitly once.
+        const string Join=@"(?:,\s*|\s+)(?:(?:и|and)\s+)?";
+        const string Launch=@"(?:(?:открой(?:те)?|открыть|запусти(?:ть)?|open)\s+(?:приложение\s+)?"+
+            @"(?!(?:в|чат[еа]?|переписк[уе]|через|мне|на|для|с|in|chat)\b)(?<program>"+Word+@"(?:\s+desktop)?)"+
+            @"(?:\s+на\s+(?:(?:мо[её]м|этом)\s+)?(?:пк|компьютере|компе))?"+Join+@")?";
+        const string Find=@"(?:открой(?:те)?|открыть|найди(?:те)?|найти|open|find)\s+(?:там\s+)?"+Before;
+        const string Locate=@"(?:"+Find+@")?";
+        // A bare destination is unambiguous in "open in X Y and send there"
+        // only with an explicit app and a back-reference to the destination.
+        const string NamedPlace=@"(?<place>"+Find+Name+OptionalProgram+Join+Action+
+            @"(?:туда|в\s+этот\s+чат|there)\s+"+Message+@")";
+        const string Reference=@"(?:(?:ему|ей|туда|в\s+этот\s+чат)\s+)?";
         // An explicit chat marker or an unquoted symbol can precede a bare name.
         // A quotation can otherwise be mistaken for an address. Multiple-word names
         // must be quoted here. The original, longer quoted task form remains valid.
-        static readonly Regex sentence=new Regex(@"\A"+Prefix+
-            @"(?:(?:открой|open)\s+(?<program>"+Word+@")(?:\s+desktop)?\s+(?:и|and)\s+)?"+Before+
+        static readonly Regex sentence=new Regex(@"\A"+Prefix+Launch+Before+
             @"(?:"+Action+Before+@"(?:"+
                 Message+@"\s+"+Before+@"(?:"+Address+Name+@"|(?<bare>"+Name+@"))"+OptionalProgram+@"|"+
                 Destination+OptionalProgram+@"(?:\s*[:,—]\s*|\s+)"+Message+OptionalProgram+
-            @")|(?:(?:открой|open)\s+"+Before+@")?"+Address+Name+OptionalProgram+@"(?:,\s*|\s+(?:(?:и|and)\s+)?)"+Action+Message+
+            @")|"+Locate+Address+Name+OptionalProgram+Join+Action+Reference+Message+"|"+NamedPlace+
             @")\s*[.!]?\z",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase,TimeSpan.FromMilliseconds(100));
 
         // Preserve the actual UTF-16 sequence including VS16, paired regional
@@ -33,9 +45,20 @@ namespace Orbit {
         // turn a word into a character. The regular plain-text safety rules stay on.
         const string Symbol=@"(?:[\u2300-\u23ff\u25a0-\u27bf\u2b00-\u2bff]|\ud83c[\udc00-\udfff]|\ud83d[\udc00-\udeff]|\ud83e[\udd00-\udfff])[\ufe0e\ufe0f]?";
         static readonly Regex symbols=new Regex(Symbol+@"(?:[ ]?"+Symbol+@")*");
-        static readonly Regex reserved=new Regex(@"\A(?:мне|ему|ей|им|ее|его|это|их|чат[еа]?|сообщение|текст|эмодзи|смайл(?:ик)?|пожалуйста|для|через|всем|группу|никому|контакту|пользователю|chat|message|him|her|it|them|me|everyone)\z",RegexOptions.IgnoreCase);
+        static readonly Regex reserved=new Regex(@"\A(?:мне|меня|мной|нам|нас|вами|ним|ними|ней|ему|ей|им|ее|её|него|неё|нее|его|это|их|себе|туда|там|чат[еа]?|сообщение|текст|эмодзи|смайл(?:ик)?|пожалуйста|для|через|всем|группу|никому|контакту|пользователю|chat|message|him|her|it|them|me|everyone)\z",RegexOptions.IgnoreCase);
         public readonly string ApplicationHint="";
         public readonly bool Addressed,HasSymbol;
+
+        // A clarification can identify the same target, never widen a grant or
+        // change a quoted message. Changing the task needs a fresh review.
+        public bool AcceptsClarification(string reply) {
+            if(String.IsNullOrWhiteSpace(reply) || reply.Length>200 ||
+                Regex.IsMatch(reply,@"[\p{Cc}\p{Cf}\u2028\u2029]|\b(?:отмена|отмени|стоп|нет|cancel|stop|no)\b",RegexOptions.IgnoreCase)) return false;
+            if(!ExactDraft) return true;
+            return Same(reply,Recipient) || Same(reply,ApplicationHint) ||
+                Regex.IsMatch(reply,@"\A(?:да|верно|точно|yes|correct)[.!]?\z",RegexOptions.IgnoreCase);
+        }
+        public bool UnclearSymbol {get{return HasSymbol && !ExactDraft && (Send || Negated);}}
 
         sealed class Parts {
             public string Recipient,Payload,Instruction,Program;
@@ -61,6 +84,8 @@ namespace Orbit {
                     try {match=sentence.Match(form);} catch(RegexMatchTimeoutException) {return null;}
                     if(!match.Success || match.Groups["program"].Captures.Count>1) continue;
                     if(match.Groups["bare"].Success && isQuote) continue;
+                    if(match.Groups["place"].Success && (!match.Groups["program"].Success ||
+                       Regex.IsMatch(match.Groups["program"].Value,@"\A(?:приложении|приложение|пк|чате|этом)\z",RegexOptions.IgnoreCase))) continue;
                     string who=match.Groups["who"].Value;
                     bool explicitName=who==Contact;
                     if(explicitName) who=name;

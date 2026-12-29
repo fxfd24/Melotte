@@ -64,8 +64,50 @@ namespace Orbit {
             Assert(touring && flight==null && choices.Count==0 && !actionMode,"Explicit tour is local");
             phraseBox.Text="Другой вопрос";Assert(!touring && !tourTimer.IsEnabled,"Typing ends a requested tour");
             NewChat();
+            const string sample="Найди чат с Нико и отправь ей «Таймер на 10 минут»";
+            foreach(var local in new[]{"mini","rules"}) {
+                prefs.Brain=local;
+                NewChat();Request(sample);
+                Assert(!actionMode && flight==null && !touring && localAction==null && !InSettings &&
+                    choices.All(c=>c.Label!="Команды Windows" && c.Label!="Подготовить задачу"),
+                    "Short local commands never attempt a multi-step message");
+                if(forcedLite) {
+                    Assert(choices.Count==0 && ChatBook.Current.Messages.Last().Text.Contains("Lite"),"Explain the Lite boundary");
+                } else {
+                    var route=choices.Single();
+                    phraseBox.Text="свежий текст";Choose(route);
+                    Assert(!InSettings && phraseBox.Text=="свежий текст","Model suggestion keeps a newer draft");
+                    phraseBox.Clear();Choose(route);
+                    Assert(InSettings && phraseBox.Text==sample && !actionMode && ai==null,"Model choice stays inside the island");
+                    SettingsBack();
+                    Assert(!InSettings && IsChat && phraseBox.Text==sample && flight==null,"Offer can be cancelled with draft intact");
+                }
+            }
             if(!Lite) {
                 prefs.Brain="Qwen3.5-4B";
+                NewChat();Request(sample);
+                var stale=choices.First();
+                phraseBox.Text="другой вопрос";
+                OpenCenter(Section.Models);ClickSetting("Aylbi Mini");Choose(stale);
+                Assert(IsChat && !actionMode && phraseBox.Text=="другой вопрос" && choices.Count==0 && flight==null,
+                    "Changing model in the island cancels previous action offers");
+                prefs.Brain="Qwen3.5-4B";
+                foreach(var goal in new[]{
+                    "Надо открыть мр на моём ПК, найти чат с Нико и отправить ей смайлик ❤️",
+                    "Надо открыть мр, найти чат «Роман Север» и отправить ему «Покажи обзор Атлейры»",
+                    "Отправь «Таймер на 10 минут» в чат «Роман» через Meridian"
+                }) {
+                    NewChat();Request(goal);
+                    Assert(choices.Count==2 && choices[0].Label=="Подготовить задачу" && !touring &&
+                        !actionMode && flight==null && ChatBook.Current.Messages.First().Text==goal,
+                        "Addressed messages bypass local commands and setup");
+                    Choose(choices[0]);
+                    Assert(actionMode && phraseBox.Text==goal && flight==null && ai==null,
+                        "Action handoff preserves the entire request");
+                    SendChat();
+                    Assert(!touring && localAction==null && description==null && flight==null,
+                        "Quoted text cannot start local actions");
+                }
                 foreach(string text in questions) {
                     NewChat();Request(text);
                     var current=ChatBook.Current;
@@ -204,6 +246,8 @@ namespace Orbit {
             var run=flight=new Flight{Step=2};
             foreach(var state in new[]{Orbi.Mood.Looking,Orbi.Mood.Planning,Orbi.Mood.Acting,Orbi.Mood.Waiting}) {
                 Busy(run,"Проверяю пример…",state);
+                Assert(progressCaption.Text.StartsWith("Шаг 2") && !progressCaption.Text.Contains("из "+AgentPlan.Limit),
+                    "A safety ceiling is not a predicted number of steps");
                 Assert(workPlanet.Expression==state && Observing && progressState.Text.Length>0 && workStop.IsEnabled &&
                     working.Visibility==Visibility.Visible && panelHead.Visibility!=Visibility.Visible &&
                     workPointer.Opacity==1 && !workPointer.IsHitTestVisible,"Task expression and stop control");

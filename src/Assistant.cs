@@ -197,12 +197,18 @@ namespace Orbit {
             bool pc=Model.PC(BrainKey);
             reviewBrain=BrainKey;
             localAction=null;description=null;
+            var request=new TaskText(planned);
+            if(request.UnclearSymbol) {
+                AssistantStatus("Не начинаю задачу. Укажи одного адресата и точный текст сообщения.");return;
+            }
+            bool message=model && request.Addressed;
+            if(message && !Model.Neural(BrainKey)) {OfferActions(planned);return;}
             var skill=model?null:Book.Lookup(planned);
             if(skill!=null) {
                 if(skill.PC && !pc) {AssistantStatus("Для этого навыка нужен доступ к приложениям.");return;}
                 if(!PrepareSkill(skill)) {AssistantStatus("Проверь шаги в разделе «Навыки».");return;}
             } else {
-                string intent=Mini.Intent(planned);
+                string intent=message?null:Mini.Intent(planned);
                 if(intent!=null && (!model || !Model.Neural(BrainKey) || ClearLocalCommand(Mini.Clean(planned)))) PrepareIsland(intent);
                 if(description==null && model && Model.Neural(BrainKey)) {
                     if(!checking) StartFlight(planned);

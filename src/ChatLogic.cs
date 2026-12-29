@@ -94,6 +94,17 @@ namespace Orbit {
                 Say("Это похоже на задачу для ПК. В режиме «Действия» я смогу изучить список программ и выбранное окно. Перед важными шагами попрошу подтверждение.",
                     Pick("Подготовить задачу",delegate {PrepareTask(prompt);},proposedDraft:prompt),
                     Pick("Только обсудить",delegate {if(prompt.Length>0) Reply(prompt);}));
+            } else if(prompt.Length<=900 && new TaskText(prompt).Addressed) {
+                if(forcedLite) {
+                    Say("Чтобы подготовить сообщение в окне, открой обычную версию Атлейры и выбери локальную модель. В Lite я могу открыть приложение.");
+                    return;
+                }
+                Say(Lite?"Для сообщений внутри приложений включи обычный режим и выбери локальную модель.":
+                    "Чтобы найти чат и подготовить сообщение, выбери локальную модель. Текст просьбы останется в поле ввода.",
+                    Pick(Lite?"Режим работы":"Выбрать модель",delegate {
+                        if(phraseBox.Text.Length==0) phraseBox.Text=prompt;
+                        OpenCenter(Lite?Section.Performance:Section.Models);
+                    },proposedDraft:prompt));
             } else {
                 Say((BrainKey=="rules"?"Такая команда не входит в базовый набор. ":"")+
                     "Что нужно делать? Открывать программы и переключать окна я умею без загрузок. Для работы внутри приложений понадобится модель.",
@@ -118,6 +129,10 @@ namespace Orbit {
             string input=phraseBox.Text.Trim();
             if(input.Length==0) {AssistantStatus("Напиши сообщение или нажми микрофон.");phraseBox.Focus();return;}
             if(actionMode) {Plan(input,true);return;}
+            // A quoted payload is data, even when it names a tour, a skill or a timer.
+            if(input.Length<=900 && new TaskText(input).Addressed) {
+                Ask(input);OfferActions(input);return;
+            }
             string clean=Mini.Clean(input);
             if(choices.Count!=0 || pendingCity) {
                 if(AnswerChoice(clean)) return;
@@ -131,7 +146,7 @@ namespace Orbit {
             if((!neural || ClearLocalCommand(clean)) && ClassicIntent(Mini.Intent(input))) {
                 Plan(input,false);return;
             }
-            if(input.Length<=900 && (TaskStart.IsMatch(clean) || new TaskText(input).Addressed) && !clean.StartsWith("напиши код")) {
+            if(input.Length<=900 && TaskStart.IsMatch(clean) && !clean.StartsWith("напиши код")) {
                 if(BrainKey=="rules" && DesktopActions.Describe(input,commandTarget)!=null) Plan(input,false);
                 else {Ask(input);OfferActions(input);}
                 return;

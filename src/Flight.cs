@@ -103,7 +103,7 @@ namespace Orbit {
             run.State=state;progressTitle.Text=text;
             progressState.Text=state==Orbi.Mood.Planning?"Думаю":state==Orbi.Mood.Acting?"Делаю":
                 state==Orbi.Mood.Waiting?"Жду изменений":"Смотрю";
-            progressCaption.Text="Шаг "+Math.Min(run.Step,AgentPlan.Limit)+" из "+AgentPlan.Limit+(run.Escape?"   ·   Esc для остановки":"   ·   Действия");
+            progressCaption.Text="Шаг "+Math.Min(run.Step,AgentPlan.Limit)+(run.Escape?"   ·   Esc для остановки":"   ·   Действия");
             if(!run.Compact) CompactFlight(true);
             else SetProgressFace();
         }
@@ -213,10 +213,6 @@ namespace Orbit {
         async void StartFlight(string goal) {
             if(checking || flight!=null || !Model.Neural(BrainKey) || !expanded || page!=Page.Agent) return;
             var intent=new TaskText(goal);
-            if(intent.HasSymbol && !intent.ExactDraft && intent.Send) {
-                AssistantStatus("Укажи точное название. Например, «Отправь ❤️ в чат „Роман“».");
-                return;
-            }
             var run=flight=new Flight();
             ai=run.Stop;
             run.Escape=RegisterHotKey(hwnd,101,0x4000,0x1B);
@@ -298,8 +294,11 @@ namespace Orbit {
                             if(run.Permit!=null && run.Permit.HasDraft) {
                                 result="Черновик остался в приложении. Проверь текст перед новой задачей.";break;
                             }
+                            if(!intent.AcceptsClarification(reply)) {
+                                result="Задача остановлена. Если нужны изменения, отредактируй просьбу.";break;
+                            }
                             run.Trail.Add("Уточнение пользователя: "+AgentPlan.Short(reply,200));
-                            goal=planned+"\nУточнение: "+AgentPlan.Short(reply,200);
+                            if(!intent.ExactDraft) goal=planned+"\nУточнение: "+AgentPlan.Short(reply,200);
                             if(app!=null) run.Permit=new WindowPermit(app,goal,run.Permit.Vision,false);
                             continue;
                         }

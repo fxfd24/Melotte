@@ -61,8 +61,55 @@ namespace Orbit {
             string review=ApprovalBody(submit,goal,"","",permit);
             Assert(submit.Review(goal,permit) && review.Contains("Нико") && review.Contains(heart),"Review the exact recipient and message");
         }
+        void CheckCompoundMessage() {
+            const string goal="Надо открыть мр на моем пк, найти чат с нико и отправить ей смайлик ❤️";
+            const string heart="\u2764\ufe0f";
+            var text=new TaskText(goal);
+            Assert(text.Addressed && text.ExactDraft && text.Send && text.Recipient=="нико" &&
+                text.Payload==heart && text.ApplicationHint=="мр","Compound request with short app name");
+            foreach(string valid in new[]{
+                "Открой МР, найди чат с Нико и отправь ей смайлик ❤️",
+                "Айлби, нужно открыть МР на моём ПК, найти чат «Нико» и отправить туда ❤️",
+                "В МР найди чат с Нико и отправь ему ❤️",
+                "Открой приложение МР и найди там чат с Нико, отправь ❤️",
+                "Открой МР и отправь Нико ❤️",
+                "Открой в МР Нико и отправь туда ❤️",
+                "Открой МР, найди там Нико и отправь туда ❤️",
+                "Открой «Нико» в МР и отправь в этот чат ❤️",
+                "Найди в МР чат «Нико» и отправь ей «❤️»"}) {
+                var t=new TaskText(valid);
+                Assert(t.ExactDraft && t.Send && TaskText.Same(t.Recipient,"Нико") &&
+                    t.Payload==heart && t.ApplicationHint=="МР","Recognize one quoted addressee: "+valid);
+            }
+            foreach(string invalid in new[]{
+                "Открой МР и отправь ей смайлик ❤️", "Найди чат с ней и отправь ей ❤️",
+                "Найди чат с Нико или Левой и отправь ей ❤️", "Открой МР и в Примере найди чат с Нико и отправь ей ❤️",
+                "Не надо открыть МР, найти чат с Нико и отправить ей ❤️",
+                "Открой МР, найди чат с Нико и не отправляй ей ❤️", "Найди чат с Нико, отправь ему ❤️ и ещё раз",
+                "Найди чат с Нико и отправь Роману ❤️","В МР найди чат с Нико и отправь ей ❤️\u202e",
+                "Как открыть МР, найти чат с Нико и отправить ей смайлик ❤️?",
+                "Открой в МР и отправь туда ❤️", "Открой в приложении МР и отправь туда ❤️",
+                "Открой в МР чат и отправь туда ❤️", "Найди её и отправь туда ❤️",
+                "Открой МР и отправь туда ❤️", "Открой в МР Нико и отправь ему ❤️",
+                "Найди чат с Нико, удали его и отправь ❤️"}) {
+                Assert(!new TaskText(invalid).ExactDraft,"Refuse indirect, negated or ambiguous instructions: "+invalid);
+            }
+            Assert(text.AcceptsClarification("Нико") && text.AcceptsClarification("МР") && text.AcceptsClarification("да") &&
+                !text.AcceptsClarification("Нет") && !text.AcceptsClarification("В другой чат") &&
+                !text.AcceptsClarification("Отправь Роману ❤️") && !text.AcceptsClarification("не отправляй") &&
+                new TaskText("Не отправляй Нико ❤️").UnclearSymbol && new TaskText("Отправь ему ❤️").UnclearSymbol,
+                "A clarification cannot silently change the original addressee or intent");
+            var app=new DeskApp {Name="Meridian Desktop",Window=new IntPtr(430),Pid=11,Started=1000};
+            var apps=Enumerable.Range(1,67).Select(i=>new DeskApp{Name="Example "+i}).Concat(new[]{app}).ToArray();
+            var initial=new AgentPlan(goal,new string[0],apps,null);
+            Assert(initial.Options.First(c=>c.Op==Operation.Open).App==app &&
+                DesktopActions.AppScore("Meridian","мр")>0 &&
+                DesktopActions.AppScore("Meridian","мр")<DesktopActions.AppScore("MR","мр") &&
+                DesktopActions.AppScore("Moon Radar","мр")>0 && DesktopActions.AppScore("Market","хз")==0,
+                "App hint affects suggestions, never the authorization");
+        }
         void CheckPermit() {
-            CheckMessageRequests();
+            CheckMessageRequests();CheckCompoundMessage();
             const string goal="Открой в Примере чат «Роман Север» и отправь сообщение «Встрееча в 12, жду!»";
             const string person="Роман Север",literal="Встрееча в 12, жду!";
             var app=new DeskApp {Name="Пример",Window=new IntPtr(100),Pid=200,Started=1000};

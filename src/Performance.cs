@@ -15,6 +15,7 @@ namespace Orbit {
             prefs.Performance=choice;
             Save();
             if(old==Lite) return;
+            ClearChoices();actionMode=false;
             if(Lite) {
                 StopReply();
                 if(modelDownload!=null) modelDownload.Cancel();

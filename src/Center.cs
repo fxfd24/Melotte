@@ -62,7 +62,9 @@ namespace Orbit {
             finally {dialog=false;}
         }
         void SelectBrain(string key,bool stay=false) {
-            StopReply();EndTour();DismissHandoff();
+            StopReply();EndTour();
+            if(BrainKey!=key) ClearChoices();
+            else DismissHandoff();
             if(ai!=null) ai.Cancel();
             if(writing!=null) writing.Cancel();
             if(brain!=null) brain.Stop();
