@@ -15,6 +15,7 @@ namespace Orbit {
             CheckReplyFormatting();
             CheckSizeGuide();
             CheckConversation();
+            CheckChatHints();
             CheckRing();
             CheckSettingsFlow();
             CheckProfileRecovery();

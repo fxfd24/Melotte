@@ -289,6 +289,7 @@ namespace Orbit {
         void Tick() {
             CheckScreen();
             double now=Now;
+            if(IsChat || fadingHint!=null) TickHints(now,IsVisible && Motion);
             if(quickIntroUntil>0) ExpireQuickIntro(now);
             if(quick && quickLeave!=0 && now>quickLeave && !surface.IsMouseOver && !movingWindow) QuickExit(true);
             if(hintUntil>0 && now>=hintUntil && !ChatBook.Broken) ChatStatus(null);

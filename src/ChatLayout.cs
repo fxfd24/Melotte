@@ -113,8 +113,11 @@ namespace Orbit {
             welcomeTitle.Width=heroNote.Width=block;
             welcomeTitle.FontSize=shortView?20:25.5;
             Canvas.SetTop(welcomeTitle,tiny?3:shortView?67:108);
+            Canvas.SetLeft(otherHints,block-otherHints.Width);
+            Canvas.SetTop(otherHints,tiny?0:shortView?63:108);
+            ShowHints();
             for(int i=0;i<tips.Count;i++) {
-                var tip=tips[i];UI.Show(tip,!touring);
+                var tip=tips[i];
                 if(touring) continue;
                 var face=(Canvas)tip.Content;
                 tip.Width=face.Width=block;tip.Height=face.Height=row;

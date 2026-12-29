@@ -88,9 +88,13 @@ namespace Orbit {
         }
         void Switch(Page destination) {
             if(destination==Page.Options && center==null) {OpenCenter(Section.Home);return;}
+            bool entering=destination==Page.Agent && page!=Page.Agent && page!=Page.Options;
+            if(page==Page.Agent && page!=destination) HoldHints();
             if(page==Page.Options && destination!=page) LeaveSettings();
             if (page==Page.Agent && destination!=page) CancelAssistant();
             page=destination;
+            if(entering && phraseBox!=null && phraseBox.Text.Length==0) RefreshHints();
+            else if(destination==Page.Agent) HoldHints();
             if (page!=Page.Options && page!=Page.Agent) lastPage=page;
             SelectPage();
             if (expanded) Retarget();

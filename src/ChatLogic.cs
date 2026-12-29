@@ -62,11 +62,11 @@ namespace Orbit {
             ClearChoices();choices.AddRange(buttons);
             ChatPaint();SaveDialogues();
         }
-        void Ask(string text) {
+        void Ask(string text,bool keepDraft=false) {
             var d=ChatBook.Current;
             ChatBook.Touch(d);
             d.Add(new Message(true,text));
-            ClearChoices();phraseBox.Clear();
+            ClearChoices();if(!keepDraft) phraseBox.Clear();
         }
         void Request(string text) {
             if(chatGeneration!=null || speech.Busy || ai!=null || historyOpen) return;
