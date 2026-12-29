@@ -302,7 +302,7 @@ namespace Orbit {
             }
             if (countdown.FinishIfDue(now)) {
                 watch=false;TimeMode();
-                if (expanded) { if(page!=Page.Agent) Switch(Page.Time); }
+                if (expanded) { if(page!=Page.Agent && !InSettings) Switch(Page.Time); }
                 else {
                     alarm=true;
                     Banner("timer","Время вышло","Нажми, чтобы закрыть",0);

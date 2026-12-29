@@ -11,13 +11,16 @@ using System.Windows.Media;
 namespace Orbit {
     partial class Island {
         static IEnumerable<Button> VisibleButtons(DependencyObject node) {
+            return VisibleParts<Button>(node);
+        }
+        static IEnumerable<T> VisibleParts<T>(DependencyObject node) where T:FrameworkElement {
             var part=node as UIElement;
             if(part!=null && part.Visibility!=Visibility.Visible) yield break;
-            var button=node as Button;
-            if(button!=null) yield return button;
+            var match=node as T;
+            if(match!=null) yield return match;
             foreach(object item in LogicalTreeHelper.GetChildren(node)) {
                 var child=item as DependencyObject;
-                if(child!=null) foreach(var b in VisibleButtons(child)) yield return b;
+                if(child!=null) foreach(var b in VisibleParts<T>(child)) yield return b;
             }
         }
         void ArrangeTestSurface() {
@@ -84,6 +87,25 @@ namespace Orbit {
                 if(Directory.Exists(root)) Directory.Delete(root,false);
             }
         }
+        void CheckSettingsInterruption() {
+            var field=VisibleParts<TextBox>(center.shell).Single(t=>AutomationProperties.GetName(t)=="Город для погоды");
+            field.Text="Пробный город";field.Select(8,5);
+            var active=center;
+            double deadline=nextWindowCheck;
+            nextWindowCheck=Double.MaxValue; // No OS, foreground, weather or update polling.
+            try {
+                countdown.Reset(60);countdown.Toggle(Now-61);
+                Tick();
+                Assert(countdown.Finished && InSettings && center==active && center.Current==Section.Weather &&
+                    field.SelectedText=="город" && field.Text=="Пробный город" && !CityReady && weatherFetch==null,
+                    "An expired timer must not discard settings or send a city search");
+                Assert(!alarm && !hasBanner,"No alarm overlay on a settings input");
+            } finally {
+                nextWindowCheck=deadline;
+                countdown.Reset(prefs.Minutes*60);TimeMode();
+            }
+            field.Clear();
+        }
         void CheckSettingsFlow() {
             OpenPanel(Page.Agent);EditCommand();NewChat();
             SetChatDimensions(510,668);
@@ -103,6 +125,7 @@ namespace Orbit {
             Assert(!CityReady && weatherFetch==null && prefs.Appearance==2,"No weather access before selecting a city");
             ClickSetting("Найти");
             Assert(!CityReady && weatherFetch==null,"No lookup for an empty city");
+            CheckSettingsInterruption();
             center.HandleKey(Key.Escape);CheckSettingsPage(Section.Appearance);
             ClickSetting("Вид островка · Айлби");ClickSetting("Масштаб · 85%");
             CheckSettingsPage(Section.Appearance);Snapshot("settings-appearance");
@@ -151,7 +174,14 @@ namespace Orbit {
             modeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));CheckSettingsPage(Section.Models);
             ClickSetting("Вернуться в чат");
             Assert(IsChat && center==null && phraseBox.Text==text,"Direct model picker returns to chat");
-            OpenPanel(Page.Music);OpenCenter(Section.Player);center.HandleKey(Key.Escape);
+            OpenPanel(Page.Music);
+            SkillCreated(new Skill {Name="Пример",Code="timer:10|timer:15"});
+            Assert(toast!=null,"Test skill toast visible before opening preferences");
+            OpenCenter(Section.Player);
+            Assert(toast==null,"A skill toast must not cover the settings");
+            SkillCreated(new Skill {Name="Пример",Code="timer:10|timer:15"});
+            Assert(InSettings && toast==null,"No new overlay over settings");
+            center.HandleKey(Key.Escape);
             Assert(expanded && page==Page.Music && center==null,"Direct player settings return to player");
             ClosePanel();OpenCenter(Section.Appearance);CheckSettingsPage(Section.Appearance);
             ClickSetting("Свернуть островок");Assert(!expanded && center==null,"Exit via fold");

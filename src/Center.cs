@@ -22,7 +22,7 @@ namespace Orbit {
         bool InSettings {get{return expanded && page==Page.Options && center!=null;}}
         void OpenCenter(Section choice) {
             if(flight!=null) return;
-            EndTour();CloseChatMenu(false);ClearBanner();
+            EndTour();CloseChatMenu(false);ClearBanner();HideToast();
             if(!checking) {
                 if(!IsVisible) {hidden=fullScreen=false;if(hideItem!=null) hideItem.Text="Скрыть островок";Show();}
                 Activate();

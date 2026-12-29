@@ -42,7 +42,7 @@ namespace Orbit {
             finally {if(writing==cts) writing=null;cts.Dispose();}
         }
         void SkillCreated(Skill skill) {
-            if (alarm || hidden || fullScreen) {Balloon("Добавлен навык",skill.Name);return;}
+            if (alarm || hidden || fullScreen || InSettings) {Balloon("Добавлен навык",skill.Name);return;}
             if (!expanded) {
                 Banner("spark","Добавлен навык",skill.Name,5);
                 bannerLink=Section.Skills;
