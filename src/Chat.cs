@@ -313,6 +313,9 @@ namespace Orbit {
             if(!show && expanded && page==Page.Agent) phraseBox.Focus();
         }
         void ToggleChatStorage() {
+            if(prefs.ReadFailed) {
+                ShowHistory(false);AssistantStatus("Нет доступа к настройкам. Сохранение чатов отключено.");return;
+            }
             if(prefs.SaveChats || ChatBook.Broken) {
                 if(!AskUser("Удалить сохранённые чаты из профиля? Открытые чаты останутся в памяти до выхода.","Отключить сохранение?")) return;
                 if(!ChatBook.EraseSaved()){AssistantStatus("Не удалось удалить файл истории.");return;}

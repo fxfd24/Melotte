@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -45,6 +46,42 @@ namespace Orbit {
             foreach(var b in VisibleButtons(center.shell)) {
                 var pos=b.TranslatePoint(new Point(b.ActualWidth/2,b.ActualHeight/2),surface);
                 Assert(clip.FillContains(pos),"Settings control outside surface: "+section+" / "+AutomationProperties.GetName(b));
+            }
+        }
+        void CheckProfileRecovery() {
+            string root=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profile-"+Guid.NewGuid().ToString("N"));
+            string file=Path.Combine(root,"preferences.xml");
+            try {
+                var fresh=Preferences.Load(file);
+                Assert(fresh.Scale==0 && fresh.LearnSkills && !fresh.SaveChats,"Fresh installation defaults");
+                fresh.LearnSkills=false;fresh.AutoUpdates=false;fresh.MetOrbi=true;
+                fresh.Appearance=2;fresh.Scale=1;fresh.ChatZoom=130;fresh.Floating=true;fresh.FloatX=.8;fresh.FloatY=.7;
+                Assert(fresh.Save(file),"Create a profile at first launch");
+                fresh.Accent=2;
+                Assert(fresh.Save(file),"Update a profile atomically");
+                var again=Preferences.Load(file);
+                Assert(again.Scale==1 && again.Accent==2 && !again.LearnSkills && !again.AutoUpdates && again.MetOrbi &&
+                    again.Floating && again.FloatX==.8 && again.FloatY==.7 && again.Appearance==2 && again.ChatZoom==130,
+                    "Appearance, location and opt-outs survive a restart");
+                Preferences locked;
+                byte[] original=File.ReadAllBytes(file);
+                using(File.Open(file,FileMode.Open,FileAccess.ReadWrite,FileShare.None)) {
+                    locked=Preferences.Load(file);
+                    Assert(!fresh.Save(file),"Write fails while another process owns the file");
+                }
+                Assert(locked.ReadFailed && !locked.Save(file) && File.ReadAllBytes(file).SequenceEqual(original),"A transient read failure must never reset a profile");
+                Assert(Preferences.Load(file).Save(file),"A clean restart recovers an unlocked profile");
+                const string broken="<Preferences><LearnSkills>false</LearnSkills>";
+                File.WriteAllText(file,broken);
+                var malformed=Preferences.Load(file);
+                Assert(malformed.ReadFailed && !malformed.Save(file) && File.ReadAllText(file)==broken,"Never overwrite a truncated profile with defaults");
+                Assert(!malformed.LearnSkills && !malformed.AutoUpdates && !malformed.SaveChats &&
+                    !malformed.Notices && !locked.LearnSkills && !locked.AutoUpdates,"No guessing consent from an unreadable profile");
+                Assert(Directory.GetFiles(root).Length==1,"Failed writes leave no orphaned files");
+            } finally {
+                if(File.Exists(file)) File.Delete(file);
+                if(File.Exists(file+".tmp")) File.Delete(file+".tmp");
+                if(Directory.Exists(root)) Directory.Delete(root,false);
             }
         }
         void CheckSettingsFlow() {

@@ -10,7 +10,7 @@ namespace Orbit {
                 Heading("Настройки",null);
                 var p=host.prefs;
                 string[] styles={"Айлби","Погода","Часы"};
-                UI.Text(body,"Островок",8,0,340,13,UI.Grey,true);
+                UI.Text(body,p.ReadFailed?"Настройки временные. Проверь доступ к файлу.":"Островок",8,0,346,13,p.ReadFailed?amber:UI.Grey,true);
                 UI.Panel(body,0,24,360,188,18,card);
                 HomeLink(24,Section.Appearance,"grid","Внешний вид",styles[p.Appearance]+" · "+new[]{"85%","100%","115%"}[p.Scale]);
                 HomeLink(71,Section.General,"gear","Основные",p.Hover?"Наведение":"Щелчок");

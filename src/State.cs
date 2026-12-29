@@ -55,14 +55,20 @@ namespace Orbit {
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OrbitIsland","preferences.xml"); }
         }
 
-        public static Preferences Load() {
+        // Missing on the first run and unreadable on an existing installation
+        // are different states. Never persist defaults over an unseen profile.
+        internal bool ReadFailed {get;private set;}
+        public static Preferences Load() {return Load(PathName);}
+        public bool Save() {return Save(PathName);}
+
+        internal static Preferences Load(string path) {
             try {
-                using (var stream = File.OpenRead(PathName)) {
+                using (var stream = File.OpenRead(path)) {
                     var p=(Preferences)new XmlSerializer(typeof(Preferences)).Deserialize(stream);
                     p.Minutes=Math.Max(1,Math.Min(180,p.Minutes));
                     if (p.Anchor<0 || p.Anchor>1 || double.IsNaN(p.Anchor)) p.Anchor=.5;
-                if (p.Scale<0 || p.Scale>=3) p.Scale=0;
-                p.ValidateLayout();
+                    if (p.Scale<0 || p.Scale>=3) p.Scale=0;
+                    p.ValidateLayout();
                     if (p.Appearance<0 || p.Appearance>2) p.Appearance=0;
                     if (p.MusicLook<0 || p.MusicLook>3) p.MusicLook=0;
                     if (p.CoverStyle<0 || p.CoverStyle>=3) p.CoverStyle=0;
@@ -77,18 +83,32 @@ namespace Orbit {
                     if (p.Performance<0 || p.Performance>2) p.Performance=0;
                     return p;
                 }
-            } catch (Exception) { return new Preferences(); }
+            } catch(FileNotFoundException) {return new Preferences();}
+              catch(DirectoryNotFoundException) {return new Preferences();}
+              catch(Exception) {
+                return new Preferences {ReadFailed=true,LearnSkills=false,AutoUpdates=false,MetOrbi=true};
+            }
         }
 
-        public bool Save() {
+        internal bool Save(string path) {
+            if(ReadFailed) return false;
+            string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            bool created=false;
             try {
-                Directory.CreateDirectory(Path.GetDirectoryName(PathName));
-                using (var stream = File.Create(PathName+".tmp"))
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                using (var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                    created=true;
                     new XmlSerializer(typeof(Preferences)).Serialize(stream,this);
-                if (File.Exists(PathName)) File.Replace(PathName+".tmp",PathName,null);
-                else File.Move(PathName+".tmp",PathName);
+                    stream.Flush(true);
+                }
+                if(File.Exists(path)) File.Replace(temp,path,null);
+                else File.Move(temp,path);
+                created=false;
                 return true;
-            } catch (Exception) { return false; }
+            } catch(Exception) {return false;}
+              finally {
+                if(created) try {File.Delete(temp);} catch(IOException) {} catch(UnauthorizedAccessException) {}
+            }
         }
 
         const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";

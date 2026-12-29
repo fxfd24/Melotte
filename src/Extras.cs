@@ -64,7 +64,7 @@ namespace Orbit {
             RefreshClock();
         }
         void Save() {
-            if (!checking && !prefs.Save()) Balloon("Настройки","Не удалось записать настройки в LocalAppData.");
+            if (!checking && !prefs.ReadFailed && !prefs.Save()) Balloon("Настройки","Не удалось записать настройки в LocalAppData.");
         }
 
         readonly Shelf shelf=new Shelf();

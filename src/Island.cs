@@ -163,6 +163,7 @@ namespace Orbit {
             if (started) return;
             started=true;
             MakeTray();
+            if(prefs.ReadFailed) Balloon("Не удалось прочитать настройки","Старый файл сохранён. Проверь доступ к preferences.xml и перезапусти Атлейру.");
             devices.Changed+=DeviceChanged;
             media.Changed+=MediaChanged;
             notices.Received+=NoticeReceived;
