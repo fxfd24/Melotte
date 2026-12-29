@@ -14,7 +14,6 @@ namespace Orbit {
         Button microphone,applyPlan,modeButton,returnButton;
         TextBox phraseBox,draftBox,clarification;
         Border draftPanel,clarifyPanel;
-        Orbi planet;
         bool voiceKey;
         IntPtr previousApp,commandTarget;
         VoiceInput speech;
@@ -68,7 +67,7 @@ namespace Orbit {
             reviewStatus=UI.Text(reviewHead,"",50,24,209,12.5,Accent,true);
             UI.Symbol(reviewHead,276,4,38,"back","Вернуться к задаче",EditCommand,UI.Grey);
             UI.Symbol(reviewHead,322,4,38,"close","Остановить и свернуть",ClosePanel,UI.Grey);
-            approvalPlanet=UI.Put(reviewPage,new Orbi(),0,55);
+            reviewSky=Sky(reviewPage,58);
             reviewTitle=UI.Text(reviewPage,"",4,185,352,18,UI.White,true);
             reviewTitle.TextWrapping=TextWrapping.Wrap;reviewTitle.Height=55;
             draftBox=Edit(reviewPage,243,182,20000,"Предпросмотр действия",out draftPanel);
@@ -88,17 +87,14 @@ namespace Orbit {
             AssistantStatus(null);
         }
         Orbi.Mood expression;
-        Orbi approvalPlanet;
         void AnimateAgent() {
-            if(planet==null || approvalPlanet==null) return;
+            if(headerPlanet==null || reviewBadge==null) return;
             bool on=FaceMotion && expanded && page==Page.Agent && !Observing && IsVisible;
             var state=speech.Recording?Orbi.Mood.Listening:chatGeneration!=null?ReplyExpression:
                 touring || actionMode?Orbi.Mood.Looking:expression;
             bool full=Model.Neural(BrainKey);
-            planet.Set(full,state,on && !historyOpen);
-            if(headerPlanet!=null) headerPlanet.Set(full,state,on);
-            if(reviewBadge!=null) reviewBadge.Set(full,expression,on);
-            approvalPlanet.Set(full,expression,on);
+            headerPlanet.Set(full,state,on);
+            reviewBadge.Set(full,expression,on);
             SetProgressFace();
         }
         void AssistantStatus(string text) {
@@ -129,8 +125,8 @@ namespace Orbit {
             reviewTitle.Text=preview.Text="";localAction=null;
             UI.Show(reviewPage,false);UI.Show(commandPage,true);
             expression=Orbi.Mood.Ready;
-            planet.Set(Model.Neural(BrainKey),expression,false);
-            approvalPlanet.Set(Model.Neural(BrainKey),expression,false);
+            headerPlanet.Set(Model.Neural(BrainKey),expression,false);
+            reviewBadge.Set(Model.Neural(BrainKey),expression,false);
         }
         void EditCommand() {
             bool stopped=flight!=null;

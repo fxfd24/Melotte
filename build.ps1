@@ -31,7 +31,7 @@ if ($LASTEXITCODE) {throw 'Icon generation failed'}
 $refs += 'Foundation','Storage','Media','UI','ApplicationModel','Data','System','Graphics','Globalization' | ForEach-Object { "/r:$meta\Windows.$_.winmd" }
 & .\tools\News.ps1 -Version $version -Preview:($Gallery -or $TestWindow)
 $refs += @('/win32manifest:build\app.manifest','/resource:models\orbit-mini.bin,Orbit.Mini',
-    '/resource:build\Atleyra-News.zip,Orbit.Art',
+    '/resource:build\Atleyra-News.zip,Orbit.Art','/resource:shared\chat-sky.png,Orbit.ChatSky',
     '/resource:models\catalog.json,Orbit.Catalog','/resource:models\runtimes.json,Orbit.Runtimes',
     "/resource:releases\$version.json,Orbit.Notes",'/resource:src\update-public.xml,Orbit.UpdateKey')
 if ($WindowLab) {

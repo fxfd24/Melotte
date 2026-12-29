@@ -102,10 +102,10 @@ namespace Orbit {
         internal AgentMarker() {
             Width=Height=2*Half;IsHitTestVisible=false;
             aura=new RadialGradientBrush();
-            aura.GradientStops.Add(new GradientStop(Artwork.ColorOf("#BA63DCFF"),0));
-            aura.GradientStops.Add(new GradientStop(Artwork.ColorOf("#7541B2FF"),.28));
-            aura.GradientStops.Add(new GradientStop(Artwork.ColorOf("#331F77F7"),.58));
-            aura.GradientStops.Add(new GradientStop(Artwork.ColorOf("#001861FF"),1));
+            aura.GradientStops.Add(new GradientStop(Artwork.ColorOf("#785E9BFF"),0));
+            aura.GradientStops.Add(new GradientStop(Artwork.ColorOf("#535B76FA"),.28));
+            aura.GradientStops.Add(new GradientStop(Artwork.ColorOf("#256151F7"),.58));
+            aura.GradientStops.Add(new GradientStop(Artwork.ColorOf("#004643FE"),1));
             aura.Freeze();ripple.Freeze();
             cursor=UI.Put(this,new RingPointer(Artwork.Ink("#5989FF")){Width=112,Height=112},0,0);
         }
@@ -117,7 +117,7 @@ namespace Orbit {
         }
         protected override void OnRender(DrawingContext dc) {
             base.OnRender(dc);
-            dc.DrawEllipse(aura,null,new Point(Half+3,Half+4),50,50);
+            dc.DrawEllipse(aura,null,new Point(Half+8,Half+8),42,42);
             if(pulse>=0 && pulse<1) {
                 double size=6+20*RingPointer.Ease(pulse);
                 dc.PushOpacity(1-pulse);

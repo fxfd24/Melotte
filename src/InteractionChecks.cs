@@ -2,9 +2,32 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace Orbit {
     partial class Island {
+        void CheckPointerArtwork() {
+            const int size=144;
+            var target=new Point(20,20);
+            var pointer=new RingPointer(Brushes.Cyan){Width=72,Height=72};
+            var surface=new Canvas{Width=72,Height=72};
+            surface.Children.Add(pointer);
+            pointer.Frame(null,target,target,1);
+            surface.Measure(new Size(72,72));
+            surface.Arrange(new Rect(0,0,72,72));
+            var bitmap=new RenderTargetBitmap(size,size,192,192,PixelFormats.Pbgra32);
+            bitmap.Render(surface);
+            var pixels=new byte[size*size*4];
+            bitmap.CopyPixels(pixels,size*4,0);
+            Func<int,int,int,int> sample=(x,y,c)=>pixels[((20+y)*2*size+(20+x)*2)*4+c];
+            Assert(!pointer.IsHitTestVisible && !pointer.Focusable && pointer.Tip==target &&
+                sample(0,0,2)>220 && sample(0,0,3)>240,"White tip at the exact target");
+            Assert(sample(9,9,3)>240 && sample(9,9,2)<45 && sample(9,9,0)>sample(9,9,2),
+                "Opaque violet core readable on light and dark surfaces");
+            Assert(sample(-3,-2,3)>8 && sample(-3,-2,0)>sample(-3,-2,2) && sample(24,24,3)<10,
+                "Soft glow and open tail without a second pointer");
+        }
         void CheckConversation() {
             string key=prefs.Brain;
             const string request="Можешь помочь в Excel и заполнить данные по описанию?";
@@ -83,7 +106,34 @@ namespace Orbit {
             }
             prefs.Brain=key;NewChat();
         }
+        static int ChatFaces(DependencyObject node) {
+            int count=node is Orbi?1:0;
+            foreach(object item in LogicalTreeHelper.GetChildren(node)) {
+                var child=item as DependencyObject;
+                if(child!=null) count+=ChatFaces(child);
+            }
+            return count;
+        }
+        void CheckTourPath() {
+            double left=Canvas.GetLeft(tourGuide),top=Canvas.GetTop(tourGuide);
+            double inset=Math.Min(1,commandPage.Width/360);
+            var content=new Rect(left+14*inset,top+9*inset,332*inset,161*inset);
+            for(int i=0;i<tourSteps.Length;i++) {
+                var from=i==0?PlanetCenter:tourSteps[i-1].Tip;
+                for(int j=0;j<=90;j++) {
+                    var pin=TourPath(from,tourSteps[i].Tip,j/90.0);
+                    double side=31*TourPointerSize(pin);
+                    var pointer=new Rect(pin.X-1,pin.Y-1,side,side);
+                    Assert(!content.IntersectsWith(pointer),"Pointer clears guide text and controls at step "+i);
+                    Assert(pointer.Left>=-17 && pointer.Right<=commandPage.Width+17,"Pointer inside chat at step "+i);
+                }
+            }
+        }
         void CheckRing() {
+            Assert(ChatFaces(commandPage)==1 && ChatFaces(chatHead)==1 &&
+                ChatFaces(reviewPage)==1 && reviewBadge.Parent!=null,"One Aylbi per panel, in the header");
+            Assert(welcomeSky.Source==reviewSky.Source && !welcomeSky.IsHitTestVisible &&
+                !reviewSky.IsHitTestVisible && heroButton.Focusable,"Shared static sky and keyboard tour");
             using(var reply=new System.Threading.CancellationTokenSource()) {
                 chatGeneration=reply;AssistantStatus(null);
                 Assert(headerPlanet.Expression==Orbi.Mood.Planning && topNote.Text=="Думаю…","Waiting for first token");
@@ -92,7 +142,7 @@ namespace Orbit {
                     headerPlanet.Departure==0 && !touring && !actionMode,"Model stream has a distinct face and keeps the ring");
                 chatGeneration=null;replyStarted=false;AssistantStatus(null);
             }
-            StartTour(false);
+            heroButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(!tourPointer.IsHitTestVisible && !actionCue.IsHitTestVisible && touring && headerPlanet.Expression==Orbi.Mood.Looking,
                 "Passive pointer and facial cue");
             if(CursorMotion) {
@@ -100,6 +150,8 @@ namespace Orbit {
                 Assert((tourPointer.Tip-PlanetCenter).Length<1 && tourPointer.Shape==0,"Ring starts at Aylbi's face");
                 TourFrame(.48);Snapshot("ring-half");
                 Assert(headerPlanet.Departure==1 && tourPointer.Shape>0 && tourPointer.Shape<1,"Contour is transforming");
+                TourFrame(.67);Snapshot("pointer-down");
+                TourFrame(StepSeconds*4+.32);Snapshot("pointer-up");
                 TourFrame(1.38);
                 Assert(tourPointer.Tip==tourSteps[0].Tip && tourPointer.Shape==1 && headerPlanet.FocusPoint.HasValue,
                     "Arrow and gaze arrive at input");
@@ -108,9 +160,9 @@ namespace Orbit {
             } else Assert(!tourTimer.IsEnabled && headerPlanet.Departure==0 && tourPointer.Shape==1,"Static tour");
             EndTour();
             Assert(!touring && !tourTimer.IsEnabled && headerPlanet.Departure==0 && !headerPlanet.FocusPoint.HasValue &&
-                !planet.FocusPoint.HasValue && tourPointer.Opacity==0,"Tour cleanup");
+                tourPointer.Opacity==0,"Tour cleanup");
             bool before=prefs.AnimateOrbi;prefs.AnimateOrbi=false;
-            StartTour(false);TourFrame(1.65);
+            StartTour(false);TourFrame(1.65);Snapshot("aylbi-pointer");
             Assert(!actionCue.HasAnimatedProperties && !tourTimer.IsEnabled && headerPlanet.Departure==0 &&
                 !headerPlanet.FocusPoint.HasValue && tourPointer.Shape==1,"Manual tour without motion");
             EndTour();prefs.AnimateOrbi=before;
@@ -130,7 +182,7 @@ namespace Orbit {
             Assert(tourPointer.Opacity==0 && actionMode && flight==null && !touring && headerPlanet.Departure==0 &&
                 Canvas.GetLeft(actionCue)==Canvas.GetLeft(actionToggle)-2 && actionCue.Width==actionToggle.Width+4,
                 "Preparing a task highlights only the button and cannot start desktop control");
-            ToggleActions();Assert(tourPointer.Opacity==0 && !planet.FocusPoint.HasValue && !actionCue.HasAnimatedProperties && headerPlanet.Departure==0,"Cancel cue");
+            ToggleActions();Assert(tourPointer.Opacity==0 && !headerPlanet.FocusPoint.HasValue && !actionCue.HasAnimatedProperties && headerPlanet.Departure==0,"Cancel cue");
             var run=flight=new Flight{Step=2};
             foreach(var state in new[]{Orbi.Mood.Looking,Orbi.Mood.Planning,Orbi.Mood.Acting,Orbi.Mood.Waiting}) {
                 Busy(run,"Проверяю пример…",state);
@@ -149,6 +201,7 @@ namespace Orbit {
             Assert(run.Stop.IsCancellationRequested && flight==null && !progressTimer.IsEnabled && IsChat &&
                 !touring && !workPlanet.Running,"Stop cancels task and motion");
             run.Stop.Dispose();NewChat();
+            CheckPointerArtwork();
         }
     }
 }

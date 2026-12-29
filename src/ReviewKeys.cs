@@ -28,7 +28,7 @@ namespace Orbit {
             // Keep the approved window visible when the user checks a step.
             // Preserve a scrollable text area for a long goal or message.
             bool vision=OfferVision;
-            UI.Show(approvalPlanet,!compact);
+            UI.Show(reviewSky,!compact);
             UI.Show(allowVision,vision);
             allowVision.IsChecked=false;
             reviewTitle.Height=Double.NaN;reviewTitle.MaxHeight=52;

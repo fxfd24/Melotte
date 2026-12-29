@@ -7,20 +7,28 @@ namespace Orbit {
     // Vector artwork shared by the tour and the non-interactive task pointer.
     // A transform moves the arrow. Only the short shape change needs fresh geometry.
     sealed class RingPointer : FrameworkElement {
+        // Aylbi's four-point cursor. The first point is the exact hit location
+        // in screen or tour coordinates, even when the island is scaled.
         static readonly Point[] vertices={
-            new Point(0,0),new Point(24,11),new Point(13.5,14),new Point(19,24),
-            new Point(13,27),new Point(7.5,16.5),new Point(2,23)
+            new Point(0,0),new Point(28,11),new Point(15.4,15.3),new Point(11.2,28)
         };
-        // Same winding and corresponding positions around both contours.
-        static readonly double[] angles={-129,-14,12,53,78,119,144,231};
-        static readonly Brush glass=Artwork.Ink("#10142E"),gleam=Artwork.Ink("#E8FFFF");
+        static readonly double[] angles={-135,-12,45,102,225};
+        static readonly Brush glass=Artwork.Ink("#14132C");
         static Pen Stroke(Brush color,double w) {
             var p=new Pen(color,w){LineJoin=PenLineJoin.Round,StartLineCap=PenLineCap.Round,EndLineCap=PenLineCap.Round};
             p.Freeze();return p;
         }
-        static readonly Pen border=Stroke(Artwork.Ink("#B3070920"),4.7);
+        // Small cached strokes keep the light local to the pointer. A blur
+        // effect on a full-size tour layer would also rasterize empty space.
+        static readonly Pen[] bloom={
+            Stroke(Artwork.Ink("#08655BFC"),19),Stroke(Artwork.Ink("#0C655BFC"),17),
+            Stroke(Artwork.Ink("#11655BFC"),15),Stroke(Artwork.Ink("#18695CFC"),13),
+            Stroke(Artwork.Ink("#206D61FD"),11),Stroke(Artwork.Ink("#2B846DFF"),9.5),
+            Stroke(Artwork.Ink("#368E7EFF"),8),Stroke(Artwork.Ink("#49AB98FF"),6.6),
+            Stroke(Artwork.Ink("#56BAABFF"),5.4),Stroke(Artwork.Ink("#74D2C8FF"),4.3)
+        };
+        static readonly Pen rim=Stroke(Brushes.White,2.7);
         static readonly Pen halo=Stroke(Artwork.Ink("#4267EEFF"),5.6);
-        static readonly Pen glint=Stroke(gleam,1.3);
         static readonly Geometry arrow=Outline(1,1,0,1);
         static Geometry Outline(double morph,double lift,double angle,double radius) {
             if(morph==1 && arrow!=null) return arrow;
@@ -28,10 +36,11 @@ namespace Orbit {
             double spin=angle*Math.PI/180;
             double co=Math.Cos(spin),si=Math.Sin(spin);
             using(var g=line.Open()) {
+                int samples=morph==1?1:10;
                 for(int i=0;i<vertices.Length;i++) {
                     var a=vertices[i];var b=vertices[(i+1)%vertices.Length];
-                    for(int j=0;j<10;j++) {
-                        double u=j*.1;
+                    for(int j=0;j<samples;j++) {
+                        double u=j/(double)samples;
                         double radians=(angles[i]+u*(angles[i+1]-angles[i]))*Math.PI/180;
                         double x=(radius*(1-lift)+14*lift)*Math.Cos(radians);
                         double y=(radius*14/64*(1-lift)+13*lift)*Math.Sin(radians);
@@ -45,7 +54,6 @@ namespace Orbit {
         }
         readonly TranslateTransform shift=new TranslateTransform();
         readonly Pen edge;
-        readonly Brush fill;
         Point tip;
         double scale=1,shape;
         Geometry path;
@@ -55,7 +63,7 @@ namespace Orbit {
             IsHitTestVisible=false;Focusable=false;RenderTransform=shift;
             var glow=new LinearGradientBrush(Artwork.ColorOf("#9BF9FF"),((SolidColorBrush)color).Color,42);
             glow.GradientStops.Add(new GradientStop(Artwork.ColorOf("#E7FFFF"),.34));
-            glow.Freeze();fill=glow;edge=Stroke(glow,2.1);
+            glow.Freeze();edge=Stroke(glow,2.1);
         }
         internal static double Ease(double t) {t=Math.Max(0,Math.Min(1,t));return t*t*(3-2*t);}
         internal static Point At(Point a,Point b,double t) {
@@ -77,7 +85,7 @@ namespace Orbit {
             // Keep the centre of mass still as the ring folds, then move the
             // hot spot to the tip. Subpixel moves do not trigger layout.
             double balance=shape*(1-Ease((phase-.3)/.45));
-            shift.X=tip.X-size*10*balance;shift.Y=tip.Y-size*12*balance;
+            shift.X=tip.X-size*11*balance;shift.Y=tip.Y-size*11*balance;
             Opacity=release;
             if(phase<=0) {path=null;return;}
             if(path==arrow && shape==1 && size==scale) return;
@@ -92,17 +100,17 @@ namespace Orbit {
             base.OnRender(dc);
             if(path==null) return;
             dc.PushTransform(new ScaleTransform(scale,scale));
-            if(shape<1) dc.DrawGeometry(null,halo,path);
-            if(shape>.35) {
-                dc.PushOpacity(Ease((shape-.35)/.65));
-                dc.DrawGeometry(glass,border,path);
+            double light=Ease((shape-.28)/.72);
+            if(light<1) {
+                dc.PushOpacity(1-light);
+                dc.DrawGeometry(null,halo,path);
+                dc.DrawGeometry(null,edge,path);
                 dc.Pop();
             }
-            dc.DrawGeometry(null,edge,path);
-            if(shape>.91) {
-                dc.PushOpacity(Ease((shape-.91)/.09));
-                dc.DrawLine(glint,new Point(3.1,3.8),new Point(10.7,7.3));
-                dc.DrawEllipse(fill,null,new Point(5,9),1.25,1.25);
+            if(light>0) {
+                dc.PushOpacity(light);
+                foreach(var pen in bloom) dc.DrawGeometry(null,pen,path);
+                dc.DrawGeometry(glass,rim,path);
                 dc.Pop();
             }
             dc.Pop();

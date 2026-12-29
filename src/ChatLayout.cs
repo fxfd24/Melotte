@@ -105,10 +105,10 @@ namespace Orbit {
             double content=touring?(tiny?art*109:start-6):start+row*3+14;
             welcome.Width=block;welcome.Height=content;
             Canvas.SetLeft(welcome,(w-block)*.5);Canvas.SetTop(welcome,Math.Max(0,(h-content)*.42));
-            UI.Show(planet,art>0);UI.Show(heroButton,art>0 && !touring);
+            UI.Show(welcomeSky,art>0);UI.Show(heroButton,art>0 && !touring);
             UI.Show(welcomeTitle,!tiny || !touring);UI.Show(heroNote,!shortView);
-            planet.RenderTransform=art==1?Transform.Identity:new ScaleTransform(art,art);
-            Canvas.SetLeft(planet,(block-360*art)*.5);
+            welcomeSky.Width=360*art;welcomeSky.Height=112*art;
+            Canvas.SetLeft(welcomeSky,(block-welcomeSky.Width)*.5);
             Canvas.SetLeft(heroButton,(block-160)*.5);heroButton.Height=shortView?61:102;
             welcomeTitle.Width=heroNote.Width=block;
             welcomeTitle.FontSize=shortView?20:25.5;

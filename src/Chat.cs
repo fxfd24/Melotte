@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Automation;
 using System.Windows.Threading;
 using System.Threading;
@@ -21,6 +22,20 @@ namespace Orbit {
         Button actionToggle,sendChat,historyButton,createChat,chatWidgets,chatOptions,chatPin;
         Canvas chatHead,chatFace,modelFace;
         Button heroButton;
+        Image welcomeSky,reviewSky;
+        // A single, static illustration shares one decoded frame across both panels.
+        // The only animated face in the open panel is the one in its header.
+        static readonly Lazy<BitmapSource> skyArt = new Lazy<BitmapSource>(delegate {
+            using(var stream=Embedded.Open("ChatSky")) {
+                var image=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+                image.Freeze();return image;
+            }
+        });
+        static Image Sky(Canvas parent,double top) {
+            var art=new Image {Source=skyArt.Value,Width=360,Height=112,IsHitTestVisible=false};
+            RenderOptions.SetBitmapScalingMode(art,BitmapScalingMode.HighQuality);
+            return UI.Put(parent,art,0,top);
+        }
         TextBlock welcomeTitle;
         FrameworkElement modelChevron;
         readonly List<Button> tips=new List<Button>();
@@ -65,9 +80,9 @@ namespace Orbit {
             PlanetHandle(chatFace,"Вернуться к сообщению");
             chatArea=UI.Box(commandPage,0,63,360,365);
             welcome=UI.Box(chatArea,0,0,360,365);
-            planet=UI.Put(welcome,new Orbi(),0,-6);
-            heroButton=UI.Button(welcome,100,2,160,103,"","Айлби. Познакомиться с функциями",delegate{StartTour(false);});
-            welcomeTitle=UI.Text(welcome,"Привет! Я Айлби",0,108,360,25.5,UI.White,true,TextAlignment.Center);
+            welcomeSky=Sky(welcome,0);
+            heroButton=UI.Button(welcome,100,2,160,103,"","Показать обзор возможностей Айлби",delegate{StartTour(false);});
+            welcomeTitle=UI.Text(welcome,"Чем помочь?",0,108,360,25.5,UI.White,true,TextAlignment.Center);
             heroNote=UI.Text(welcome,"",0,147,360,14.5,sideInk,false,TextAlignment.Center);
             HintRow(186,"spark","Настрой всё под меня",Accent,delegate{Request("Настрой всё под меня");});
             HintRow(243,"cube","Хочу сделать 3D-модель",guideInk,delegate{Request("Хочу сделать 3D-модель");});

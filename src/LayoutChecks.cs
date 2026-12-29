@@ -79,7 +79,7 @@ namespace Orbit {
             actor.AdvancePose(.8,Orbi.Target(-900,500,70));
             Assert(actor.Direction.X<0 && actor.Direction.Y>0,"Gaze can reverse");
             Assert(Orbi.Openness(3.1)<.1 && Orbi.Openness(3.27)>.99 && Orbi.Openness(7.9)<.1,"Brief blink and recovery");
-            Assert(!smallPlanet.Running && !headerPlanet.Running && !planet.Running && !actor.Running,"No timers for hidden or static faces");
+            Assert(!smallPlanet.Running && !headerPlanet.Running && !reviewBadge.Running && !actor.Running,"No timers for hidden or static faces");
             ClosePanel();
             smallPlanet.AdvancePose(.35,Orbi.Target(-120,95,64));Snapshot("look-left");
             smallPlanet.AdvancePose(.35,Orbi.Target(120,-95,64));Snapshot("look-right");
@@ -188,7 +188,7 @@ namespace Orbit {
             }
             ChatPaint();
             foreach(int w in new[]{342,358,380,386,394,640,980}) {
-                SetChatDimensions(w,450);ZoomChat(w==342?160:120);
+                SetChatDimensions(w,450);ZoomChat(w==342?160:120);CheckTourPath();
                 Assert(Canvas.GetLeft(actionToggle)+actionToggle.Width<=Canvas.GetLeft(microphone) &&
                     Canvas.GetLeft(microphone)+microphone.Width<=Canvas.GetLeft(sendChat) &&
                     Canvas.GetLeft(sendChat)+sendChat.Width<=composer.Width,"No overlapping input controls at breakpoints");

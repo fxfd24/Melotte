@@ -27,7 +27,7 @@ namespace Orbit {
         }
         void ConnectFaces() {
             discPlanet=discFace.Children.Count==0?null:discFace.Children[0] as Orbi;
-            foreach(var face in new[]{planet,headerPlanet,approvalPlanet,reviewBadge,workPlanet,panelPlanet,miniPlanet,smallPlanet,discPlanet})
+            foreach(var face in new[]{headerPlanet,reviewBadge,workPlanet,panelPlanet,miniPlanet,smallPlanet,discPlanet})
                 if(face!=null) face.Look=CursorDirection;
             RefreshFaces();
         }
