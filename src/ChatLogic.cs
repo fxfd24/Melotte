@@ -13,7 +13,7 @@ namespace Orbit {
         // Only locally constructed choices can run code. A choice is bound to
         // the current turn. It isn't serialized or parsed from model output.
         sealed class Choice {
-            public string Label;
+            public string Label,ProposedDraft;
             public Action Run;
             public bool Keep,CanAnswer,AcceptYes;
         }
@@ -24,8 +24,8 @@ namespace Orbit {
             turn++;choices.Clear();pendingCity=false;handoff=null;
             CancelChatCity();
         }
-        Choice Pick(string label,Action action,bool keep=false,bool canAnswer=false,bool acceptYes=false) {
-            return new Choice {Label=label,Run=action,Keep=keep,CanAnswer=canAnswer,AcceptYes=acceptYes};
+        Choice Pick(string label,Action action,bool keep=false,bool canAnswer=false,bool acceptYes=false,string proposedDraft=null) {
+            return new Choice {Label=label,Run=action,Keep=keep,CanAnswer=canAnswer,AcceptYes=acceptYes,ProposedDraft=proposedDraft};
         }
         Choice NextChoice(string label,Action action) {return Pick(label,action,true,true);}
         Choice SectionButton(string label,Section choice) {
@@ -49,6 +49,7 @@ namespace Orbit {
         }
         void Choose(Choice option) {
             if(option==null || !choices.Contains(option) || chatGeneration!=null || ai!=null || speech.Busy || historyOpen) return;
+            if(option.ProposedDraft!=null && !MayPrepareTask(option.ProposedDraft)) return;
             CloseChatMenu(false);EndTour();
             // The navigation choices remain usable on returning from a section.
             if(!option.Keep) {ClearChoices();ChatPaint();}
@@ -91,7 +92,7 @@ namespace Orbit {
             EndTour();
             if(Model.Neural(BrainKey)) {
                 Say("Это похоже на задачу для ПК. В режиме «Действия» я смогу изучить список программ и выбранное окно. Перед важными шагами попрошу подтверждение.",
-                    Pick("Подготовить задачу",delegate {PrepareTask(prompt);}),
+                    Pick("Подготовить задачу",delegate {PrepareTask(prompt);},proposedDraft:prompt),
                     Pick("Только обсудить",delegate {if(prompt.Length>0) Reply(prompt);}));
             } else {
                 Say((BrainKey=="rules"?"Такая команда не входит в базовый набор. ":"")+
@@ -100,7 +101,7 @@ namespace Orbit {
                         if(BrainKey!="rules") SelectBrain("rules",true);
                         actionMode=true;phraseBox.Text=prompt;CueActions();
                         AssistantStatus("Включил команды Windows. Проверь фразу и нажми Enter.");phraseBox.Focus();
-                    }),Pick("Подобрать модель для ПК",delegate {SuggestModel("");}),
+                    },proposedDraft:prompt),Pick("Подобрать модель для ПК",delegate {SuggestModel("");}),
                     Pick("Как это работает?",delegate{StartTour(false);},true));
             }
         }

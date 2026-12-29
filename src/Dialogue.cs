@@ -25,11 +25,13 @@ namespace Orbit {
     sealed class Dialogue {
         public List<Message> Messages {get;set;}
         [ScriptIgnore] public string Draft="";
+        [ScriptIgnore] public bool HasDraft {get{return !String.IsNullOrWhiteSpace(Draft);}}
         public Dialogue() {Messages=new List<Message>();}
         [ScriptIgnore] public string Title {
             get {
                 var m=Messages.FirstOrDefault(x=>x.User);
-                return m==null?"Новый чат":Regex.Replace(m.Text,@"\s+"," ").Trim();
+                var title=m==null?(HasDraft?Draft:"Новый чат"):m.Text;
+                return (HasDraft?"Черновик · ":"")+Regex.Replace(title,@"\s+"," ").Trim();
             }
         }
         public void Add(Message message) {
@@ -79,6 +81,25 @@ namespace Orbit {
         public List<Dialogue> Items=new List<Dialogue>();
         public Dialogue Current=new Dialogue();
         public bool Broken {get;private set;}
+        // Keep unsent conversations in RAM only. They never enter Items, so a
+        // new draft cannot evict saved messages or add empty entries on disk.
+        readonly List<Dialogue> drafts=new List<Dialogue>();
+        public IEnumerable<Dialogue> History {
+            get {
+                if(Current.HasDraft && !Items.Contains(Current)) yield return Current;
+                foreach(var d in drafts) yield return d;
+                foreach(var d in Items) yield return d;
+            }
+        }
+        public void SwitchTo(Dialogue next) {
+            if(next==Current) return;
+            drafts.Remove(next);
+            if(Current.HasDraft && !Items.Contains(Current)) {
+                drafts.Insert(0,Current);
+                if(drafts.Count>Limit) drafts.RemoveAt(Limit);
+            }
+            Current=next;
+        }
         static JavaScriptSerializer Serializer() {return new JavaScriptSerializer {MaxJsonLength=Bytes,RecursionLimit=10};}
         public Dialogues(string path,bool restore) {
             file=path;
@@ -95,7 +116,7 @@ namespace Orbit {
             } catch(Exception) {Broken=true;}
         }
         public void Touch(Dialogue d) {
-            Items.Remove(d);Items.Insert(0,d);Current=d;
+            drafts.Remove(d);Items.Remove(d);Items.Insert(0,d);Current=d;
             if(Items.Count>Limit) Items.RemoveAt(Items.Count-1);
         }
         public bool Save() {
@@ -123,7 +144,7 @@ namespace Orbit {
             } catch(Exception) {return false;}
         }
         public void Forget(Dialogue d) {
-            Items.Remove(d);
+            drafts.Remove(d);Items.Remove(d);d.Draft="";
             if(Current==d) Current=new Dialogue();
         }
     }

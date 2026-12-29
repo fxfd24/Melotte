@@ -40,19 +40,26 @@ namespace Orbit {
             box.Child=field;
             return field;
         }
+        void VoicePhrase(string text) {
+            if(!IsChat || historyOpen || speech.Busy || String.IsNullOrWhiteSpace(text)) return;
+            EndTour();
+            bool append=phraseBox.Text.Length>0;
+            string addition=(append?" ":"")+text;
+            if(phraseBox.Text.Length+addition.Length>phraseBox.MaxLength) {
+                AssistantStatus("Фраза не помещается. Сократи текст и повтори диктовку.");
+                return;
+            }
+            phraseBox.AppendText(addition);phraseBox.CaretIndex=phraseBox.Text.Length;
+            if(!append) {SendChat();return;}
+            AssistantStatus("Добавил фразу к черновику. Проверь текст перед отправкой.");
+            phraseBox.Focus();
+        }
         void MakeAssistant() {
             if (speech==null) {
                 speech=new VoiceInput(VoicePack.DllFolder,VoicePack.ModelFolder);
                 speech.Status+=delegate(string s){AssistantStatus(s);};
                 speech.Error+=delegate(string s){AssistantStatus(s);};
-                speech.Result+=delegate(string s){
-                    if (page!=Page.Agent || !expanded) return;
-                    phraseBox.Text=s;
-                    EndTour();
-                    AssistantStatus("Проверь распознанную фразу.");
-                    if(!speech.Busy) SendChat();
-                    else Dispatcher.BeginInvoke(new Action(delegate{if(page==Page.Agent && expanded && !speech.Busy && phraseBox.Text==s) SendChat();}));
-                };
+                speech.Result+=VoicePhrase;
             }
             assistant=UI.Box(dashboard,17,0,360,AssistantTall);
             commandPage=UI.Box(assistant,0,0,360,AssistantTall);

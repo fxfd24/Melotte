@@ -116,7 +116,10 @@ namespace Orbit {
                 if(touring && phraseBox.Text.Length>0) EndTour();
             };
             phraseBox.PreviewKeyDown+=delegate(object s,KeyEventArgs e) {
-                if(e.Key==Key.Return && (Keyboard.Modifiers&ModifierKeys.Shift)==0) {e.Handled=true;SendChat();}
+                if(e.Key==Key.Return && (Keyboard.Modifiers&ModifierKeys.Shift)==0) {
+                    e.Handled=true;
+                    if(FreshReturn(e.IsRepeat,Keyboard.Modifiers,IsActive,phraseBox.IsEnabled)) SendChat();
+                }
                 else if(e.Key==Key.PageUp || e.Key==Key.PageDown) {
                     if(e.Key==Key.PageUp) transcript.PageUp();else transcript.PageDown();e.Handled=true;
                 }
@@ -264,8 +267,11 @@ namespace Orbit {
         }
         void StartDialogue(Dialogue d) {
             CloseChatMenu(false);EndTour();ClearChoices();
-            ChatBook.Current=d;actionMode=false;
+            ChatBook.SwitchTo(d);actionMode=false;
+            phraseBox.IsUndoEnabled=false;
             phraseBox.Text=d.Draft;
+            phraseBox.IsUndoEnabled=true;
+            phraseBox.CaretIndex=phraseBox.Text.Length;
             ShowHistory(false);ChatPaint();phraseBox.Focus();
         }
         void ShowHistory(bool show) {
@@ -275,9 +281,9 @@ namespace Orbit {
             if(show) {
                 UI.Text(history,"История",3,4,192,20,UI.White,true);
                 var back=UI.Button(history,244,0,112,35,"В чат","Вернуться к чату",delegate{ShowHistory(false);},UI.Soft);back.Foreground=Accent;
-                var note=UI.Text(history,prefs.SaveChats?"Сохранено в этом профиле Windows":"До выхода из Atleyra   ·   только на этом ПК",3,43,352,13.5,sideInk);
+                var note=UI.Text(history,prefs.SaveChats?"Чаты на ПК   ·   черновики до выхода":"До выхода из Atleyra   ·   только на этом ПК",3,43,352,13.5,sideInk);
                 var list=new StackPanel {Width=348};
-                foreach(var d in ChatBook.Items) {
+                foreach(var d in ChatBook.History) {
                     var row=UI.Box(null,0,0,348,54);list.Children.Add(row);
                     var open=UI.Button(row,0,0,302,48,new TextBlock {Text=d.Title,Width=273,FontSize=14,Foreground=UI.White,TextTrimming=TextTrimming.CharacterEllipsis},d.Title,delegate{StartDialogue(d);},
                         d==ChatBook.Current?Artwork.Ink("#30294A"):UI.Well,14);
@@ -285,7 +291,7 @@ namespace Orbit {
                         if(!AskUser("Удалить выбранный разговор с этого компьютера?","Удалить чат?"))return;
                         bool current=d==ChatBook.Current;
                         ChatBook.Forget(d);
-                        if(current) {ClearChoices();phraseBox.Clear();}
+                        if(current) StartDialogue(ChatBook.Current);
                         ChatPaint();ShowHistory(true);SaveDialogues();
                     },UI.Grey,UI.Well,16);
                     historyLayout.Add(delegate(double w){
