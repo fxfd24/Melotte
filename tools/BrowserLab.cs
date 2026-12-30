@@ -16,9 +16,13 @@ namespace Orbit {
 <meta http-equiv='Content-Security-Policy' content=""default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:"">
 <title>Обзор — "+marker+@"</title>
 <style>body{font:14px sans-serif} main{display:grid;grid-template-columns:repeat(8,1fr)}button{height:26px}</style>
-<button id='visit'>Радио</button><main></main><button id='transport' hidden>Воспроизвести</button><output>0</output>
+<button id='visit'>Радио</button><main></main>
+<section aria-label='Карточка'><button id='single'>Воспроизведение</button></section>
+<section aria-label='Плеер'><button>Предыдущая песня</button>
+<button id='transport' hidden>Воспроизведение</button><button>Следующая песня</button></section><output>0</output>
 <script>
 const visit=document.querySelector('#visit'), ctl=document.querySelector('#transport'), statusLine=document.querySelector('output');
+document.querySelector('#single').onclick=()=>{statusLine.textContent='Wrong player';ctl.remove()};
 for(let n=1;n<=64;n++){
  const b=document.createElement('button');b.textContent='Раздел '+n;document.querySelector('main').append(b);
  b.onclick=()=>{statusLine.textContent='Wrong control';ctl.hidden=true};
@@ -103,9 +107,9 @@ media.onpause=()=>{ctl.textContent='Play';statusLine.textContent='Paused '+press
                 throw new Exception("Navigation must be reviewed");
             DesktopActions.Act(visit,true,task,token,grant);
             grant.Record(visit);trail.Add(visit.Trace);
-            page=Until(app,token,s=>s.Title.StartsWith("Радио") && s.Controls.Any(c=>c.Name=="Воспроизвести"));
+            page=Until(app,token,s=>s.Title.StartsWith("Радио") && s.Controls.Count(c=>c.Clickable && c.Name=="Воспроизведение")==2);
             var play=Decide(page,grant,trail);
-            if(play.Op!=Operation.Click || play.Item.Name!="Воспроизвести" || play.Review(task,grant))
+            if(play.Op!=Operation.Click || play.Item.Name!="Воспроизведение" || play.Review(task,grant))
                 throw new Exception("Expected the unique verified button after navigation");
             bool cancelled=false;
             try {DesktopActions.Act(play,false,task,new CancellationToken(true),grant);}
@@ -127,7 +131,7 @@ media.onpause=()=>{ctl.textContent='Play';statusLine.textContent='Paused '+press
             grant.Record(halt);trail.Add(halt.Trace);
             page=Until(app,token,s=>s.Controls.Any(c=>c.Name=="Play") && s.Controls.Any(c=>c.Name=="Paused 2"));
             if(!Decide(page,grant,trail).Observed) throw new Exception("Pause not verified");
-            Console.WriteLine("OK: Chrome, offline HTML, 64 nearby controls, navigation, cancellation, single silent play, no duplicate, verified pause");
+            Console.WriteLine("OK: Chrome, offline HTML, 64 controls, navigation, two Play labels, cancellation, single silent play, no duplicate, verified pause");
         }
     }
 }

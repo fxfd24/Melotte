@@ -159,6 +159,7 @@ namespace Orbit {
                 cancel.ThrowIfCancellationRequested();
                 var parent=stack.Dequeue();
                 try {
+                    string parentKey=parent==root?"":String.Join(".",(int[])parent.GetCachedPropertyValue(AutomationElement.RuntimeIdProperty));
                     List<AutomationElement> rows=parent!=root && parent.Cached.ControlType==ControlType.List?
                         ListRows(parent,bounds,visible,cache,cancel,view):null;
                     int siblings=0;
@@ -171,6 +172,7 @@ namespace Orbit {
                             } else {
                                 var item=InspectControl(child,root,app,bounds);
                                 if(item!=null) {
+                                    item.ParentKey=parentKey;
                                     view.Controls.Add(item);
                                     if(map!=null) map[item.Key]=child;
                                 }
@@ -289,7 +291,8 @@ namespace Orbit {
                 current[0].Scroll!=pending.Item.Scroll || current[0].Visual!=pending.Item.Visual ||
                 current[0].Selectable!=pending.Item.Selectable || current[0].DataRow!=pending.Item.DataRow ||
                 current[0].Document!=pending.Item.Document || current[0].Activates!=pending.Item.Activates ||
-                current[0].InvokableButton!=pending.Item.InvokableButton || current[0].Tab!=pending.Item.Tab) throw new InvalidDataException(Stale);
+                current[0].InvokableButton!=pending.Item.InvokableButton || current[0].Tab!=pending.Item.Tab ||
+                current[0].ParentKey!=pending.Item.ParentKey) throw new InvalidDataException(Stale);
             return current[0];
         }
         public static void Act(DeskAction action,bool approved,string goal,CancellationToken cancel,WindowPermit permit=null) {

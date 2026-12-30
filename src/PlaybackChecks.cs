@@ -43,6 +43,19 @@ namespace Orbit {
             scene.Controls.Add(wrong);
             Assert(start.Review(task,permit) && Refused(permit,start,task) && plan().Options.Single().Op==Operation.Ask,
                 "Two equivalent playback controls never authorize a guess");
+            var back=TransportControl("before","Предыдущая песня");
+            var forward=TransportControl("after","Следующая песня");
+            play.Name="Воспроизведение";play.ParentKey=back.ParentKey=forward.ParentKey="controls";
+            wrong.ParentKey="individual";
+            back.Box=new Rect(130,126,72,32);forward.Box=new Rect(350,123,72,36);
+            scene.Controls.Add(back);scene.Controls.Add(forward);
+            var track=new DeskAction {Op=Operation.Click,Item=wrong,View=scene};
+            Assert(plan().Options.Single().Item==play && !start.Review(task,permit) && Refused(permit,track,task),
+                "Prefer one player strip, never an individual card with the same caption");
+            forward.ParentKey="different";
+            Assert(plan().Options.Single().Op==Operation.Ask,"Neighbor in a different group is not evidence");
+            scene.Controls.Remove(back);scene.Controls.Remove(forward);
+            play.Name="Воспроизвести";play.ParentKey=null;
             scene.Controls.Remove(wrong);
             scene.Truncated=true;Assert(start.Review(task,permit),"Incomplete view requires review");scene.Truncated=false;
             scene.Visual=true;Assert(start.Review(task,permit),"No implicit image access");scene.Visual=false;

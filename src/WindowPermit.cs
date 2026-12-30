@@ -196,7 +196,7 @@ namespace Orbit {
             if(Text.ReadOnly && (step.Op==Operation.Type || step.Op==Operation.Enter || step.Op==Operation.Click))
                 throw new InvalidDataException("Оставил окно без изменений.");
             if(Playback!=null && (Pressed!=null || step.Op==Operation.Click && PlaybackGoal.Role(step.Item)!=0 &&
-                (!Playback.Desired(step.Item) || !Playback.Here(step.View) || PlaybackGoal.Controls(step.View).Length!=1)))
+                (!Playback.Desired(step.Item) || !Playback.Here(step.View) || !PlaybackGoal.Unique(step.View,step.Item))))
                 throw new InvalidDataException("Состояние плеера изменилось. Повторно нажимать не буду.");
             if(Submission(step) && (!Text.Send || Text.Negated || !HasDraft || CheckedDraft(step.View)==null))
                 throw new InvalidDataException("Проверь задачу и содержимое поля. Отправка остановлена.");

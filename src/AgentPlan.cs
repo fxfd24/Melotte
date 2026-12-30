@@ -18,7 +18,7 @@ namespace Orbit {
         public string Label {get{return Window!=IntPtr.Zero?"Окно · "+Name:"Открыть · "+Name;}}
     }
     sealed class ControlView {
-        public string Kind,Name,Value,Key;
+        public string Kind,Name,Value,Key,ParentKey;
         public Rect Box;
         public bool Edit,Selected,Focused,Enabled,Clickable,Visual,Scroll,Selectable,DataRow,Document,Activates,InvokableButton,Tab;
         // A provider can combine title, status and a preview in one list item.
@@ -197,7 +197,7 @@ OPEN selects an app. CLICK selects a matching visible item. [new] means a contro
                 var draft=scoped?permit.CheckedDraft(view):null;
                 var entry=destination?permit.EmptyComposer(view):null;
                 bool canSubmit=destination && intent.Send && draft!=null && !view.Truncated && !ambiguous;
-                canFinish=!scoped && !(records.Any(kv=>kv.Value>0 && kv.Key.Activates && !hasEditor) &&
+                canFinish=!scoped && (permit==null || permit.Playback==null) && !(records.Any(kv=>kv.Value>0 && kv.Key.Activates && !hasEditor) &&
                     Regex.IsMatch(request,@" (?:открой|открыть|перейди|open) "));
                 if(scoped) {
                     text.AppendLine("Target: "+intent.Recipient+(destination?" [active]":" [not confirmed]"));

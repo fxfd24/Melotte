@@ -46,7 +46,7 @@ namespace Orbit {
             string label=page.Length>0?page:place;
             if(InPlace) return "";
             var name=Mini.Clean(app.Name);
-            foreach(var host in new[]{name,"браузере","браузер","browser"}.Where(s=>s.Length>1)) {
+            foreach(var host in new[]{name,Mini.Clean(app.Process??""),"браузере","браузер","browser"}.Where(s=>s.Length>1)) {
                 if(label==host) return "";
                 foreach(var pre in new[]{"в ","через ","in "}) {
                     if(label.StartsWith(pre+host+" ",StringComparison.Ordinal)) label=label.Substring(pre.Length+host.Length+1);
@@ -58,7 +58,7 @@ namespace Orbit {
         internal static bool SameName(string label,string target) {
             if(String.IsNullOrWhiteSpace(label) || target.Length<2) return false;
             string clean=Mini.Clean(label);
-            return clean==target || target.Length>=5 && target.EndsWith("у",StringComparison.Ordinal) &&
+            return clean==target || target.Length>=5 && (target.EndsWith("у",StringComparison.Ordinal) || target.EndsWith("е",StringComparison.Ordinal)) &&
                 clean==target.Substring(0,target.Length-1)+"а";
         }
         public bool Here(Scene view) {
@@ -70,17 +70,37 @@ namespace Orbit {
 
         // Exact accessible captions. Longer labels such as "Play and buy",
         // list items, shortcuts and text recognized in an image are not buttons.
-        static readonly Regex RoleName=new Regex(@"\A(?:(?<start>воспроизвести|начать воспроизведение|включить музыку|слушать|играть|продолжить воспроизведение|play|resume|start playback|play music)|пауза|приостановить|приостановить воспроизведение|поставить на паузу|pause|pause playback)(?:\s*\((?:пробел|space|k)\))?\z",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        static readonly Regex RoleName=new Regex(@"\A(?:(?<start>воспроизвести|воспроизведение|начать воспроизведение|включить музыку|слушать|играть|продолжить воспроизведение|play|resume|start playback|play music)|пауза|приостановить|приостановить воспроизведение|поставить на паузу|pause|pause playback)(?:\s*\((?:пробел|space|k)\))?\z",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        static readonly Regex Previous=new Regex(@"^(?:предыдущ(?:ий трек|ая песня|ая запись|ая композиция)|previous(?: track| song)?)$",RegexOptions.IgnoreCase);
+        static readonly Regex Next=new Regex(@"^(?:следующ(?:ий трек|ая песня|ая запись|ая композиция)|next(?: track| song)?)$",RegexOptions.IgnoreCase);
         internal static int Role(ControlView c) {
             if(c==null || !c.Enabled || c.Visual || !c.Clickable || c.Record || c.Edit || c.Tab || c.Selectable || String.IsNullOrEmpty(c.Name)) return 0;
             var match=RoleName.Match(c.Name.Trim());
             return !match.Success?0:match.Groups["start"].Success?1:-1;
         }
         public bool Desired(ControlView c) {return Role(c)==(Play?1:-1);}
-        public static ControlView[] Controls(Scene view) {return view.Controls.Where(c=>Role(c)!=0).ToArray();}
+        // Individual tracks often have identical Play buttons. Recognize a
+        // transport strip only from two actual sibling buttons in the same row.
+        static bool InStrip(Scene view,ControlView item) {
+            if(!item.InvokableButton || String.IsNullOrEmpty(item.ParentKey)) return false;
+            var siblings=view.Controls.Where(c=>c.InvokableButton && !c.Visual && c.ParentKey==item.ParentKey &&
+                c.Box.Width>=3 && c.Box.Height>=3 && c.Box.Top<item.Box.Bottom && c.Box.Bottom>item.Box.Top).ToArray();
+            return siblings.Any(c=>c.Box.Right<=item.Box.Left && Previous.IsMatch(c.Name??"")) &&
+                siblings.Any(c=>c.Box.Left>=item.Box.Right && Next.IsMatch(c.Name??""));
+        }
+        public static ControlView[] Controls(Scene view) {
+            var buttons=view.Controls.Where(c=>Role(c)!=0).ToArray();
+            if(buttons.Length<=1) return buttons;
+            var players=buttons.Where(c=>InStrip(view,c)).ToArray();
+            return players.Length==1?players:buttons;
+        }
+        public static bool Unique(Scene view,ControlView c) {
+            var buttons=Controls(view);
+            return buttons.Length==1 && buttons[0]==c;
+        }
         public bool CanPress(Scene view,ControlView c) {
             return !view.Visual && !view.Truncated && c.InvokableButton && Desired(c) && Here(view) &&
-                Controls(view).Length==1 && !String.IsNullOrEmpty(c.Key) && !c.Box.IsEmpty &&
+                Unique(view,c) && !String.IsNullOrEmpty(c.Key) && !c.Box.IsEmpty &&
                 c.Box.Width>=3 && c.Box.Height>=3 && view.Bounds.Contains(new Point(c.Box.X+c.Box.Width/2,c.Box.Y+c.Box.Height/2));
         }
     }
