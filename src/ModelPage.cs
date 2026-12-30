@@ -122,7 +122,7 @@ namespace Orbit {
                 UI.Text(cell,title,15,9,260,16,on?cyan:UI.White,true);
                 UI.Text(cell,subtitle,15,34,286,13,UI.Grey);
                 if(on) UI.Put(cell,UI.Icon("check",18,cyan),280,13);
-                var b=UI.Button(body,x,40,315,66,cell,title,delegate{Pick(key);},on?Artwork.Ink("#163039"):card,16);
+                var b=UI.Button(body,x,40,315,66,cell,title,delegate{Pick(key);},on?UI.Tone("#163039","#CCF2EC"):card,16);
                 b.ToolTip=key=="mini"?"Управление только островком":"Базовые команды ПК без загрузки большой модели";
             }
             void ModelPage() {
@@ -213,7 +213,7 @@ namespace Orbit {
                     int n=i;
                     var option=UI.Button(filters,x[i],0,x[i+1]-x[i]-5,37,titles[i],titles[i],delegate {
                         filter=n;modelPage=0;RenderCatalog();
-                    },filter==n?Artwork.Ink("#223D45"):card,12);
+                    },filter==n?UI.Tone("#223D45","#CCE1F6"):card,12);
                     option.Foreground=filter==n?cyan:UI.Grey;
                 }
                 var matches=FilterModels(store,host.BrainKey,query,filter);
@@ -231,8 +231,8 @@ namespace Orbit {
                     bool partial=store.Downloaded(model)>0,fits=hw.Fits(model),space=store.Space(model);
                     bool busy=host.loadingModel==model;
                     var row=UI.Box(rows,0,top,640,61);top+=66;
-                    var panel=UI.Panel(row,0,0,640,61,15,on?Artwork.Ink("#153036"):card);
-                    if(recommended && !on) {panel.BorderBrush=Artwork.Ink("#367C63");panel.BorderThickness=new Thickness(1.3);}
+                    var panel=UI.Panel(row,0,0,640,61,15,on?UI.Tone("#153036","#D6E8F4"):card);
+                    if(recommended && !on) {panel.BorderBrush=UI.Tone("#367C63","#2F805C");panel.BorderThickness=new Thickness(1.3);}
                     var color=!fits?UI.Grey:hw.OnGPU(model)?green:amber;
                     UI.Text(row,model.name,14,7,268,15.2,UI.White,true);
                     UI.Text(row,(ready?"На диске  ·  ":"")+Hardware.Bytes(model.Size)+"   /   "+LicenseLabel(model.license),14,33,276,12.8,UI.Grey);

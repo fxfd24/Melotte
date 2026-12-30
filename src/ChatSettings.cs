@@ -107,8 +107,8 @@ namespace Orbit {
                     break;
                 case "colour":
                     string[] names={"Бирюза","Сирень","Мята","Персик"};
-                    Say("Выбери цвет кнопок и подсветки. Сейчас выбран оттенок «"+names[prefs.Accent]+"».",
-                        names.Select((n,i)=>ChangeButton(n,delegate {prefs.Accent=i;},"Готово. Выбран цвет «"+n+"».",true)).ToArray());
+                    Say("Выбери цвет кнопок и подсветки. Сейчас выбран оттенок «"+IslandLook.Palettes[IslandLook.ColorIndex(prefs)]+"».",
+                        names.Select((n,i)=>ChangeButton(n,delegate {IslandLook.SetColor(prefs,i);},"Готово. Выбран цвет «"+n+"».",true)).ToArray());
                     break;
                 case "scale":
                     var sizes=new[]{"85%","100%","115%"};
@@ -149,12 +149,25 @@ namespace Orbit {
                 case "tracks":Tweak("Уведомление о новом треке","Отображает в островке название и исполнителя.",prefs.ShowTrack,v=>prefs.ShowTrack=v,clean);break;
                 case "level":Tweak("Оповещение о громкости","Показывает новое значение, когда меняется громкость.",prefs.ShowVolume,v=>prefs.ShowVolume=v,clean);break;
                 case "pin":Tweak("Закрепление чата","Закреплённый чат останется открытым при работе в другом окне.",pinned,delegate(bool v){pinned=v;UpdatePin();},clean);break;
-                case "start":
-                    Say(autoStart?"Запускаюсь вместе с Windows. Отключить?":"Открывать Atleyra при входе в Windows? Запущусь свёрнутым.",
-                        Pick(autoStart?"Отключить автозапуск":"Включить автозапуск",delegate{
-                            if(!checking && Preferences.SetAutoStart(!autoStart)) {autoStart=!autoStart;Changed(autoStart?"Автозапуск включён.":"Автозапуск отключён.");}
+                case "greeting":
+                    Tweak("Приветствие Айлби","При запуске и после сна могу поздороваться без звука.",prefs.Greeting,v=>prefs.Greeting=v,clean);break;
+                case "start": {
+                    bool? registration=StartupChoice;
+                    if(!registration.HasValue) {
+                        Say(Distribution.Preview?"Пробная сборка не меняет автозапуск.":"Проверь автозагрузку в параметрах Windows.",
+                            SectionButton("При запуске",Section.Startup));break;
+                    }
+                    bool enabled=registration.Value;
+                    if(Desired(clean)==enabled) {
+                        Say(enabled?"Автозапуск уже включён. Если островок не появился, проверь разрешение в Windows.":"Автозапуск уже выключен.",
+                            SectionButton("При запуске",Section.Startup));break;
+                    }
+                    Say(enabled?"Отключить автозапуск при входе в Windows?":"Открывать Атлейру при входе в Windows? Запущусь свёрнутым.",
+                        Pick(enabled?"Отключить автозапуск":"Включить автозапуск",delegate{
+                            if(!checking && Preferences.SetAutoStart(!enabled)) Changed(enabled?"Автозапуск отключён.":"Автозапуск включён.");
                             else Say("Не удалось изменить автозапуск. Проверь разрешения Windows.");
-                        }));break;
+                        }),Pick("Оставить как есть",delegate {Say("Хорошо, ничего не меняю.");},false,true));break;
+                }
                 case "notices":
                     bool on=notices.Enabled,hide=prefs.Private;
                     Say((on?"Доступ к новым уведомлениям включён. ":"Получение уведомлений выключено. Для включения понадобится разрешение Windows. ")+
@@ -168,12 +181,16 @@ namespace Orbit {
                                 Pick("Проверить настройки",delegate{Switch(Page.Options);},true));
                         }));break;
                 case "updates":
+                    if(Distribution.Store) {
+                        Say("Эту копию обновляет Microsoft Store. Открой библиотеку магазина, чтобы проверить версию.",
+                            SectionButton("Обновления",Section.Updates));break;
+                    }
                     bool automatic=prefs.AutoUpdates;
                     Say("Сейчас установлена "+ModeLabel+". "+(automatic?"Проверяю новые версии автоматически.":"Автопроверка отключена.")+" Установку всегда запускаешь ты.",
                         Pick("Проверить и показать обновления",delegate{OpenCenter(Section.Updates);CheckUpdate(true);},true),
+                        SectionButton("Настроить автозагрузку",Section.Updates),
                         ChangeButton(automatic?"Отключить автопроверку":"Включить автопроверку",delegate{
-                            prefs.AutoUpdates=!automatic;
-                            if(automatic && updateCheck!=null) updateCheck.Cancel();
+                            AllowChecks(!automatic);
                         },automatic?"Автопроверка выключена.":"Автопроверка включена.",false,false));
                     break;
                 case "lite":

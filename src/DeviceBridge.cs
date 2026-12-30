@@ -14,6 +14,7 @@ namespace Orbit
         private IAudioMeterInformation meter;
         private AudioEvents events;
         private string outputId;
+        internal string EndpointId {get{return outputId;}}
         private bool disposed;
         private static readonly PropertyKey FriendlyName = new PropertyKey {
             Format = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), Id = 14

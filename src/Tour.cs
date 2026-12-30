@@ -38,7 +38,7 @@ namespace Orbit {
                 new Stopover("Выбери модель","Айлби Мини знает команды островка. Здесь можно выбрать модель для беседы.",9,keys,modeButton.Width,41),
                 new Stopover("Действия на ПК","Я спрошу разрешение на работу в выбранном окне. Esc остановит задачу.",Canvas.GetLeft(actionToggle),keys,actionToggle.Width,41),
                 new Stopover("Меню чата","Здесь собраны виджеты, настройки и навыки. Отсюда можно повторить обзор.",dots,10+Canvas.GetTop(chatOptions),button,button),
-                new Stopover("Удобное место","Тяни за шапку, чтобы переместить островок. За угол с точками можно растянуть чат.",48,10,Canvas.GetLeft(historyButton)-51,43)
+                new Stopover("Удобное место","Тяни за шапку, чтобы переместить островок. За угол с точками можно растянуть чат.",48,10,chatHandleEnd-51,43)
             };
             Canvas.SetLeft(actionCue,Canvas.GetLeft(actionToggle)-2);
             Canvas.SetTop(actionCue,Canvas.GetTop(actionToggle)-2);
@@ -93,7 +93,7 @@ namespace Orbit {
             tourRing.BorderBrush=Accent;tourRing.BorderThickness=new Thickness(2);tourRing.IsHitTestVisible=false;
             var guide=tourGuide=UI.Box(tourLayer,0,241,360,GuideHeight);
             var border=UI.Panel(guide,0,0,360,GuideHeight,20,cardGlass);
-            border.BorderBrush=Artwork.Ink("#363E52");border.BorderThickness=new Thickness(1);
+            border.BorderBrush=UI.Tone("#363E52","#8A99AB");border.BorderThickness=new Thickness(1);
             tourIndex=UI.Text(guide,"",277,16,65,13,Accent,true,TextAlignment.Right);
             tourHead=UI.Text(guide,"",17,11,255,18,UI.White,true);
             tourNote=UI.Text(guide,"",17,40,326,14.1,sideInk);
@@ -168,7 +168,7 @@ namespace Orbit {
             Stopover step=tourSteps[n];
             if(tourStep!=n) {
                 tourStep=n;
-                tourHead.Text=step.Name;tourNote.Text=step.Text;
+                tourHead.Text=n==0 && chatGreetingUntil>Now?"Привет! Я Айлби":step.Name;tourNote.Text=step.Text;
                 tourIndex.Text=(n+1)+" / "+tourSteps.Length;
                 UI.Show(tourSkip,n<tourSteps.Length-1);
                 tourNext.Content=n==tourSteps.Length-1?"В чат":"Дальше";

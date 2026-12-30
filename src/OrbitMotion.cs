@@ -38,6 +38,7 @@ namespace Orbit {
             if(miniPlanet!=null) miniPlanet.Set(full,Orbi.Mood.Ready,animatingFaces);
             if(discPlanet!=null) discPlanet.Set(full,Orbi.Mood.Ready,animatingFaces);
             if(smallPlanet!=null) smallPlanet.Set(full,Orbi.Mood.Ready,animatingFaces);
+            if(bannerIcon!=null && bannerIcon.Child is Orbi) ((Orbi)bannerIcon.Child).Set(full,Orbi.Mood.Done,animatingFaces);
             if(!animatingFaces && Observing && !flight.Briefed) {progressTimer.Stop();ProgressFrame(1);}
             AnimateAgent();
         }

@@ -17,7 +17,7 @@ namespace Orbit {
         const string EngineHash="F1DCC9CCA460630F81EA8F71794F69C80BED6556D2A4E6237B5785E1D2DFF34B";
         const string ModelHash="961D5FF98A17F4AA6DE69864D0AA71FA5BAC682301D2B5D17A3F24C5C99A46D4";
         const int EngineSize=14882445, ModelSize=46236750;
-        static readonly string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OrbitIsland","voice");
+        static readonly string Root=Path.Combine(Path.GetDirectoryName(Preferences.PathName),"voice");
         public static readonly string DllFolder=Path.Combine(Root,"bin");
         public static readonly string ModelFolder=Path.Combine(Root,"model");
         static readonly SemaphoreSlim Gate=new SemaphoreSlim(1,1);

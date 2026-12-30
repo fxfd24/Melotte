@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from build import OUT, ROOT, VERSION
+from build import BASE, OUT, ROOT, VERSION
 import atlas
 import galaxy
 
@@ -78,6 +78,21 @@ class PresetTest(unittest.TestCase):
                 galaxy.registry(json.dumps(data))
         self.assertEqual({key: len(rows) for key, rows in self.data["atlas"]["routes"].items()},
                          {"atleyra": 6, "aylbi": 5})
+
+    def test_shared_links_use_current_cover_without_rewriting_archive(self):
+        for route, cover in [("", atlas.SHARE_IMAGE), ("blog/", atlas.SHARE_IMAGE),
+                             ("blog/developers/", atlas.SHARE_IMAGE), (f"blog/{VERSION}/", atlas.SHARE_IMAGE),
+                             ("linux/", "ubuntu-23.png"), ("blog/2.5.0/", "hero-23.png")]:
+            with self.subTest(route=route):
+                doc = Markup((OUT / route / "index.html").read_text("utf-8"))
+                cards = [a.get("content") for el, a in doc.tags if el == "meta" and a.get("property") == "og:image"]
+                self.assertEqual(cards, [f"{BASE}assets/{cover}"])
+                self.assertEqual((OUT / "assets" / cover).read_bytes(), (ROOT / "docs" / cover).read_bytes())
+                if cover == atlas.SHARE_IMAGE:
+                    self.assertNotEqual(cover, "hero-23.png")
+                    self.assertIn("og:image:alt", doc.values("property"))
+                    self.assertIn("summary_large_image", doc.values("content"))
+        self.assertNotIn("og:image", self.preview)
 
     def test_single_site_and_header(self):
         self.assertFalse((OUT / "guide/index.html").exists())
@@ -207,7 +222,8 @@ class PresetTest(unittest.TestCase):
                         "stars.svg", "gallery.css", "planet.js", "surface.worker.js", *galaxy.CSS, *galaxy.SCRIPTS,
                         "fragments/head.html", "fragments/sky.html", "melotte.svg", "atlas.html",
                         "atlas.css", "atlas.js", "aylbi.png", "alpine.png",
-                        "atleyra-galaxy.webp", "aylbi-galaxy.webp"}
+                        "atleyra-galaxy.webp", "aylbi-galaxy.webp", "optics.png",
+                        "moons.webp", "drift.webp", "theme-strip.webp"}
             for key in self.data["worlds"]:
                 expected.update((key + ".webp", f"fragments/{key}.html"))
                 self.assertEqual(kit.read(f"fragments/{key}.html").decode(), galaxy.world(key, self.data, ""))

@@ -8,6 +8,8 @@
 
 В приложении есть интерфейс Atleyra, [Aylbi Mini и корпус фраз](models/README.md) для коротких команд. Клиент Windows использует установленные в Windows .NET Framework 4.8, WPF и системные API. Для распознавания текста в окне нужен подходящий [языковой пакет OCR Windows](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr.ocrengine). В Atleyra нет весов Blink и нет обращения к этому сервису.
 
+Страница телефона включает [@noble/ciphers 2.5.0](https://github.com/paulmillr/noble-ciphers/tree/2.5.0) под MIT. © 2022 Paul Miller, © 2016 Thomas Pornin. Текст лицензии сохранён в начале `phone/cipher.js` и поставляется вместе с её кодом. Для сборки используется `phone/vendor.mjs` с проверкой версии и целостности пакетов. Дополнительный [Tailscale](https://tailscale.com/) пользователь устанавливает отдельно. Встроенные [иллюстрации](themes/ARTWORK.md) подготовлены для проекта с помощью ImageGen.
+
 ## Ubuntu
 
 Клиент на Rust для Linux разработал [JohnSili](https://github.com/JohnSili). Интерфейс создан с помощью [Slint](https://slint.dev/) на условиях [Slint Royalty-Free License 2.0](https://slint.dev/legal/royalty-free/2.0/).

@@ -122,6 +122,9 @@ namespace Orbit {
             Assert(release.SequenceEqual(File.ReadAllBytes(Install.Exe)) && setup.SequenceEqual(File.ReadAllBytes(own)),"release images byte-for-byte");
             Assert(File.Exists(menu) && File.Exists(desktop) && Install.OnDesktop,"real shell links in temporary profile");
             Assert(run.GetValue("OrbitIsland")==null,"no startup registration");
+            Assert(Install.ReadStartup()==false && Install.SetStartup(true) &&
+                (string)run.GetValue("OrbitIsland")=="\""+Install.Exe+"\" --tray","explicit login choice uses installed path");
+            Assert(Install.SetStartup(false) && Install.ReadStartup()==false,"login opt-out");
             var directory=Path.Combine(Folder("LocalApplicationData"),"OrbitIsland");
             Directory.CreateDirectory(directory);
             var prefs=Path.Combine(directory,"preferences.xml");
@@ -129,6 +132,7 @@ namespace Orbit {
             File.WriteAllText(prefs,selected);
             File.WriteAllText(foreign, "preserve");
             run.SetValue("OrbitIsland","foreign-run-string");
+            Assert(Install.ReadStartup()==null && !Install.SetStartup(true) && !Install.SetStartup(false),"respect another registration");
             Install.Apply(false,false);
             Assert(Install.Installed && !Install.OnDesktop && !File.Exists(desktop) && File.Exists(menu),"update removing optional shortcut");
             Assert(release.SequenceEqual(File.ReadAllBytes(Install.Exe)) && setup.SequenceEqual(File.ReadAllBytes(own)),"replacement integrity");

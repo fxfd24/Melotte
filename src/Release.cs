@@ -83,7 +83,7 @@ namespace Orbit {
         [ScriptIgnore] public string DirectoryName {get{return Path.Combine(Path.GetDirectoryName(Preferences.PathName),"updates",Number);}}
         public static bool Installed {
             get {
-                if(LightEdition) return false;
+                if(LightEdition || Distribution.Store || Distribution.Preview) return false;
                 var app=System.Reflection.Assembly.GetExecutingAssembly().Location;
                 var programs=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs");
                 return String.Equals(app,Path.Combine(programs,"Atleyra","Atleyra.exe"),StringComparison.OrdinalIgnoreCase)
@@ -102,6 +102,7 @@ namespace Orbit {
             return VersionNumber(next) && VersionNumber(current) && new Version(next)>new Version(current);
         }
         public static Release Check(CancellationToken cancel) {
+            if(Distribution.Store) throw new InvalidOperationException();
             string key;
             using(var input=new StreamReader(Embedded.Open("UpdateKey"))) key=input.ReadToEnd();
             return ReadSigned(Transfer.Text(Latest,65536,cancel),key);
@@ -128,6 +129,7 @@ namespace Orbit {
             return result;
         }
         public string Fetch(string name,Action<long> progress,CancellationToken cancel) {
+            if(Distribution.Store) throw new InvalidOperationException();
             var file=name==Setup?installer:name==Full?portable:name==Light?lite:name==Art?art:null;
             if(file==null || !Available) throw new InvalidDataException();
             string path=Path.Combine(DirectoryName,name);
@@ -135,6 +137,7 @@ namespace Orbit {
             return path;
         }
         public FileStream VerifyBinary(bool setup) {
+            if(Distribution.Store) throw new InvalidOperationException();
             string name=setup?Setup:Portable;
             var expected=setup?installer:PortableFile;
             string file=Path.Combine(DirectoryName,name);

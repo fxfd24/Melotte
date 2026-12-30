@@ -21,6 +21,7 @@ namespace Orbit {
                 findCity=null;
             }
             internal void UpdateForecast() {
+                if(!gone && active==Section.Forecast) {Page(Section.Forecast,false);return;}
                 if(gone || forecast==null) return;
                 if((active==Section.Appearance || active==Section.Player) && host.prefs.Appearance==1 && degree!=null) {
                     degree.Text=host.WeatherShort;forecast.Text=host.sky;return;
@@ -79,9 +80,9 @@ namespace Orbit {
                 UI.Text(body,"Цвет",15,173,110,15,UI.White,true);
                 for(int i=0;i<4;i++) {
                     int n=i;
-                    var color=UI.Button(body,158+i*50,165,36,36,i==p.Accent?UI.Icon("check",18,UI.Dark):null,
-                        new[]{"Бирюза","Сирень","Мята","Персик"}[i]+(p.Accent==i?" · выбрано":""),
-                        delegate{p.Accent=n;host.Rebuild();Page(Section.Appearance,false);},UI.Colors[i]);
+                    var color=UI.Button(body,158+i*50,165,36,36,i==IslandLook.ColorIndex(p)?UI.Icon("check",18,UI.Carbon):null,
+                        new[]{"Бирюза","Сирень","Мята","Персик"}[i]+(IslandLook.ColorIndex(p)==i?" · выбрано":""),
+                        delegate{IslandLook.SetColor(p,n);host.Rebuild();Page(Section.Appearance,false);},UI.Colors[i]);
                     UI.Name(color,"Цвет · "+color.ToolTip);
                 }
                 UI.Text(body,"Масштаб",15,230,110,15,UI.White,true);
@@ -110,8 +111,9 @@ namespace Orbit {
                 },on,null,33);
                 move.IsEnabled=host.Motion;
                 UI.Name(move,on?"Выключить движение Айлби":"Включить движение Айлби");
-                UI.Panel(body,0,428,360,47,16,card);
-                HomeLink(428,Section.Weather,"cloud","Город для погоды",host.CityReady?p.WeatherCity:"Выбрать",true,47);
+                UI.Panel(body,0,423,360,94,16,card);
+                HomeLink(423,Section.Weather,"cloud","Город для погоды",host.CityReady?p.WeatherCity:"Выбрать",false,47);
+                HomeLink(470,Section.Studio,"spark","Оформление","Темы и кнопки",true,47);
 
             }
             void ExplainCity(string message) {
@@ -179,8 +181,10 @@ namespace Orbit {
                 cityMatches=UI.Box(null,0,0,323,172);
                 UI.ScrollRail(UI.Put(panel,new ScrollViewer {Width=334,Height=171,Content=cityMatches,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
                     HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,CanContentScroll=false},13,192));
-                ExplainCity(host.CityReady?"Выбери «Айлби» или «Часы», чтобы отключить обновления погоды.":
-                    "Введи город, например Казань. Геолокация не нужна.");
+                if(host.CityReady && host.prefs.Appearance==1) {
+                    Btn(cityMatches,4,4,312,"Прогноз на пять дней",delegate {Page(Section.Forecast);},false,cyan,42);
+                    Paragraph(cityMatches,8,60,302,84,"Выбери «Айлби» или «Часы», чтобы отключить обновления погоды.",14);
+                } else ExplainCity("Введи город, например Казань. Геолокация не нужна.");
                 Btn(body,0,389,174,"Open-Meteo ↗",delegate{Link("https://open-meteo.com/en/terms");},false,cyan,39);
                 Btn(body,185,389,175,"GeoNames ↗",delegate{Link("https://www.geonames.org/");},false,cyan,39);
                 Paragraph(body,5,446,350,68,"Данные по CC BY 4.0, температура округлена. Бесплатный сервис для некоммерческого использования.",13.1);

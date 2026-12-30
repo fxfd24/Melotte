@@ -21,6 +21,7 @@ HANDOFF = ("CONCEPT.md", "AGENTS.md", "CLAUDE.md", *GUIDES, "BRAND.md", DESIGN_S
            "MANUAL_REVIEW.md", "shared/CONTRACTS.md",
            "linux/README.md", "linux/AGENTS.md", "linux/CLAUDE.md", "linux/PARITY.md",
            "linux/docs/PR.md", "linux/docs/adr/0001-rust.md", "macos/README.md", "shared/README.md", "shared/scenarios.json",
+           "phone/README.md", "store/README.md", "store/Privacy.md", "promo/README.md", "themes/ARTWORK.md", "docs/review-26.md",
            "RELEASING.md", "THIRD_PARTY.md", "models/README.md", "models/catalog.json", "docs/aylbi-windows-25.md",
            "models/runtimes.json", "site/team.json", "site/AGENTS.md", "site/CLAUDE.md",
            "site/presets/AGENTS.md", "site/presets/CLAUDE.md", "site/presets/README.md",

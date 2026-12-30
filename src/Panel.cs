@@ -18,9 +18,13 @@ namespace Orbit {
         static readonly int[] Presets={5,15,25,45};
         readonly BitmapSource logo=Artwork.Logo(96,false);
         BitmapSource night;
-        Brush Accent {get {return UI.Colors[prefs.Accent];}}
+        Brush Accent {get {return IslandLook.TextInk(IslandLook.ColorIndex(prefs),UI.Day);}}
+        Brush Finish {get {return IslandLook.ButtonFill(IslandLook.ColorIndex(prefs),UI.Day);}}
         Page page=Page.Music, lastPage=Page.Music;
         Canvas panelHead,dashboard, work, options, timerPage, musicPage, filePage;
+        IslandLayout placement=IslandLayout.Load(null);
+        Canvas navBar;
+        Button[] playerControls;
         TextBlock date,clock,power,readout,track,artist,elapsed,remaining,lapText,volumeNumber;
         Button pin,mute,start,play,watchMode,timerMode;
         Button[] presets=new Button[4], tabs=new Button[4];
@@ -34,6 +38,11 @@ namespace Orbit {
         int previousStart=-1,previousPlay=-1,previousMute=-1;
         string previousDate;
         void MakeDashboard() {
+            placement=IslandLayout.Load(prefs.Controls);
+            outline.BorderBrush=UI.Day?Artwork.Ink("#B4C5DD"):IslandLook.Trim(IslandLook.ColorIndex(prefs));
+            var order=placement.Visible(IslandLayout.Dock);
+            if(Array.IndexOf(order,(int)lastPage)<0) lastPage=(Page)order[0];
+            if(page!=Page.Options && page!=Page.Agent && Array.IndexOf(order,(int)page)<0) page=lastPage;
             dashboard=UI.Box(surface,0,0,Wide,AssistantTall);
             var head=panelHead=UI.Box(dashboard,16,11,362,36);
             head.Background=UI.Clear;
@@ -43,6 +52,7 @@ namespace Orbit {
             date=UI.Text(head,"",95,9,78,13,UI.Grey);
             power=UI.Text(head,"",172,9,54,13,Accent,true,TextAlignment.Right);
             pin=UI.Symbol(head,235,1,34,"pin","Закрепить панель",delegate {pinned=!pinned;UpdatePin();});
+            ArrangeHeader();
             UI.Symbol(head,272,1,34,"gear","Настройки",delegate{Switch(page==Page.Options?lastPage:Page.Options);},UI.Grey);
             var shortcut=UI.Box(head,312,-2,52,40);shortcut.Background=UI.Clear;
             panelPlanet=UI.Put(shortcut,new Orbi(true),-1,1);
@@ -51,7 +61,7 @@ namespace Orbit {
             PlanetHandle(shortcut,"Открыть чат с Айлби");
             UpdatePin();
 
-            work=UI.Box(dashboard,17,56,360,260);
+            work=UI.Box(dashboard,17,placement.AtTop?102:56,360,214);
             MakeTime();
             MakeMusic();
             MakeStats();
@@ -64,10 +74,16 @@ namespace Orbit {
                 else devices.SetVolume((int)Math.Round(val*100));
             }),38,181);
             volumeNumber=UI.Text(work,"",311,184,45,14,UI.Grey,true,TextAlignment.Right);
-            UI.Panel(work,0,220,360,43,21.5,UI.Well);
+            navBar=UI.Box(dashboard,17,placement.AtTop?56:276,360,43);
+            NavigationBase(navBar,placement);
+            double cell=352.0/order.Length;
             for (int i=0;i<tabs.Length;i++) {
                 Page dest=(Page)i;
-                tabs[i]=UI.Button(work,4+i*86,224,i==3?94:86,35,null,TabNames[i],delegate{Switch(dest);});
+                int slot=Array.IndexOf(order,i);
+                tabs[i]=UI.Button(navBar,4+Math.Max(0,slot)*cell,4,cell,35,null,TabNames[i],delegate{Switch(dest);},UI.Clear,placement.Surface==1?9:18);
+                UI.Show(tabs[i],slot>=0);
+                if(slot>=0) System.Windows.Input.KeyboardNavigation.SetTabIndex(tabs[i],slot);
+                if(placement.Labels==1) tabs[i].ToolTip=TabNames[i];
             }
             if(options==null) options=UI.Box(null,0,0,360,522);
             if(center!=null) center.Attach(dashboard);
@@ -80,6 +96,34 @@ namespace Orbit {
             RefreshDevice();
             RefreshMusic();
             RefreshTime();
+        }
+        void ArrangeHeader() {
+            FrameworkElement[] fields={clock,date,power,pin};
+            var order=placement.Visible(IslandLayout.Header);
+            double x=38;
+            foreach(var field in fields) UI.Show(field,false);
+            foreach(int index in order) {
+                if(index==2 && !devices.HasBattery) continue;
+                var field=fields[index];
+                if(index==3 && order[order.Length-1]==3) x=235;
+                Canvas.SetLeft(field,x);
+                UI.Show(field,true);x+=field.Width+4;
+            }
+        }
+        static void NavigationBase(Canvas bar,IslandLayout style,bool? light=null) {
+            if(style.Surface==2) return;
+            UI.Panel(bar,0,0,360,43,style.Surface==1?12:21.5,UI.Surface(light??UI.Day));
+        }
+        static StackPanel TabFace(int i,bool selected,IslandLayout style,Brush accent,out Brush fill,bool? light=null) {
+            bool day=light??UI.Day;
+            bool solid=style.Surface==1 && selected;
+            Brush ink=solid?(day?Brushes.White:UI.Carbon):selected?accent:UI.Secondary(day);
+            fill=solid?IslandLook.Fill(accent):selected?UI.Key(day):UI.Clear;
+            var group=new StackPanel {Orientation=Orientation.Horizontal,IsHitTestVisible=false};
+            if(style.Labels!=2) group.Children.Add(UI.Icon(TabIcons[i],style.Labels==1?20:17,ink));
+            if(style.Labels!=1) group.Children.Add(new TextBlock {Text=TabNames[i],
+                Margin=new Thickness(style.Labels==2?0:5,-1,0,0),Foreground=ink});
+            return group;
         }
         void UpdatePin() {
             pin.Content=UI.Icon("pin",18,pinned?Accent:UI.Grey);
@@ -95,13 +139,14 @@ namespace Orbit {
             page=destination;
             if(entering && phraseBox!=null && phraseBox.Text.Length==0) RefreshHints();
             else if(destination==Page.Agent) HoldHints();
-            if (page!=Page.Options && page!=Page.Agent) lastPage=page;
+            if (page!=Page.Options && page!=Page.Agent && Array.IndexOf(placement.Visible(IslandLayout.Dock),(int)page)>=0) lastPage=page;
             SelectPage();
             if (expanded) Retarget();
         }
         void SelectPage() {
             UI.Show(panelHead,page!=Page.Agent && page!=Page.Options);
             UI.Show(work,page!=Page.Options && page!=Page.Agent);
+            UI.Show(navBar,page!=Page.Options && page!=Page.Agent);
             UI.Show(assistant,page==Page.Agent && !Observing);
             UI.Show(working,Observing);
             AnimateAgent();
@@ -111,13 +156,9 @@ namespace Orbit {
             UI.Show(statsPage,page==Page.Stats);
             if (page==Page.Stats) RefreshStats();
             for (int i=0;i<tabs.Length;i++) {
-                var selected=(int)page==i;
-                var ink=selected ? Accent:UI.Grey;
-                tabs[i].Background=selected?UI.Soft:UI.Clear;
-                var group=new StackPanel { Orientation=Orientation.Horizontal, IsHitTestVisible=false };
-                group.Children.Add(UI.Icon(TabIcons[i],17,ink));
-                group.Children.Add(new TextBlock {Text=TabNames[i],Margin=new Thickness(5,-1,0,0),Foreground=ink});
-                tabs[i].Content=group;
+                Brush fill;
+                tabs[i].Content=TabFace(i,(int)page==i,placement,Accent,out fill);
+                tabs[i].Background=fill;
             }
         }
         void MakeTime() {
@@ -130,7 +171,7 @@ namespace Orbit {
             readout=UI.Text(timerPage,"",16,42,249,50,UI.White,true);
             readout.FontFamily=new FontFamily("Segoe UI");
             start=UI.Symbol(timerPage,282,48,57,"play","Запустить",ToggleTime,UI.Dark,Accent,25);
-            UI.Panel(timerPage,20,115,319,2,1,Artwork.Ink("#49F2FAFF"));
+            UI.Panel(timerPage,20,115,319,2,1,UI.Tone("#49F2FAFF","#536A749B"));
             timeProgress=UI.Panel(timerPage,20,115,319,2,1,Accent);
             adjust=UI.Box(timerPage,0,139,360,32);
             UI.Symbol(adjust,0,0,32,"minus","Убавить минуту",delegate{SetMinutes(prefs.Minutes-1,false);},UI.White,UI.Well,16);
@@ -158,9 +199,9 @@ namespace Orbit {
         void TimeMode() {
             UI.Show(adjust,!watch);UI.Show(lapRow,watch);
             UI.Show(timeProgress,!watch);
-            timerMode.Background=watch?UI.Clear:Artwork.Ink("#32D8E9FC");
-            watchMode.Background=watch?Artwork.Ink("#32D8E9FC"):UI.Clear;
-            var pale=Artwork.Ink("#C8D6EA");
+            timerMode.Background=watch?UI.Clear:UI.Tone("#32D8E9FC","#385377BA");
+            watchMode.Background=watch?UI.Tone("#32D8E9FC","#385377BA"):UI.Clear;
+            var pale=UI.Tone("#C8D6EA","#364961");
             timerMode.Foreground=watch?pale:UI.White;
             watchMode.Foreground=watch?UI.White:pale;
             for (int i=0;i<4;i++) {
@@ -227,9 +268,23 @@ namespace Orbit {
             }),43,68);
             elapsed=UI.Text(musicPage,"",3,72,43,12,UI.Grey);
             remaining=UI.Text(musicPage,"",315,72,42,12,UI.Grey,false,TextAlignment.Right);
-            UI.Symbol(musicPage,81,109,48,"prev","Предыдущий трек",media.Previous,UI.White,null,24);
-            play=UI.Symbol(musicPage,151,104,58,"play","Воспроизвести",media.Toggle,UI.Dark,Accent,26);
-            UI.Symbol(musicPage,231,109,48,"next","Следующий трек",media.Next,UI.White,null,24);
+            var prev=UI.Symbol(musicPage,81,109,48,"prev","Предыдущий трек",media.Previous,UI.White,null,24);
+            play=UI.Symbol(musicPage,151,104,58,"play","Воспроизвести",media.Toggle,UI.Dark,Finish,26);
+            if(IslandLook.ColorIndex(prefs)==8) play.Tag=new CornerRadius(16);
+            var next=UI.Symbol(musicPage,231,109,48,"next","Следующий трек",media.Next,UI.White,null,24);
+            playerControls=new[]{prev,play,next};
+            PlaceTransport(playerControls,false);
+        }
+        void PlaceTransport(Button[] controls,bool small) {
+            int[] order=placement.Visible(IslandLayout.Player);
+            double x=small?24:placement.MusicX(order.Length)+29;
+            foreach(var key in controls) UI.Show(key,false);
+            foreach(int index in order) {
+                Button key=controls[index];
+                Canvas.SetLeft(key,x-key.Width*.5);
+                UI.Show(key,true);
+                x+=small?46:75;
+            }
         }
         void RefreshMusic() {
             album.Source=media.Cover??logo;
@@ -266,7 +321,9 @@ namespace Orbit {
             volume.ToolTip=devices.HasAudio?devices.OutputName:"Нет аудиоустройства";
             volumeNumber.Text=devices.HasAudio?devices.Volume+"%":"—";
             power.Text=devices.HasBattery?(devices.OnAC?"⚡ ":"")+devices.Battery+"%":"";
+            if(hadBattery!=devices.HasBattery) {hadBattery=devices.HasBattery;ArrangeHeader();}
         }
+        bool hadBattery;
         void RefreshClock() {
             var stamp=DateTime.Now;
             var label=stamp.ToString("HH:mm");

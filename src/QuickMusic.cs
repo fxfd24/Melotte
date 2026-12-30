@@ -14,7 +14,8 @@ namespace Orbit {
         static readonly string[] DwellNames={"0,5 с","0,9 с","1,5 с","По клику"};
         static readonly double[] DwellSeconds={.5,.9,1.5,0};
         static readonly double[] IntroSeconds={2,4,6};
-        const double QuickWidth=366,QuickHeight=60;
+        const double QuickHeight=60;
+        double QuickWidth {get{return 226+(quickKeys==null?140:quickKeys.Width);}}
         Canvas recordBadge,discFace,quickStrip,quickFace,quickInfo,quickKeys;
         Meter coverWave;
         System.Windows.Shapes.Path recordArc;
@@ -108,7 +109,8 @@ namespace Orbit {
             briefTitle=UI.Text(recordBadge,"",56,4,150,15.2,UI.White,true);
             briefArtist=UI.Text(recordBadge,"",56,25,150,12.7,UI.Grey);
             UI.Show(recordBadge,false);
-            quickStrip=UI.Box(surface,0,0,QuickWidth,QuickHeight);
+            double n=IslandLayout.TransportWidth(placement.Visible(IslandLayout.Player).Length);
+            quickStrip=UI.Box(surface,0,0,226+n,QuickHeight);
             quickStrip.Background=UI.Clear;UI.Show(quickStrip,false);
 
             quickFace=UI.Box(quickStrip,0,5,57,50);
@@ -131,16 +133,18 @@ namespace Orbit {
             quickInfoButton.MouseLeave+=delegate {ResetMusicDwell();};
             quickInfoButton.PreviewMouseDown+=delegate {ResetMusicDwell();};
 
-            quickKeys=UI.Box(quickStrip,218,6,140,48);
-            UI.Symbol(quickKeys,0,2,43,"prev","Предыдущий трек",delegate {SkipMusic(-1);},UI.White,null,21);
-            quickPlay=UI.Symbol(quickKeys,45,0,48,"play","Воспроизвести",delegate{SkipMusic(0);},UI.Dark,Accent,22);
-            UI.Symbol(quickKeys,95,2,43,"next","Следующий трек",delegate{SkipMusic(1);},UI.White,null,21);
+            quickKeys=UI.Box(quickStrip,218,6,n,48);
+            var prev=UI.Symbol(quickKeys,0,2,43,"prev","Предыдущий трек",delegate {SkipMusic(-1);},UI.White,null,21);
+            quickPlay=UI.Symbol(quickKeys,45,0,48,"play","Воспроизвести",delegate{SkipMusic(0);},UI.Dark,Finish,22);
+            if(IslandLook.ColorIndex(prefs)==8) quickPlay.Tag=new CornerRadius(14);
+            var next=UI.Symbol(quickKeys,95,2,43,"next","Следующий трек",delegate{SkipMusic(1);},UI.White,null,21);
+            PlaceTransport(new[]{prev,quickPlay,next},true);
             ArrangeKeys();
         }
         void ArrangeKeys() {
-            Canvas.SetLeft(quickKeys,8);
-            Canvas.SetLeft(quickInfo,152);
-            Canvas.SetLeft(quickFace,305);
+            Canvas.SetLeft(quickKeys,placement.SongFirst?162:8);
+            Canvas.SetLeft(quickInfo,placement.SongFirst?8:quickKeys.Width+12);
+            Canvas.SetLeft(quickFace,QuickWidth-61);
         }
         bool QuickIntent() {
             if(!quickMoved && !checking) TrackQuickMotion(Mouse.GetPosition(stage));

@@ -12,6 +12,14 @@ namespace Orbit {
             Assert(pool.Length>=2*HintDeck.Rows && pool.Select(h=>h.Topic).Distinct().Count()==pool.Length &&
                 pool.Select(h=>h.Label).Distinct().Count()==pool.Length,"Enough unique tested hints");
             var deck=new HintDeck(lite,new Random(541));
+            var refreshing=new HintDeck(lite,new Random(130));
+            for(int rotation=0;rotation<100;rotation++) {
+                var previous=refreshing.Visible.ToArray();
+                for(int row=0;row<HintDeck.Rows;row++) {
+                    refreshing.Advance();
+                    Assert(previous.Except(refreshing.Visible).Count()==row+1,"No reappearing hints across a refill");
+                }
+            }
             var cycle=new HashSet<ChatHint>();
             var sizes=new Random(987);
             for(int i=0;i<1200;i++) {

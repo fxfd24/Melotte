@@ -13,8 +13,10 @@ namespace Orbit {
     // answer is repainted. Zoom changes typography without replacing any runs.
     sealed class ReplyView : RichTextBox {
         static readonly FontFamily mono=new FontFamily("Consolas, Courier New");
-        static readonly Brush panel=Artwork.Ink("#1D202B"),code=Artwork.Ink("#A9F2ED"),
-            muted=Artwork.Ink("#C1C9DB"),divider=Artwork.Ink("#3C4355");
+        static Brush panel {get{return UI.Tone("#1D202B","#DBE8F8");}}
+        static Brush code {get{return UI.Tone("#A9F2ED","#005861");}}
+        static Brush muted {get{return UI.Tone("#C1C9DB","#2A3B5C");}}
+        static Brush divider {get{return UI.Tone("#3C4355","#BDC9DB");}}
         readonly Brush accent;
         List<Row> rows=new List<Row>();
         bool writing;

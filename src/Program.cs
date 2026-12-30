@@ -33,10 +33,11 @@ namespace Orbit {
                     return 0;
                 }
                 bool created;
-                using (var single=new Mutex(true,@"Local\Orbit.Island.App.1",out created))
-                using (var signal=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Orbit.Island.Reopen.1")) {
-                    if (!created) {signal.Set();return 0;}
-                    var window=new Island(false,Array.IndexOf(args,"--tray")>=0);
+                using (var single=new Mutex(true,@"Local\Orbit.Island.App.1"+Distribution.Instance,out created))
+                using (var signal=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Orbit.Island.Reopen.1"+Distribution.Instance)) {
+                    bool background=Array.IndexOf(args,"--tray")>=0;
+                    if (!created) {if(!background) signal.Set();return 0;}
+                    var window=new Island(false,background);
                     var callback=ThreadPool.RegisterWaitForSingleObject(signal,delegate {
                         if (!app.Dispatcher.HasShutdownStarted) app.Dispatcher.BeginInvoke(new Action(window.BringBack));
                     },null,Timeout.Infinite,false);
@@ -50,7 +51,7 @@ namespace Orbit {
                     File.WriteAllText(Path.Combine(path,check?"check.log":"error.log"),
                         check?ex.ToString():ex.GetType().Name+Environment.NewLine+ex.StackTrace);
                 } catch (Exception) {}
-                if (!check) MessageBox.Show("Не удалось запустить Atleyra. Подробности в %LocalAppData%\\OrbitIsland\\error.log","Atleyra");
+                if (!check) MessageBox.Show("Не удалось запустить Atleyra. Подробности в %LocalAppData%\\"+Distribution.Folder+"\\error.log","Atleyra");
                 return 1;
             }
         }

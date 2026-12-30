@@ -50,7 +50,7 @@ namespace Orbit {
             }
             if(toast!=null) surface.Children.Remove(toast);
             var contents=UI.Box(null,0,0,344,60);
-            UI.Panel(contents,0,0,344,60,18,Artwork.Ink("#163239"));
+            UI.Panel(contents,0,0,344,60,18,UI.Tone("#163239","#CDE5EF"));
             UI.Put(contents,UI.Icon("spark",25,Accent),16,17);
             UI.Text(contents,"Добавлен навык",55,8,236,14,Accent,true);
             UI.Text(contents,skill.Name,55,28,277,15,UI.White,true);

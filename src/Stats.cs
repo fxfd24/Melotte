@@ -18,7 +18,7 @@ namespace Orbit {
             UI.Panel(statsPage,0,0,360,94,20,UI.Well);
             UI.Panel(statsPage,179,20,1,54,.5,UI.Soft);
             cpuArc=MakeGauge(14,Accent,out cpuValue);
-            ramArc=MakeGauge(193,prefs.Accent==1?UI.Colors[0]:UI.Colors[1],out ramValue);
+            ramArc=MakeGauge(193,IslandLook.TextInk(prefs.Accent==1?0:1,UI.Day),out ramValue);
             UI.Text(statsPage,"Процессор",85,25,91,14,UI.White,true);
             UI.Text(statsPage,"Потоки  "+Environment.ProcessorCount,85,49,91,12,UI.Grey);
             UI.Text(statsPage,"Память",264,25,90,14,UI.White,true);
@@ -36,7 +36,7 @@ namespace Orbit {
 
         Path MakeGauge(int x,Brush ink,out TextBlock label) {
             var group=UI.Box(statsPage,x,16,62,62);
-            UI.Put(group,new Ellipse {Width=62,Height=62,Stroke=Artwork.Ink("#323642"),StrokeThickness=5},0,0);
+            UI.Put(group,new Ellipse {Width=62,Height=62,Stroke=UI.Tone("#323642","#BBC9DC"),StrokeThickness=5},0,0);
             label=UI.Text(group,"…",0,20,62,16,UI.White,true,TextAlignment.Center);
             return UI.Put(group,new Path {Stroke=ink,StrokeThickness=5,StrokeStartLineCap=PenLineCap.Round,
                 StrokeEndLineCap=PenLineCap.Round},0,0);

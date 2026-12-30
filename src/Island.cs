@@ -15,7 +15,8 @@ namespace Orbit {
         readonly DeviceBridge devices=new DeviceBridge();
         readonly NoticeBridge notices=new NoticeBridge();
         readonly Counter countdown,stopwatch=new Counter(0);
-        static readonly Brush islandBackground=Artwork.Ink("#090A0E");
+        static Brush islandBackground {get{return UI.Tone("#090A0E","#F4F7FE");}}
+        ThemeRecipe artwork;
         readonly Canvas root=new Canvas(),surface=new Canvas(),stage=new Canvas();
         readonly Border outline=new Border {IsHitTestVisible=false,BorderBrush=Artwork.Ink("#393C45"),BorderThickness=new Thickness(1)};
         readonly RectangleGeometry clip=new RectangleGeometry();
@@ -23,7 +24,7 @@ namespace Orbit {
         readonly DispatcherTimer pulse=new DispatcherTimer(DispatcherPriority.Background);
         readonly DispatcherTimer meterTick=new DispatcherTimer(DispatcherPriority.Background);
         static double Now {get{return Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;}}
-        bool pinned,dialog,expanded,autoStart,hoverOpened,animating,hidden,fullScreen,started;
+        bool pinned,dialog,expanded,hoverOpened,animating,hidden,fullScreen,started;
         double lastFrame,nextWindowCheck,hoverDeadline,leaveDeadline,peekDeadline;
         bool Motion {get{return !Lite && prefs.Animate && SystemParameters.ClientAreaAnimation;}}
         public Island(bool check,bool trayStart) {
@@ -43,7 +44,6 @@ namespace Orbit {
                   catch (InvalidOperationException) { }
             }
             countdown=new Counter(prefs.Minutes*60);
-            autoStart=!check && Preferences.AutoStart;
             Title=Lite?"Atleyra Lite":"Atleyra";
             WindowStyle=WindowStyle.None;
             ResizeMode=ResizeMode.NoResize;
@@ -66,6 +66,7 @@ namespace Orbit {
             root.Children.Add(stage);
             stage.Width=Wide;stage.Height=AssistantTall;
             stage.Children.Add(surface);
+            InitSky();
             surface.Background=Artwork.Ink("#090A0E");
             surface.Clip=clip;
             stage.Children.Add(outline);
@@ -113,7 +114,7 @@ namespace Orbit {
                 devices.SetVolume(devices.Volume+Math.Sign(e.Delta)*2);e.Handled=true;
             };
             PreviewKeyDown+=delegate(object sender,KeyEventArgs e) {
-                if(InSettings && gesture==null && center.HandleKey(e.Key)) {e.Handled=true;return;}
+                if(InSettings && gesture==null && center.HandleKey(e.Key,e.KeyboardDevice.Modifiers)) {e.Handled=true;return;}
                 if(ReviewKey(e) || ChatShortcuts(e)) return;
                 if(e.Key==Key.Escape) {
                     if(gesture!=null) FinishGesture(true);
@@ -129,7 +130,7 @@ namespace Orbit {
             Deactivated+=delegate {
                 FinishGesture(false);
                 if(menuShown) CloseChatMenu(false);
-                if (expanded && !pinned && !dialog && !draggingOut && !menuOpen && flight==null) ClosePanel();
+                if (expanded && !pinned && !dialog && !draggingOut && !menuOpen && flight==null && !(InSettings && center.HoldPhone)) ClosePanel();
             };
             IsVisibleChanged+=delegate{if(!IsVisible) {FinishGesture(false);EndTour();}if(!IsVisible && flight!=null) EditCommand();AnimateAgent();};
             pulse.Interval=TimeSpan.FromMilliseconds(200);
@@ -148,9 +149,12 @@ namespace Orbit {
             }
         }
         void MakeContent() {
+            artwork=ThemeRecipe.Parse(prefs.SceneCode);
+            UI.Day=artwork==null?IslandLook.Daylight(prefs.Wall):artwork.Light;
             if(menuShown) CloseChatMenu(false);
             if(touring) EndTour();
             surface.Children.Clear();
+            surface.Children.Add(scenery);
             MakeDashboard();
             MakeCompact();
             MakeBanner();
@@ -176,15 +180,24 @@ namespace Orbit {
             devices.Start();RefreshDevice();
             media.Start();
             if (prefs.Notices) notices.Enable(false);
-            if(!quiet) {
+            if(quiet) {
+                if(!checking && Preferences.StartupRegistration==true) {
+                    prefs.LastTrayUtc=DateTime.UtcNow.Ticks;
+                    Save();
+                }
+            } else {
+                BeginChatGreeting();
                 OpenAssistant(false);
                 if(!prefs.MetOrbi && CursorMotion) StartTour(true);
             }
             RefreshWeather();
             pulse.Start();
             Tick();
+            if(quiet) ShowGreeting(false);
         }
         void Stop() {
+            skyTimer.Stop();
+            if(sleepMusic!=null) EndSleep(null,true);
             FinishGesture(false);
             StopReply();dwellTimer.Stop();
             StopFlight();EndTour();StopShield();CancelChatCity();
@@ -264,6 +277,10 @@ namespace Orbit {
             Canvas.SetLeft(outline,x);Canvas.SetTop(outline,y);
             bool lone=prefs.Appearance==0 && !quick && !recordVisible && !hasBanner && !alarm && t<.015;
             UI.Show(outline,!lone);surface.Background=lone?UI.Clear:islandBackground;
+            UI.Show(scenery,!lone && (prefs.Wall!=0 || artwork!=null || expanded));
+            double backgroundLevel=expanded && page==Page.Options?0:expanded && page==Page.Agent?.48:1;
+            if(scenery.Opacity!=backgroundLevel) scenery.Opacity=backgroundLevel;
+            if(!lone && (prefs.Wall!=0 || artwork!=null || expanded)) scenery.Size(w,h,prefs.Wall,artwork);
             outline.Width=surface.Width=w;outline.Height=surface.Height=h;
             outline.CornerRadius=new CornerRadius(radius);
             clip.Rect=new Rect(0,0,w,h);clip.RadiusX=clip.RadiusY=radius;
@@ -299,6 +316,7 @@ namespace Orbit {
                 CheckFullscreen();
                 if(animatingFaces!=FaceMotion) RefreshFaces();
                 ScheduleUpdate();
+                RemindDesk(now);
                 RefreshWeather();
             }
             if (countdown.FinishIfDue(now)) {
@@ -311,12 +329,16 @@ namespace Orbit {
                 if (!fullScreen) Balloon("Время вышло","Таймер Atleyra завершён.");
             }
             if (hasBanner && now>bannerUntil && !alarm) ClearBanner();
+            GreetingTick(now);
             if (gesture==null && hoverDeadline>0 && now>hoverDeadline && !expanded && !movingWindow && !alarm && !hasBanner && surface.IsMouseOver) {
                 OpenPanel(Page.Agent);hoverOpened=true;
             }
-            if (gesture==null && (leaveDeadline>0 && now>leaveDeadline || peekDeadline>0 && now>peekDeadline) && !pinned && !dialog && !draggingOut)
+            if (gesture==null && (leaveDeadline>0 && now>leaveDeadline || peekDeadline>0 && now>peekDeadline) && !pinned && !dialog && !draggingOut && !(InSettings && center.HoldPhone))
                 ClosePanel();
             RefreshClock();
+            if (InSettings) center.PhoneTick(now);
+            ScenePulse();
+            if (sleepMusic!=null) TickSleep(now);
             if (expanded && page==Page.Time) RefreshTime();
             if (expanded && page==Page.Music) UpdateSeek();
             if (expanded && page==Page.Stats && now-lastCpuTime>=(Lite?2:1)) RefreshStats();

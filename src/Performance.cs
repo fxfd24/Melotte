@@ -54,7 +54,7 @@ namespace Orbit {
                         if(host.Lite && (n==2 || n==0 && !host.smallDevice) && Model.Neural(host.prefs.Brain) &&
                             !Confirm("После перехода снова будет доступна выбранная ранее модель для приложений. Продолжить?","Вернуть модель?")) return;
                         host.ChoosePerformance(n);Page(Section.Performance,false);
-                    },on?Artwork.Ink("#153039"):card,17);
+                    },on?UI.Tone("#153039","#CCEDEB"):card,17);
                     b.IsEnabled=on || !host.forcedLite;
                 }
                 Paragraph(body,6,386,348,77,host.forcedLite?

@@ -1,5 +1,6 @@
 param([switch]$Check, [switch]$TestWindow, [switch]$Gallery, [switch]$WindowLab, [Alias("IncludeArchive")][switch]$FullGallery, [string]$ReplayModel,
-    [string]$MeasureModel, [string]$ModelRoot, [switch]$Challenge, [switch]$Walk)
+    [string]$MeasureModel, [string]$ModelRoot, [switch]$Challenge, [switch]$Walk, [switch]$PhoneLab,
+    [switch]$Preview, [switch]$Store)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $framework = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319'
@@ -29,12 +30,40 @@ $refs = @('/nologo','/optimize+','/platform:x64','/codepage:65001', '/langversio
 if ($LASTEXITCODE) {throw 'Icon compilation failed'}
 & .\build\IconBuilder.exe build\Atleyra.ico
 if ($LASTEXITCODE) {throw 'Icon generation failed'}
-$refs += 'Foundation','Storage','Media','UI','ApplicationModel','Data','System','Graphics','Globalization' | ForEach-Object { "/r:$meta\Windows.$_.winmd" }
+$refs += 'Foundation','Storage','Media','UI','ApplicationModel','Data','System','Graphics','Globalization','Security','Networking' | ForEach-Object { "/r:$meta\Windows.$_.winmd" }
 & .\tools\News.ps1 -Version $version -Preview:($Gallery -or $TestWindow)
 $refs += @('/win32manifest:build\app.manifest','/resource:models\orbit-mini.bin,Orbit.Mini',
-    '/resource:build\Atleyra-News.zip,Orbit.Art','/resource:shared\chat-sky.png,Orbit.ChatSky',
+    '/resource:build\Atleyra-News.zip,Orbit.Art','/resource:shared\optics.png,Orbit.StarLens','/resource:shared\veil.png,Orbit.StarVeil',
     '/resource:models\catalog.json,Orbit.Catalog','/resource:models\runtimes.json,Orbit.Runtimes',
+    '/resource:phone\index.html,Orbit.PhoneHtml','/resource:phone\phone.css,Orbit.PhoneStyle',
+    '/resource:phone\phone.js,Orbit.PhoneJS','/resource:phone\scan.js,Orbit.PhoneScan','/resource:phone\cipher.js,Orbit.PhoneAES',
     "/resource:releases\$version.json,Orbit.Notes",'/resource:src\update-public.xml,Orbit.UpdateKey')
+foreach($sky in 0..14) {
+    $refs+="/resource:themes\sky-$sky.jpg,Orbit.Sky$sky"
+}
+if ($Preview -or $Store) {
+    if (($Preview -and $Store) -or $PhoneLab -or $MeasureModel -or $ReplayModel -or $WindowLab -or $TestWindow -or $Gallery -or $FullGallery -or $Challenge -or $Walk) {throw 'Select a single target. Only -Check can be combined.'}
+    $variant=if ($Preview) {'preview'} else {'store-app'}
+    $symbol=if ($Preview) {'ATLEYRA_PREVIEW'} else {'STORE_EDITION'}
+    $folder="build\$variant"
+    $null=New-Item -ItemType Directory -Force -Path $folder
+    $target=if ($Preview) {"$folder\Atleyra-Preview.exe"} else {"$folder\Atleyra.exe"}
+    & $compiler @refs "/define:$symbol" /target:winexe /win32icon:build\Atleyra.ico "/out:$target" build\Version.g.cs src\*.cs
+    if ($LASTEXITCODE) {throw "$variant compilation failed"}
+    if($Check) {
+        $proc=Start-Process -FilePath $target -ArgumentList '--check' -WindowStyle Hidden -PassThru -Wait
+        if ($proc.ExitCode) {throw "Checks failed. See $folder\check.log"}
+        Get-Content "$folder\check.log" -Encoding UTF8
+    }
+    Write-Output "Ready: $target"
+    return
+}
+if ($PhoneLab) {
+    if ($MeasureModel -or $ReplayModel -or $Check -or $WindowLab -or $TestWindow -or $Gallery -or $FullGallery) {throw 'Use -PhoneLab on its own.'}
+    & $compiler @refs /define:PHONE_LAB /main:Orbit.PhoneLab /out:build\PhoneLab.exe build\Version.g.cs src\*.cs tools\PhoneLab.cs
+    if ($LASTEXITCODE) {throw 'Phone lab compilation failed'}
+    return
+}
 if (($Challenge -or $Walk -or $ModelRoot) -and !$MeasureModel) {throw 'Use -Challenge, -Walk or -ModelRoot with -MeasureModel.'}
 if ($Challenge -and $Walk) {throw 'Select one benchmark per run.'}
 if ($ReplayModel) {

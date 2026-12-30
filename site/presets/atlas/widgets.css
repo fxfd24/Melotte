@@ -577,7 +577,7 @@
 
 /* Compact, interactive crop of the Windows Settings preview. */
 .stage .exhibit .appearance {
-  --size: min(82cqw, 43.2cqh);
+  --size: min(82cqw, 37cqh);
   --factor: 0.85;
   --muted: #a9afbf;
   --plate: #181a20;
@@ -613,6 +613,100 @@
   position: relative;
   isolation: isolate;
 }
+.prefs::before,.reel-art::before {
+  content: '';
+  z-index: -1;
+  position: absolute;
+  width: 100%;
+  aspect-ratio: 1.44;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+  background: url(theme-strip.webp) var(--paper-x) var(--paper-y)/300% 500% no-repeat;
+}
+.prefs {
+  overflow: hidden;
+}
+.prefs::before {
+  width: 150%;
+  left: -25%;
+  opacity: .22;
+}
+.appearance[data-paper="day"] {
+  --plate: #fcfdffec;
+  --soft: #dce4f4;
+  --label: #10192f;
+  --muted: #38496d;
+}
+.appearance[data-paper="day"] .prefs {
+  background: #f9fcff;
+  box-shadow: inset 0 0 0 1px #dde8ff, 0 .75em 2.5em #06092850;
+}
+.appearance[data-paper="day"] .prefs-grid button[aria-checked='true'] i:before {
+  background: #fff;
+}
+.prefs-reel {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 3.55em 1fr 3.55em;
+  align-items: center;
+  touch-action: pan-y pinch-zoom;
+  height: 4.55em;
+  border-radius: 1.12em;
+  margin: .47em 0 .51em;
+  background: #050920;
+  color: white;
+  overflow: hidden;
+  user-select: none;
+  box-shadow: 0 .28em .8em #01031a38;
+}
+.reel-art,.prefs-reel::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.prefs-reel::after {
+  content: '';
+  border-radius: inherit;
+  background: linear-gradient(100deg,#05061b66,#07082099 50%,#03091e40);
+  box-shadow: inset 0 0 0 1px #ffffff39;
+}
+.look-title {
+  display: grid;
+  text-align: center;
+  gap: .05em;
+  line-height: 1.2;
+  text-shadow: 0 1px 4px #06051caa;
+}
+.try-look {
+  color:white;
+  font-size: 1.18em;
+  font-weight: 650;
+  text-decoration: none;
+}
+a.try-look::after {
+  content: " ↗";
+  font-size: .74em;
+}
+.look-title small {
+  font-weight: 560;
+  font-size: .8em;
+  letter-spacing: .04em;
+}
+.prefs .prefs-reel button {
+  margin: .2em;
+  width: 3.15em;
+  height: 3.15em;
+  background: #090e227a;
+  box-shadow: inset 0 0 0 1px #ffffff4a;
+}
+.prefs .prefs-reel button:hover {
+  background: #11172fda;
+}
+.prefs .prefs-reel button:active {transform:scale(.94)}
+.prefs .prefs-reel svg {width: 1.42em;height: 1.42em}
 .prefs button {
   min-width: 0;
   min-height: 0;
@@ -869,6 +963,6 @@
 }
 @media (max-height: 490px) and (orientation: landscape) {
   .stage .exhibit .appearance {
-    --size: min(87cqw, 42.35cqh);
+    --size: min(85cqw, 36cqh);
   }
 }

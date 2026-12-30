@@ -38,6 +38,17 @@ namespace Orbit
         private Dispatcher dispatcher;
         private Manager manager;
         private Session session;
+        internal object PlayerIdentity {get{return session;}}
+        internal async Task<bool> PauseMatching(object identity) {
+            var target=session;
+            if(disposed || target==null || target!=identity) return false;
+            try {
+                var status=target.GetPlaybackInfo().PlaybackStatus;
+                if(status==Status.Paused || status==Status.Stopped) return true;
+                var pause=WinRT.WinTask(target.TryPauseAsync());
+                return await Task.WhenAny(pause,Task.Delay(4000))==pause && await pause;
+            } catch(Exception) {return false;}
+        }
         private volatile bool disposed;
         private int metadataVersion, playbackQueued;
         private double position, speed, start, minSeek, maxSeek;

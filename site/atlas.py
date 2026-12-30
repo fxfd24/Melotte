@@ -7,12 +7,27 @@ SITE = Path(__file__).resolve().parent
 PROJECT = SITE.parent
 SOURCE = SITE / "presets" / "atlas"
 STYLE = ("map", "examples", "names", "routines", "widgets", "layout", "wide")
-SCRIPT = ("sky", "journey", "island", "assistant", "routines", "constellation", "language")
+SCRIPT = ("sky", "journey", "looks", "island", "assistant", "routines", "constellation", "language")
 CHAPTERS = {
     "atleyra": ("desktop", "player", "appearance", "tools", "compact", "release"),
     "aylbi": ("actions", "voice", "models", "offline", "routines"),
 }
-ILLUSTRATIONS = {"aylbi.png": PROJECT / "docs/aylbi-badge-23.png", "alpine.png": SITE / "static/alpine.png"}
+ILLUSTRATIONS = {"aylbi.png": PROJECT / "docs/aylbi-badge-23.png", "alpine.png": SITE / "static/alpine.png",
+                 "optics.png": PROJECT / "shared/optics.png"}
+TEXTURES = ("atleyra-galaxy.webp", "aylbi-galaxy.webp", "moons.webp", "drift.webp", "theme-strip.webp")
+SHARE_IMAGE = "hero-26.jpg"
+
+
+def share_card(base, image=SHARE_IMAGE):
+    preview = f'<meta property="og:image" content="{base}assets/{image}">'
+    if image != SHARE_IMAGE:
+        return preview
+    return preview + '''
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="954">
+<meta property="og:image:alt" content="Атлейра для Windows. Чат с Айлби на фоне северного сияния.">
+<meta name="twitter:card" content="summary_large_image">'''
 
 
 def validate(atlas):
@@ -124,7 +139,7 @@ def elements(links):
         <link rel="alternate" type="application/atom+xml" title="Блог Мелотт" href="feed.xml">
         <meta property="og:type" content="website"><meta property="og:url" content="{base}">
         <meta property="og:title" content="{title}"><meta property="og:description" content="{summary}">
-        <meta property="og:image" content="{base}assets/hero-23.png">
+        {share_card(base)}
         <meta property="og:site_name" content="Melotte">''',
         "BASIC": f'''<button class="skip-flight" data-sheet="download">Скачать Атлейру</button>
         <section class="still">
@@ -160,6 +175,7 @@ def release_version():
 def render(links=None):
     template = read(SOURCE / "atlas.html").replace("@VERSION@", release_version())
     parts = elements(links)
+    parts["THEME"] = '<a href="style/" class="try-look"></a>' if links else '<strong class="try-look"></strong>'
     parts["INSTALL"] = "".join(
         f'<template id="get-{lang}">{menu(lang, links)}</template>' for lang in ("ru", "en")
     )
@@ -178,8 +194,7 @@ def package(data):
         if not image.startswith(b"\x89PNG\r\n\x1a\n") or len(image) > 400 * 1024:
             raise ValueError("Unexpected artwork " + name)
         compiled[name] = image
-    for route in CHAPTERS:
-        name = f"{route}-galaxy.webp"
+    for name in TEXTURES:
         path = SOURCE / name
         if path.is_symlink() or not path.is_file():
             raise ValueError("Missing galaxy texture " + name)

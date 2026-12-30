@@ -29,6 +29,10 @@ namespace Orbit {
             new ChatHint("lag","pulse","Почему компьютер тормозит?"),
             new ChatHint("creative","cube","Посоветуй софт для 3D"),
             new ChatHint("updates","drop","Настрой обновления"),
+            new ChatHint("phone","device","Подключи телефон"),
+            new ChatHint("later","history","Продолжить позже"),
+            new ChatHint("look","spark","Поделись оформлением"),
+            new ChatHint("group","pc","Собрать фото"),
             new ChatHint("models","pc","Подбери модель для ПК",true),
             new ChatHint("motion","bolt","Настрой анимации",true)
         };
@@ -40,6 +44,7 @@ namespace Orbit {
         internal readonly bool Lite;
         readonly Random random;
         readonly List<ChatHint> left=new List<ChatHint>();
+        ChatHint[] start;
         int row;
         internal HintDeck(bool lite,Random source) {
             Lite=lite;random=source;Refresh();
@@ -60,7 +65,10 @@ namespace Orbit {
         }
         internal int Next {get{return row;}}
         internal void Advance() {
-            Visible[row]=Draw(Visible);row=(row+1)%Rows;
+            // A refill during a three-row fade must not immediately put
+            // the outgoing first suggestion back into the second row.
+            if(row==0) start=(ChatHint[])Visible.Clone();
+            Visible[row]=Draw(start);row=(row+1)%Rows;
         }
     }
 
@@ -69,7 +77,7 @@ namespace Orbit {
         HintDeck hintDeck;
         Button otherHints,fadingHint;
         double nextHint;
-        static readonly Brush mintHint=Artwork.Ink("#89E9C0");
+        static Brush mintHint {get{return UI.Tone("#89E9C0","#006036");}}
 
         void BuildHints() {
             CancelHintFade();
