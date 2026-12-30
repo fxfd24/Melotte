@@ -36,8 +36,8 @@ namespace Orbit {
                 e.Handled=true;CloseChatMenu(true);
             };
             UI.Show(chatShade,false);
-            var card=UI.Panel(chatShade,0,0,294,351,21,Artwork.Ink("#171A22"));
-            card.BorderBrush=Artwork.Ink("#404656");card.BorderThickness=new Thickness(1);
+            var card=UI.Panel(chatShade,0,0,294,351,21,UI.Tone("#171A22","#FBFCFF"));
+            card.BorderBrush=UI.Tone("#404656","#798BB1");card.BorderThickness=new Thickness(1);
             chatMenu=new Canvas {Width=292,Height=349,Background=UI.Clear};
             card.Child=chatMenu;
             KeyboardNavigation.SetTabNavigation(chatMenu,KeyboardNavigationMode.Cycle);
@@ -52,7 +52,7 @@ namespace Orbit {
             toolsStream=MenuItem(86,"shield","Защита эфира",delegate {if(historyOpen) ShowHistory(false);ShieldGuide();});
             toolsTour=MenuItem(125,"pointer","Обзор",delegate {StartTour(false);});
             toolsSettings=MenuItem(164,"gear","Настройки",delegate{Switch(Page.Options);});
-            UI.Panel(chatMenu,18,211,256,1,0,Artwork.Ink("#363B49"));
+            UI.Panel(chatMenu,18,211,256,1,0,UI.Tone("#363B49","#C2D2EA"));
             UI.Text(chatMenu,"Размер чата",20,222,145,13.6,sideInk,true);
             sizeLabel=UI.Text(chatMenu,"",156,222,115,13,UI.Grey,false,TextAlignment.Right);
             formats=new Button[3];

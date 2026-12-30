@@ -8,6 +8,11 @@ namespace Orbit {
     public sealed class Preferences {
         public int Minutes = 25;
         public int Accent;
+        public int Tone,Wall;
+        public string SceneCode;
+        public string Controls=IslandLayout.Standard;
+        public string PreviousLook;
+        public string[] SavedLooks=new string[3];
         public int Scale;
         public int Monitor;
         public double Anchor = .5;
@@ -30,6 +35,8 @@ namespace Orbit {
         public bool Animate = true,AnimateOrbi = true;
         public int Performance;
         public bool FullScreen = true;
+        public bool Greeting = true;
+        public long LastTrayUtc;
         public bool Notices;
         public bool ShowVolume = true;
         public bool ShowTrack = true;
@@ -49,10 +56,13 @@ namespace Orbit {
         public string WeatherCity="";
         public double Latitude,Longitude;
         public bool AutoUpdates = true;
+        public bool AutoDownload;
+        public string HoldDownload="";
+        public string ToolKeys="-----";
         public string SkipVersion = "";
         public string LastNotice = "";
         public static string PathName {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OrbitIsland","preferences.xml"); }
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),Distribution.Folder,"preferences.xml"); }
         }
 
         // Missing on the first run and unreadable on an existing installation
@@ -61,14 +71,29 @@ namespace Orbit {
         public static Preferences Load() {return Load(PathName);}
         public bool Save() {return Save(PathName);}
 
+        // A scanner can briefly hold a share lock immediately after a rename.
+        // Retry only Windows sharing/locking errors, never an invalid profile.
+        internal static T ProfileFile<T>(Func<T> operation) {
+            for(int attempt=0;;attempt++) {
+                try {return operation();}
+                catch(IOException ex) {
+                    int error=ex.HResult&65535;
+                    if((error!=32 && error!=33) || attempt>=2) throw;
+                    System.Threading.Thread.Sleep(attempt==0?8:16);
+                }
+            }
+        }
         internal static Preferences Load(string path) {
             try {
-                using (var stream = File.OpenRead(path)) {
+                using (var stream = ProfileFile(()=>File.OpenRead(path))) {
                     var p=(Preferences)new XmlSerializer(typeof(Preferences)).Deserialize(stream);
                     p.Minutes=Math.Max(1,Math.Min(180,p.Minutes));
                     if (p.Anchor<0 || p.Anchor>1 || double.IsNaN(p.Anchor)) p.Anchor=.5;
                     if (p.Scale<0 || p.Scale>=3) p.Scale=0;
                     p.ValidateLayout();
+                    if(!p.AutoUpdates) p.AutoDownload=false;
+                    if(!Release.VersionNumber(p.HoldDownload)) p.HoldDownload="";
+                    if(!Island.ValidKeys(p.ToolKeys)) p.ToolKeys="-----";
                     if (p.Appearance<0 || p.Appearance>2) p.Appearance=0;
                     if (p.MusicLook<0 || p.MusicLook>3) p.MusicLook=0;
                     if (p.CoverStyle<0 || p.CoverStyle>=3) p.CoverStyle=0;
@@ -80,6 +105,13 @@ namespace Orbit {
                         if(p.Appearance==1) p.Appearance=0;
                     }
                     if (p.Accent<0 || p.Accent>=4) p.Accent=0;
+                    if(p.Tone<0 || p.Tone>IslandLook.Palettes.Length-4) p.Tone=0;
+                    if(p.Wall<0 || p.Wall>=IslandLook.Skies.Length) p.Wall=0;
+                    if(ThemeRecipe.Parse(p.SceneCode)==null) p.SceneCode=null;
+                    p.Controls=IslandLayout.Load(p.Controls).Code;
+                    if(IslandLook.Read(p.PreviousLook)==null) p.PreviousLook=null;
+                    if(p.SavedLooks==null || p.SavedLooks.Length!=3) p.SavedLooks=new string[3];
+                    for(int i=0;i<p.SavedLooks.Length;i++) if(IslandLook.Read(p.SavedLooks[i])==null) p.SavedLooks[i]=null;
                     if (p.Performance<0 || p.Performance>2) p.Performance=0;
                     return p;
                 }
@@ -101,8 +133,12 @@ namespace Orbit {
                     new XmlSerializer(typeof(Preferences)).Serialize(stream,this);
                     stream.Flush(true);
                 }
-                if(File.Exists(path)) File.Replace(temp,path,null);
-                else File.Move(temp,path);
+                bool replacing=File.Exists(path);
+                ProfileFile(delegate {
+                    if(replacing) File.Replace(temp,path,null);
+                    else File.Move(temp,path);
+                    return true;
+                });
                 created=false;
                 return true;
             } catch(Exception) {return false;}
@@ -113,22 +149,32 @@ namespace Orbit {
 
         const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
         static string Launch { get { return "\""+System.Windows.Forms.Application.ExecutablePath+"\" --tray"; } }
-        public static bool AutoStart {
+        // null means this registration is unavailable or belongs to another copy.
+        internal static bool? StartupState(object value,string expected) {
+            if(value==null) return false;
+            return String.Equals(value as string,expected,StringComparison.OrdinalIgnoreCase)?(bool?)true:null;
+        }
+        internal static bool? StartupRegistration {
             get {
+                if(Distribution.Store || Distribution.Preview) return null;
                 try {
-                    using (var key=Registry.CurrentUser.OpenSubKey(RunKey))
-                        return key!=null && (key.GetValue("OrbitIsland") as string)==Launch;
-                } catch (Exception) {return false;}
+                    using(var key=Registry.CurrentUser.OpenSubKey(RunKey))
+                        return StartupState(key==null?null:key.GetValue("OrbitIsland",null,RegistryValueOptions.DoNotExpandEnvironmentNames),Launch);
+                } catch(Exception) {return null;}
             }
         }
         public static bool SetAutoStart(bool on) {
+            if(Distribution.Store || Distribution.Preview || on && Launch.Length>260) return false;
             try {
-                using (var key=Registry.CurrentUser.CreateSubKey(RunKey)) {
-                    if (on) key.SetValue("OrbitIsland",Launch);
+                using(var key=Registry.CurrentUser.CreateSubKey(RunKey)) {
+                    var registered=StartupState(key.GetValue("OrbitIsland",null,RegistryValueOptions.DoNotExpandEnvironmentNames),Launch);
+                    if(!registered.HasValue) return false;
+                    if(registered==on) return true;
+                    if(on) key.SetValue("OrbitIsland",Launch);
                     else key.DeleteValue("OrbitIsland",false);
                 }
-                return AutoStart==on;
-            } catch (Exception) {return false;}
+                return StartupRegistration==on;
+            } catch(Exception) {return false;}
         }
     }
 

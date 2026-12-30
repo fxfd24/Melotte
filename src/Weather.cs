@@ -24,8 +24,38 @@ namespace Orbit {
             }
         }
         sealed class Result {public City[] results {get;set;}}
-        sealed class Data {public Reading current {get;set;}}
+        sealed class Data {
+            public Reading current {get;set;}
+            public Outlook daily {get;set;}
+        }
+        internal sealed class Outlook {
+            public string[] time {get;set;}
+            public int?[] weather_code {get;set;}
+            public double?[] temperature_2m_min {get;set;}
+            public double?[] temperature_2m_max {get;set;}
+            internal bool Valid {
+                get {
+                    if(time==null || time.Length!=5 || weather_code==null || weather_code.Length!=5 ||
+                        temperature_2m_min==null || temperature_2m_min.Length!=5 ||
+                        temperature_2m_max==null || temperature_2m_max.Length!=5) return false;
+                    DateTime previous=DateTime.MinValue;
+                    for(int i=0;i<5;i++) {
+                        DateTime date;
+                        if(!DateTime.TryParseExact(time[i],"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out date) ||
+                            i>0 && date!=previous.AddDays(1) || !(weather_code[i]>=0 && weather_code[i]<=99) ||
+                            !(temperature_2m_min[i]>=-100 && temperature_2m_min[i]<=temperature_2m_max[i] && temperature_2m_max[i]<=75)) return false;
+                        previous=date;
+                    }
+                    return true;
+                }
+            }
+            internal string DateLabel(int i) {
+                var date=DateTime.ParseExact(time[i],"yyyy-MM-dd",CultureInfo.InvariantCulture);
+                return date.ToString("ddd, d MMM",CultureInfo.GetCultureInfo("ru-RU")).TrimEnd('.');
+            }
+        }
         internal sealed class Reading {
+            [ScriptIgnore] internal Outlook Days;
             public double? temperature_2m {get;set;}
             public int? weather_code {get;set;}
             public string Degrees {get{return Math.Round(temperature_2m.Value,MidpointRounding.AwayFromZero).ToString("0",CultureInfo.InvariantCulture)+"°";}}
@@ -73,9 +103,11 @@ namespace Orbit {
         internal static async Task<Reading> Forecast(double lat,double lon,CancellationToken stop) {
             if(!Coordinates(lat,lon)) throw new InvalidDataException();
             var data=await Read<Data>(String.Format(CultureInfo.InvariantCulture,
-                "https://api.open-meteo.com/v1/forecast?latitude={0:F2}&longitude={1:F2}&current=temperature_2m,weather_code",lat,lon),stop).ConfigureAwait(false);
+                "https://api.open-meteo.com/v1/forecast?latitude={0:F2}&longitude={1:F2}&current=temperature_2m,weather_code"+
+                "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5",lat,lon),stop).ConfigureAwait(false);
             if(data==null || data.current==null || !(data.current.temperature_2m>=-100 && data.current.temperature_2m<=75))
                 throw new InvalidDataException();
+            if(data.daily!=null && data.daily.Valid) data.current.Days=data.daily;
             return data.current;
         }
     }
@@ -84,12 +116,14 @@ namespace Orbit {
         CancellationTokenSource weatherFetch,cityQuery;
         double nextForecast;
         string temperature="…",sky="",weatherHint="";
+        City.Outlook comingDays;
         string WeatherShort {get{return temperature;}}
         bool CityReady {get{return !String.IsNullOrWhiteSpace(prefs.WeatherCity) && City.Coordinates(prefs.Latitude,prefs.Longitude);}}
         void WeatherChanged() {
             if(weatherFetch!=null) weatherFetch.Cancel();
             weatherFetch=null;nextForecast=0;
             temperature="…";sky="";weatherHint="";
+            comingDays=null;
             RefreshWeather();
         }
         void ApplyCity(City city) {
@@ -110,11 +144,13 @@ namespace Orbit {
                 var current=await City.Forecast(prefs.Latitude,prefs.Longitude,cts.Token);
                 if(weatherFetch!=cts || prefs.Appearance!=1 || cts.IsCancellationRequested) return;
                 temperature=current.Degrees;sky=current.Sky;
+                comingDays=current.Days;
                 weatherHint=prefs.WeatherCity+" · "+sky+" "+temperature+"C\n"+DateTime.Now.ToString("HH:mm")+" · Open-Meteo";
                 nextForecast=Now+1800;
             } catch(Exception) {
                 if(weatherFetch!=cts) return;
                 temperature="—";sky="";weatherHint="Нет данных. Попробую снова через 10 минут.";
+                comingDays=null;
                 nextForecast=Now+600;
             } finally {
                 if(weatherFetch==cts) {

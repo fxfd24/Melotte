@@ -21,6 +21,7 @@ namespace Orbit {
             CheckProfileRecovery();
             CheckDrafts();
             NewChat();ClosePanel();
+            CheckGreeting();
             DockAt(.5,false);prefs.FloatX=.5;prefs.FloatY=0;
             prefs.ChatWidth=394;prefs.ChatHeight=604;prefs.ChatZoom=100;
             prefs.AnimateOrbi=prefs.Animate=true;

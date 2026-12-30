@@ -92,6 +92,7 @@ namespace Orbit {
             const string sample="Найди чат с Нико и отправь ей «Таймер на 10 минут»";
             foreach(var local in new[]{"mini","rules"}) {
                 prefs.Brain=local;
+                CheckWidgetGuide();
                 NewChat();Request(sample);
                 Assert(!actionMode && flight==null && !touring && localAction==null && !InSettings &&
                     choices.All(c=>c.Label!="Команды Windows" && c.Label!="Подготовить задачу"),
@@ -232,7 +233,7 @@ namespace Orbit {
             Assert(ChatFaces(commandPage)==1 && ChatFaces(chatHead)==1 &&
                 ChatFaces(reviewPage)==1 && reviewBadge.Parent!=null,"One Aylbi per panel, in the header");
             Assert(welcomeSky.Source==reviewSky.Source && !welcomeSky.IsHitTestVisible &&
-                !reviewSky.IsHitTestVisible && heroButton.Focusable,"Shared static sky and keyboard tour");
+                !reviewSky.IsHitTestVisible && !reviewSky.Moving && heroButton.Focusable,"Shared sky, still review and keyboard tour");
             using(var reply=new System.Threading.CancellationTokenSource()) {
                 chatGeneration=reply;AssistantStatus(null);
                 Assert(headerPlanet.Expression==Orbi.Mood.Planning && topNote.Text=="Думаю…","Waiting for first token");

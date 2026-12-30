@@ -207,7 +207,8 @@ class PresetTest(unittest.TestCase):
                         "stars.svg", "gallery.css", "planet.js", "surface.worker.js", *galaxy.CSS, *galaxy.SCRIPTS,
                         "fragments/head.html", "fragments/sky.html", "melotte.svg", "atlas.html",
                         "atlas.css", "atlas.js", "aylbi.png", "alpine.png",
-                        "atleyra-galaxy.webp", "aylbi-galaxy.webp"}
+                        "atleyra-galaxy.webp", "aylbi-galaxy.webp", "optics.png",
+                        "moons.webp", "drift.webp", "theme-strip.webp"}
             for key in self.data["worlds"]:
                 expected.update((key + ".webp", f"fragments/{key}.html"))
                 self.assertEqual(kit.read(f"fragments/{key}.html").decode(), galaxy.world(key, self.data, ""))

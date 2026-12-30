@@ -95,10 +95,18 @@ namespace Orbit {
             noticeActive=icon=="bell"||icon=="phone";
             trackBanner=icon=="music";
             banner.Width=sound?242:306;banner.Height=sound?48:66;
-            bannerIcon.Width=bannerIcon.Height=sound?28:40;
-            Canvas.SetLeft(bannerIcon,sound?10:13);Canvas.SetTop(bannerIcon,sound?10:13);
-            bannerIcon.Background=sound?UI.Clear:UI.Well;
-            bannerIcon.Child=icon=="music" && media.Cover!=null?
+            bool greeting=icon=="welcome";
+            bannerIcon.Width=greeting?69:sound?28:40;
+            bannerIcon.Height=greeting?48:sound?28:40;
+            Canvas.SetLeft(bannerIcon,greeting?224:sound?10:13);Canvas.SetTop(bannerIcon,greeting?9:sound?10:13);
+            Canvas.SetLeft(bannerTitle,greeting?20:64);Canvas.SetLeft(bannerBody,greeting?20:64);
+            bannerTitle.Width=bannerBody.Width=greeting?201:225;
+            bannerIcon.Background=sound||greeting?UI.Clear:UI.Well;
+            if(greeting) {
+                var face=new Orbi(true){Width=69,Height=48};
+                face.Set(Model.Neural(BrainKey),Orbi.Mood.Done,FaceMotion);
+                bannerIcon.Child=face;
+            } else bannerIcon.Child=icon=="music" && media.Cover!=null?
                 (FrameworkElement)new Image{Source=media.Cover,Stretch=Stretch.UniformToFill,Clip=new RectangleGeometry(new Rect(0,0,40,40),10,10)}:
                 UI.Icon(icon,21,Accent);
             UI.Show(bannerTitle,!sound);UI.Show(bannerBody,!sound);
@@ -115,6 +123,7 @@ namespace Orbit {
             if (!hasBanner) return;
             bannerLink=null;
             hasBanner=noticeActive=trackBanner=false;
+            if(bannerIcon.Child is Orbi) bannerIcon.Child=null;
             bannerTitle.Text=bannerBody.Text="";
             Retarget();
         }

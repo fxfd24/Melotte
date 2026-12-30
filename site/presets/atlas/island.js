@@ -441,6 +441,7 @@ $$('.tabs button').forEach((b) => (b.onclick = () => tools(b.dataset.widget)));
 // belong to this mockup and never change a native application.
 const prefs = q('.appearance'),
   opts = {
+    wall: 1,
     tone: 1,
     edge: 0,
     monitor: 1,
@@ -451,6 +452,40 @@ const prefs = q('.appearance'),
     values: [true, true, true, true, true, true],
   };
 const accents = ['#71e6ec', '#bba5ff', '#86e5aa', '#ffb77a'];
+const reel = q('.prefs-reel');
+function pickPrint(dir) {
+  opts.wall = Looks.adjacent(opts.wall,dir);
+  opts.changed = override = true;
+  skin();
+}
+Looks.connect(reel,pickPrint);
+q('.look-prev').onclick=()=>pickPrint(-1);
+q('.look-next').onclick=()=>pickPrint(1);
+function displayPrint() {
+  const i = opts.wall, day = i===9 || i===14;
+  const title = tr(Looks.ru[i],Looks.en[i]);
+  const link = q('.try-look');
+  prefs.dataset.paper = day ? 'day' : 'night';
+  prefs.style.setProperty('--paper-x', (i%3)*50+'%');
+  prefs.style.setProperty('--paper-y', Math.floor(i/3)*25+'%');
+  prefs.style.setProperty('--tint', (day?['#005a70','#5337a8','#00603f','#984119']:accents)[opts.tone]);
+  aria('.prefs-reel',tr('Темы островка','Island themes'));
+  aria('.look-prev',tr('Предыдущая тема','Previous theme'));
+  aria('.look-next',tr('Следующая тема','Next theme'));
+  const index = (Looks.order.indexOf(i)+1)+' / '+Looks.order.length;
+  q('.look-title').setAttribute('aria-live',opts.changed?'polite':'off');
+  set('.look-title small',index);
+  link.textContent=title;
+  if (link.tagName==='A') {
+    link.href='style/'+Looks.encode([opts.tone,i,2,opts.scale,0,0],Looks.sets[i][2]);
+    link.setAttribute('aria-label',tr('Открыть редактор темы «'+title+'»','Edit the '+title+' theme'));
+  }
+  const art=q('.reel-art');
+  if(art.dataset.id!==String(i) && opts.values[1] && !staticMode() && !paused && !fixed)
+    art.animate?.([{opacity:.44,transform:'scale(1.06)'},{opacity:1,transform:'none'}],
+      {duration:340,easing:'cubic-bezier(.2,.65,.25,1)'});
+  art.dataset.id=i;
+}
 let prefsTick;
 function localClock() {
   clearTimeout(prefsTick);
@@ -473,7 +508,7 @@ function skin() {
   prefs.dataset.view = opts.folded ? 'folded' : 'settings';
   prefs.dataset.scale = opts.scale;
   prefs.dataset.edge = opts.edge;
-  prefs.style.setProperty('--tint', accents[opts.tone]);
+  displayPrint();
   prefs.classList.toggle('is-static', !opts.values[1]);
   q('.prefs-main').hidden = q('.prefs-title').hidden = opts.folded;
   set('.prefs-title strong', tr('Настройки', 'Settings'));
@@ -532,6 +567,7 @@ $$('.swatches button').forEach(
 $$('.prefs-size button').forEach(
   (el, i) =>
     (el.onclick = () => {
+      if (opts.scale !== i) rememberSizeAnchor();
       opts.scale = i;
       skin();
     })
@@ -631,14 +667,17 @@ function advanceExample() {
     action(2, 3.25, () => change(1));
   } else if (s === 'appearance') {
     action(1, 1.66, () => {
+      opts.wall = 9;
       opts.tone = 0;
       skin();
     });
     action(2, 3.22, () => {
+      opts.wall = 4;
       opts.tone = 2;
       skin();
     });
     action(3, 5.41, () => {
+      opts.wall = 1;
       opts.tone = 1;
       skin();
     });

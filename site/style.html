@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b1b">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; script-src 'self'; style-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <title>Оформление Атлейры · Мелотт</title>
+  <link rel="icon" href="../assets/melotte.svg">
+  <link rel="stylesheet" href="../assets/style-preview.css">
+  <script defer src="../assets/looks.js"></script>
+  <script defer src="../assets/mark.js"></script>
+  <script defer src="../assets/style-painter.js"></script>
+  <script defer src="../assets/style-preview.js"></script>
+</head>
+<body>
+  <header>
+    <a href="../" class="mark"><img alt="" width="37" height="36" src="../assets/melotte.svg"><span data-t="brand">Мелотт</span></a>
+    <button id="language" hidden aria-label="Переключить на английский">RU</button>
+  </header>
+  <main>
+    <div id="plain">
+      <h1>Оформление Атлейры</h1>
+      <p>В приложении для Windows открой «Настройки» → «Внешний вид» → «Оформление». Вставь адрес этой страницы и проверь, как выглядит островок, прежде чем применить стиль.</p>
+      <a href="../">К карте Мелотт</a>
+    </div>
+    <div class="fallback" id="broken" hidden>
+      <h1 data-t="invalid"></h1>
+      <p data-t="problem"></p>
+      <button class="primary" id="reset" data-t="start"></button>
+    </div>
+    <div class="workbench" id="workbench" hidden>
+      <section class="hero" aria-labelledby="main-title">
+        <div>
+          <p class="kicker" data-t="kicker"></p>
+          <h1 id="main-title" data-t="title"></h1>
+        </div>
+        <div class="gallery" id="gallery" role="group" aria-labelledby="current-look">
+        <canvas aria-hidden="true" id="painting" width="864" height="600" hidden></canvas>
+        <div class="demo" id="demo" aria-hidden="true">
+          <div class="island" id="island">
+            <div class="vista"><canvas id="imprint" hidden width="864" height="600"></canvas></div>
+            <div class="status">
+              <strong data-clock>18:42</strong>
+              <span id="player-head"></span>
+              <span class="degrees"><b>+18°</b> <span data-t="sunny"></span></span>
+              <img alt="" width="68" height="48" src="../presets/aylbi.png">
+            </div>
+            <div class="player">
+              <div class="song">
+                <div class="art"></div>
+                <div><strong data-t="song"></strong><small>Melotte</small></div>
+                <span class="bars"><i></i><i></i><i></i><i></i><i></i></span>
+              </div>
+              <div class="seek"><i></i></div>
+              <div class="controls" id="play-keys"><i></i><b></b><i></i></div>
+            </div>
+            <div id="tabs-preview"></div>
+          </div>
+          <div class="compact" id="compact">
+            <i class="disc"></i><span class="track" data-t="song"></span>
+            <strong data-clock>18:42</strong><span class="degrees">+18°</span>
+            <span class="bars"><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+        </div>
+        <div class="turns">
+          <button id="back"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <div aria-live="polite"><strong id="current-look"></strong><span id="look-index"></span></div>
+          <button id="next"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+        </div>
+        </div>
+        <div class="mode" role="group" aria-label="Предпросмотр" id="mode">
+          <button id="idle" data-t="rest" aria-pressed="true"></button>
+          <button id="music" data-t="music" aria-pressed="false"></button>
+        </div>
+      </section>
+      <section class="panel" aria-label="Настройки оформления" id="settings">
+        <label class="theme-picker"><span data-t="theme"></span><select id="theme"></select></label>
+        <div class="row">
+          <h2 id="color-label" data-t="color"></h2><span id="color-name"></span>
+        </div>
+        <div id="colors" class="colors" role="group" aria-labelledby="color-label"></div>
+        <h2 id="wall-label" data-t="wall"></h2>
+        <div class="walls" id="walls" role="group" aria-labelledby="wall-label"></div>
+        <div class="columns">
+          <label><span data-t="view"></span><select id="face"></select></label>
+          <label><span data-t="size"></span><select id="size"></select></label>
+          <label><span data-t="music"></span><select id="shape"></select></label>
+          <label><span data-t="disc"></span><select id="disc"></select></label>
+        </div>
+        <details id="customize">
+          <summary data-t="controls"></summary>
+          <div class="columns" id="geometry"></div>
+          <label class="theme-picker"><span data-t="edit"></span><select id="group"></select></label>
+          <div id="buttons"></div>
+          <button data-t="resetLayout" id="restore-keys"></button>
+        </details>
+        <button class="primary" id="copy">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M9 15l6-6M10 6l2-2a5.6 5.6 0 1 1 8 8l-2 2M14 18l-2 2a5.6 5.6 0 0 1-8-8l2-2"/>
+          </svg><span data-t="copy"></span>
+        </button>
+        <div id="outcome" role="status"></div>
+        <input readonly id="manual" hidden aria-label="Ссылка на оформление">
+        <p class="help" data-t="apply"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

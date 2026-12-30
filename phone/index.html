@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090b12">
+  <meta name="referrer" content="no-referrer">
+  <title>Атлейра · Телефон</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/phone.css">
+  <script defer src="/cipher.js"></script>
+  <script defer src="/scan.js"></script>
+  <script defer src="/phone.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="m" viewBox="0 0 40 33">
+    <path d="M4 28 9 5 20 20 31 5 36 28" stroke-width="2.9" fill="none" stroke="currentColor"/>
+    <g fill="currentColor"><circle cx="4" cy="28" r="3.5"/><circle cx="9" cy="5" r="4"/><circle cx="20" cy="20" r="3.6"/><circle cx="31" cy="5" r="4"/><circle cx="36" cy="28" r="3.5"/><circle cx="20" cy="4" r="1.8"/><circle cx="20" cy="30" r="1.8"/></g>
+  </symbol>
+  <symbol id="pc" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M12 18v3m-5 0h10"/></symbol>
+  <symbol id="camera" viewBox="0 0 24 24"><path d="M5 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2-3H9L7 7Z"/><circle cx="12" cy="13" r="4"/></symbol>
+  <symbol id="photo" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-4 3 2 5-5 4 4"/></symbol>
+  <symbol id="text" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path fill="currentColor" d="m6 5 10 7-10 7z"/><path d="M19 5v14"/></symbol>
+  <symbol id="toggle" viewBox="0 0 24 24"><path fill="currentColor" d="m3 5 9 7-9 7z"/><path stroke-width="3" d="M16 6v12M21 6v12"/></symbol>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M4 9h3l5-5v16l-5-5H4zM16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+</svg>
+<main>
+  <header>
+    <div class="brand"><svg aria-hidden="true"><use href="#m"/></svg>Атлейра</div>
+    <button id="quit" type="button" aria-label="Завершить сеанс" hidden><svg><use href="#x"/></svg></button>
+  </header>
+  <noscript>Для связи с компьютером разреши JavaScript в браузере.</noscript>
+  <section id="pairing">
+    <div class="orbit" aria-hidden="true">
+      <div class="halo"><i></i><i></i><i></i></div>
+      <svg><use href="#pc"/></svg>
+    </div>
+    <h1 id="heading">Связь с компьютером</h1>
+    <p id="sub">Открой «Телефон» в Атлейре на ПК и отсканируй новый QR-код.</p>
+    <div id="pass" hidden></div>
+    <p id="privacy" class="hint" hidden>Если цифры совпадают, разреши подключение на компьютере.</p>
+  </section>
+  <section id="home" hidden>
+    <div class="status"><i></i>Компьютер подключён</div>
+    <div id="inbox" class="panel receive" hidden>
+      <span class="eyebrow">С компьютера</span>
+      <h2 id="fileTitle" dir="auto"></h2>
+      <button id="download" class="primary">Получить</button>
+    </div>
+    <div id="received" class="panel receive" hidden>
+      <div class="split"><span class="eyebrow">С компьютера</span><button class="minor" id="clear">Скрыть</button></div>
+      <textarea readonly aria-label="Полученный текст" id="result" hidden></textarea>
+      <div id="annotator" hidden>
+        <canvas id="drawing" aria-label="Нарисуй пометку поверх фрагмента"></canvas>
+        <div class="row"><button id="undo">Отменить</button><button id="pen">Цвет</button></div>
+        <button id="return" class="primary">Вернуть с пометкой</button>
+      </div>
+      <button id="select" hidden>Выделить текст</button>
+      <a class="button primary" id="save" hidden>Сохранить файл</a>
+    </div>
+    <div class="panel accent">
+      <div class="split"><h1>На компьютер</h1><svg class="pc"><use href="#pc"/></svg></div>
+      <p class="hint" id="types">Фото, видео, аудио, PDF или TXT до 32 МБ</p>
+      <div class="picker">
+        <button id="pick" class="primary"><svg><use href="#photo"/></svg>Выбрать файл</button>
+        <button id="snap" aria-label="Сделать фото"><svg><use href="#camera"/></svg></button>
+      </div>
+      <input id="file" type="file" hidden accept=".jpg,.jpeg,.heic,.heif,.png,.webp,.avif,.gif,.pdf,.txt,.mp3,.m4a,.wav,.mp4,.mov,.webm">
+      <input id="cameraInput" type="file" accept="image/*" capture="environment" hidden>
+      <div id="scan" hidden>
+        <canvas id="page" aria-label="Углы листа на фото" tabindex="0"></canvas>
+        <p class="hint">Перетащи точки к углам листа. Текст и PDF можно получить на ПК.</p>
+        <div class="row"><button id="resetCrop">Сбросить</button><button class="primary" id="straighten">Выровнять</button></div>
+      </div>
+      <button class="plain" id="noteToggle" aria-expanded="false" aria-controls="editor"><svg><use href="#text"/></svg>Текст или ссылка</button>
+      <div id="editor" hidden>
+        <textarea id="note" rows="3" maxlength="4096" placeholder="Напиши или вставь текст" aria-label="Текст для ПК"></textarea>
+        <button id="sendNote" class="primary">Передать текст</button>
+      </div>
+      <div id="chosen" hidden>
+        <p id="fileInfo" dir="auto"></p>
+        <button id="crop" class="plain" hidden>Выровнять документ</button>
+        <div class="row"><button id="cancel">Отмена</button><button id="sendFile" class="primary">Передать</button></div>
+      </div>
+      <progress hidden id="progress" aria-label="Передача"></progress>
+      <p id="waiting" class="hint" hidden>На компьютере выбери, куда сохранить файл, или отклони его.</p>
+    </div>
+    <div class="panel" id="slides" hidden>
+      <div class="split"><h2 id="slideNumber">Презентация</h2><time id="remaining">00:00</time></div>
+      <img id="slide" alt="Текущий слайд" hidden>
+      <p id="speaker" hidden></p>
+      <div class="row"><button data-op="slide-prev">Назад</button><button data-op="slide-next" class="primary">Дальше</button></div>
+    </div>
+    <div id="player" class="panel" hidden>
+      <h2>Пульт</h2>
+      <div class="keys">
+        <button data-op="prev" aria-label="Предыдущий трек"><svg class="mirror"><use href="#next"/></svg></button>
+        <button data-op="toggle" aria-label="Пауза или воспроизведение"><svg><use href="#toggle"/></svg></button>
+        <button data-op="next" aria-label="Следующий трек"><svg><use href="#next"/></svg></button>
+      </div>
+      <div class="volume"><button data-op="quieter" aria-label="Тише">−</button><span><svg><use href="#sound"/></svg>Громкость</span><button data-op="louder" aria-label="Громче">+</button></div>
+      <button id="screen" class="plain" hidden><svg><use href="#pc"/></svg>Погасить экран ПК</button>
+      <button id="lock" class="plain" hidden>Заблокировать ПК</button>
+      <div id="confirm" hidden>
+        <p id="consequence"></p>
+        <div class="row"><button id="back">Отмена</button><button id="go">Погасить</button></div>
+      </div>
+    </div>
+    <p class="hint foot" id="duration">Сеанс закроется после 10 минут без действий или через час после подключения.</p>
+    <button id="stop" class="plain">Завершить сеанс</button>
+  </section>
+  <div id="message" role="status" aria-live="polite" hidden></div>
+</main>
+</body>
+</html>

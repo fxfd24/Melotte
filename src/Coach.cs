@@ -23,6 +23,8 @@ namespace Orbit {
         // approve a change, download a tool or give another program access.
         static string GuideTopic(string input,string text) {
             if(text.Length==0 || text.Length>170) return "";
+            string tool=ToolHint(text);
+            if(tool!="") return tool;
             if(Mini.WantsTour(text)) return "tour";
             if(Regex.IsMatch(text,@"^(привет|приветик|привет " + Brand.Agent + @"|" + Brand.Agent + @" привет|здравствуй|здравствуйте|даров|добрый день|помоги|помощь|что умеешь|как начать)$")) return "hi";
             if(Regex.IsMatch(text,@"^(спасибо|благодарю|спасибо " + Brand.Agent + @")$")) return "thanks";
@@ -51,7 +53,8 @@ namespace Orbit {
             if(Regex.IsMatch(text,@"\b(сирен\w*|мятн\w*|персик\w*|бирюз\w*|цвет\w*|перекрась)\b")) return "colour";
             if(Regex.IsMatch(text,@"\b(скры\w* час\w*|убер\w* врем\w*|без (?:час\w*|времени)|планет\w*|часы|внешн\w* вид\w*|свернут\w* вид)\b")) return "design";
             if(Regex.IsMatch(text,@"\b(голос\w*|диктовк\w*|микрофон\w*|распознаван\w* речи)\b")) return "voice";
-            if(Regex.IsMatch(text,@"\b(автозапуск\w*|при входе|при старте|вместе с windows)\b")) return "start";
+            if(Regex.IsMatch(text,@"\b(приветстви[ея]|здоровайся)\b")) return "greeting";
+            if(Regex.IsMatch(text,@"\b(автозапуск\w*|автозагрузк\w*|при входе|при старте|вместе с windows)\b")) return "start";
             if(Regex.IsMatch(text,@"\b(наведени\w*|навод\w* м\w*)\b")) return "hover";
             if(Regex.IsMatch(text,@"\b(полноэкран\w*|игр\w*|в игре)\b")) return "games";
             if(Regex.IsMatch(text,@"\b(анимаци\w*|движени\w* " + Brand.Agent + @")\b")) return "motion";
@@ -80,6 +83,7 @@ namespace Orbit {
         }
 
         static bool RelevantToOrbit(string topic,string clean) {
+            if(topic!="" && topic==ToolHint(clean)) return true;
             if(topic=="tour") return Mini.WantsTour(clean);
             if(topic=="setup") return Regex.IsMatch(clean,@"^(?:" + Brand.Agent + @" )?(?:настрой (?:все |меня )?(?:под меня|" + Brand.Either + @"|островок)|настройки(?: " + Brand.Agent + @"| " + Brand.App + @"| островка)?|помоги начать|в первый раз|под меня|хочу настроить\w*(?: все)?)$");
             if(topic=="hi") return Regex.IsMatch(clean,@"^(?:помощь|что умеешь|как начать)$");
@@ -104,6 +108,8 @@ namespace Orbit {
         }
 
         bool Guide(string input,string clean,bool keepDraft=false) {
+            if(WidgetGuide(input,clean,keepDraft)) return true;
+            if(ToolHint(clean)!="") return false;
             // The chosen language model owns ordinary chat. Mini may suggest
             // a guide only in command-only mode, and can never infer a tour.
             bool neural=Model.Neural(BrainKey);

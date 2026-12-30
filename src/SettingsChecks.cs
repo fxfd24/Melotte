@@ -32,6 +32,7 @@ namespace Orbit {
             ArrangeTestSurface();
             var b=VisibleButtons(center.shell).FirstOrDefault(x=>AutomationProperties.GetName(x).StartsWith(name+" ·",StringComparison.Ordinal) || AutomationProperties.GetName(x)==name);
             Assert(b!=null && b.IsEnabled,"Missing or disabled settings button "+name+" on "+center.Current);
+            if(center.Current==Section.Studio && !CanReachButton(b)) {b.BringIntoView();ArrangeTestSurface();}
             CheckControlHit(b);
             b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
@@ -63,23 +64,35 @@ namespace Orbit {
             Assert(stage.Width>=width.Value && stage.Height>=height.Value &&
                 width.Value*map.Scale<=map.Area.Width+1 && height.Value*map.Scale<=map.Area.Height+1,"Fit settings: "+section);
             foreach(var b in VisibleButtons(center.shell)) {
+                if(section==Section.Studio && !CanReachButton(b)) {b.BringIntoView();ArrangeTestSurface();}
                 var pos=b.TranslatePoint(new Point(b.ActualWidth/2,b.ActualHeight/2),surface);
                 if(b.IsEnabled) CheckControlHit(b);
                 Assert(clip.FillContains(pos),"Settings control outside surface: "+section+" / "+AutomationProperties.GetName(b));
             }
         }
         void CheckProfileRecovery() {
+            int attempts=0;
+            Assert(Preferences.ProfileFile(delegate {
+                if(attempts++==0) throw new IOException("Synthetic sharing violation",unchecked((int)0x80070020));
+                return true;
+            }) && attempts==2,"Transient file lock can clear without changing the profile");
             string root=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"profile-"+Guid.NewGuid().ToString("N"));
             string file=Path.Combine(root,"preferences.xml");
             try {
                 var fresh=Preferences.Load(file);
-                Assert(fresh.Scale==0 && fresh.LearnSkills && !fresh.SaveChats,"Fresh installation defaults");
+                Assert(fresh.Scale==0 && fresh.LearnSkills && !fresh.SaveChats && fresh.Greeting && fresh.LastTrayUtc==0,"Fresh installation defaults");
+                fresh.Greeting=false;fresh.LastTrayUtc=12345;
                 fresh.LearnSkills=false;fresh.AutoUpdates=false;fresh.MetOrbi=true;
                 fresh.Appearance=2;fresh.Scale=1;fresh.ChatZoom=130;fresh.Floating=true;fresh.FloatX=.8;fresh.FloatY=.7;
                 Assert(fresh.Save(file),"Create a profile at first launch");
-                fresh.Accent=2;
+                fresh.Accent=2;fresh.Controls=IslandTheme.All[2].Layout;fresh.Wall=4;
+                fresh.SavedLooks[2]=IslandLook.From(fresh).Link;
+                fresh.PreviousLook=IslandLook.Prefix+"620120";
                 Assert(fresh.Save(file),"Update a profile atomically");
                 var again=Preferences.Load(file);
+                Assert(!again.Greeting && again.LastTrayUtc==12345,"Greeting opt-out and last background start survive update");
+                Assert(again.Controls==fresh.Controls && again.Wall==4 && again.SavedLooks[2]==fresh.SavedLooks[2] &&
+                    again.PreviousLook==fresh.PreviousLook,"Custom theme and rollback survive restart");
                 Assert(again.Scale==1 && again.Accent==2 && !again.LearnSkills && !again.AutoUpdates && again.MetOrbi &&
                     again.Floating && again.FloatX==.8 && again.FloatY==.7 && again.Appearance==2 && again.ChatZoom==130,
                     "Appearance, location and opt-outs survive a restart");
@@ -90,7 +103,9 @@ namespace Orbit {
                     Assert(!fresh.Save(file),"Write fails while another process owns the file");
                 }
                 Assert(locked.ReadFailed && !locked.Save(file) && File.ReadAllBytes(file).SequenceEqual(original),"A transient read failure must never reset a profile");
-                Assert(Preferences.Load(file).Save(file),"A clean restart recovers an unlocked profile");
+                var recovered=Preferences.Load(file);
+                Assert(!recovered.ReadFailed && recovered.Controls==fresh.Controls,"Unlocked file still contains the original layout");
+                Assert(recovered.Save(file),"A clean restart recovers an unlocked profile");
                 const string broken="<Preferences><LearnSkills>false</LearnSkills>";
                 File.WriteAllText(file,broken);
                 var malformed=Preferences.Load(file);
@@ -170,7 +185,12 @@ namespace Orbit {
             ArrangeTestSurface();CheckControlHit(chatOptions);ToggleChatMenu();ArrangeTestSurface();
             CheckControlHit(toolsSettings);toolsSettings.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             CheckSettingsPage(Section.Home);CheckFaceTransition();
-            Snapshot("settings-home");CheckChatSettings();
+            Snapshot("settings-home");CheckChatSettings();CheckPhoneFlow();CheckUpdateFlow();CheckToolFlow();
+            ClickSetting("При запуске");CheckSettingsPage(Section.Startup);
+            Snapshot("settings-startup");
+            ClickSetting("Выключить приветствие");Assert(!prefs.Greeting,"Independent greeting opt-out");
+            ClickSetting("Включить приветствие");Assert(prefs.Greeting,"Restore welcome");
+            ClickSetting("Назад");CheckSettingsPage(Section.Home);
             ClickSetting("Внешний вид");CheckSettingsPage(Section.Appearance);CheckFaceTransition();
             var oldAccent=prefs.Accent;var oldScale=prefs.Scale;
             ClickSetting("Цвет · Сирень");ClickSetting("Масштаб · 115%");ClickSetting("Вид островка · Часы");
@@ -259,7 +279,7 @@ namespace Orbit {
             }
             ClosePanel();
             prefs.Accent=oldAccent;prefs.Scale=oldScale;prefs.ChatWidth=394;prefs.ChatHeight=604;
-            phraseBox.Clear();Rebuild();
+            phraseBox.Clear();Rebuild();CheckLiveThemes();
         }
     }
 }

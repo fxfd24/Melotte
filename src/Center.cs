@@ -13,7 +13,8 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace Orbit {
-    enum Section {Models,Skills,Updates,Appearance,Performance,Shield,Player,About,Home,General,Weather,Chat}
+    enum Section {Models,Skills,Updates,Appearance,Performance,Shield,Player,About,Home,General,Weather,Chat,
+        Phone,Tools,Desk,Studio,Goals,Game,Sleep,Shortcuts,Forecast,Startup}
     partial class Island {
         Center center;
         Page settingsOrigin;
@@ -83,8 +84,12 @@ namespace Orbit {
             readonly Button back,home,fold,pinButton;
             readonly Orbi badge;
             readonly System.Collections.Generic.Stack<Section> trail=new System.Collections.Generic.Stack<Section>();
-            readonly Brush bg=Artwork.Ink("#0D1016"),card=Artwork.Ink("#181B24"),line=Artwork.Ink("#282C38");
-            readonly Brush green=Artwork.Ink("#82EBBD"),amber=Artwork.Ink("#FFC28E"),violet=UI.Colors[1];
+            static Brush bg {get{return UI.Tone("#0D1016","#F6F8FC");}}
+            static Brush card {get{return UI.Tone("#181B24","#E8EEF8");}}
+            static Brush line {get{return UI.Tone("#282C38","#D4E0EE");}}
+            static Brush green {get{return UI.Tone("#82EBBD","#00603F");}}
+            static Brush amber {get{return UI.Tone("#FFC28E","#854509");}}
+            static Brush violet {get{return IslandLook.TextInk(1,UI.Day);}}
             Brush cyan {get{return host.Accent;}}
             Section active;
             bool gone,opened;
@@ -119,7 +124,7 @@ namespace Orbit {
             }
             internal void Close() {
                 if(gone) return;
-                gone=true;StopNews();CancelCitySearch();
+                gone=true;StopPainter();StopNews();CancelCitySearch();ClosePhone();
                 if(host.center==null) host.screenButton=host.dockButton=null;
                 badge.Set(false,Orbi.Mood.Ready,false);
                 var parent=shell.Parent as Canvas;
@@ -131,12 +136,17 @@ namespace Orbit {
                 if(host.checking || !IsVisible) return;
                 if(back.IsVisible) back.Focus();else if(home.IsVisible) home.Focus();else pinButton.Focus();
             }
-            internal bool HandleKey(Key key) {
-                if(NewsKey(key)) return true;
+            internal bool HandleKey(Key key,ModifierKeys modifiers=ModifierKeys.None) {
+                if((modifiers==ModifierKeys.None && NavigateThemes(key)) || NewsKey(key)) return true;
                 if(key!=Key.Escape) return false;
                 host.SettingsBack();return true;
             }
             internal bool Back() {
+                if(active==Section.Desk && DeskBack()) return true;
+                if(active==Section.Studio && StudioBack()) return true;
+                if(active==Section.Goals && GardenBack()) return true;
+                if(active==Section.Shortcuts && CancelKey()) return true;
+                if(active==Section.Phone && PhoneBack()) return true;
                 if(DismissHistory() || NewsKey(Key.Escape)) return true;
                 if(trail.Count==0) return false;
                 Page(trail.Pop(),false);FocusHeader();return true;
@@ -154,6 +164,9 @@ namespace Orbit {
                 } else {Canvas.SetLeft(chat,x);Canvas.SetTop(chat,y);}
             }
             internal void Header() {
+                title.Foreground=UI.White;
+                back.Content=UI.Icon("back",18,UI.White);
+                home.Content=UI.Icon("grid",18,UI.Grey);
                 double w=head.Width=shell.Width-22;
                 if(PreviewAvatar) w+=53;
                 else PlaceAvatar(head,w-53,0);
@@ -221,10 +234,15 @@ namespace Orbit {
                 }
                 opened=true;
                 StopNews();
-                if(choice!=Section.Updates) {zoomStory=false;newsPaused=false;}
+                if(choice!=Section.Updates) {zoomStory=false;newsPaused=false;askDownload=false;}
                 if(choice!=Section.Chat) {confirmHistory=false;storageError=null;}
                 forecast=degree=timeSample=null;
                 if(active==Section.Weather && choice!=active) CancelCitySearch();
+                if(active==Section.Phone && choice!=active) ClosePhone();
+                if(active==Section.Desk && choice!=active) LeaveDesk();
+                if(active==Section.Studio && choice!=active) ResetStudio();
+                if(active==Section.Goals && choice!=active) ResetGarden();
+                if(active==Section.Shortcuts && choice!=active) {keySlot=-1;keyHint=null;}
                 active=choice;
                 if(choice!=Section.Shield) {host.EndPreview();protectedView=null;previewOwner=null;}
                 body.Children.Clear();
@@ -248,6 +266,16 @@ namespace Orbit {
                     case Section.Shield: ShieldPage();break;
                     case Section.Player: PlayerPage();break;
                     case Section.About: AboutPage();break;
+                    case Section.Phone: PhonePage();break;
+                    case Section.Tools: ToolsPage();break;
+                    case Section.Forecast: ForecastPage();break;
+                    case Section.Startup: StartupPage();break;
+                    case Section.Studio: StudioPage();break;
+                    case Section.Desk: DeskPage();break;
+                    case Section.Goals: GardenPage();break;
+                    case Section.Game: GamePage();break;
+                    case Section.Sleep: SleepPage();break;
+                    case Section.Shortcuts: KeyPage();break;
                 }
                 if(host.center==this && host.InSettings) {
                     host.Retarget();

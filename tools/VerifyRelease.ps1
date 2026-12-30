@@ -19,8 +19,11 @@ try {
         '/r:System.Web.Extensions.dll','/r:System.Security.dll','/r:System.IO.Compression.dll',
         "/r:$fx\WPF\PresentationCore.dll","/r:$fx\WPF\WindowsBase.dll",'/resource:src\update-public.xml,Orbit.UpdateKey',
         "/resource:releases\$version.json,Orbit.Notes")
-    $sources=@('src\Transfer.cs','src\Release.cs')
-$readers=@([pscustomobject]@{Version='Atleyra'; Commit=''; Editions=@('FULL','LITE')})
+    $sources=@('src\Transfer.cs','src\Release.cs','src\Distribution.cs')
+$readers=@(
+    [pscustomobject]@{Version='Atleyra'; Commit=''; Editions=@('FULL','LITE')}
+    [pscustomobject]@{Version='2.5.0'; Commit='ceb9eb0d803a104125a696bf2dfa1d0139644ffc'; Editions=@('FULL','LITE')}
+)
 if ($Legacy) {
     # Two distinct readers shipped. The full/Lite pair was unchanged from 1.2.0 to 2.2.1.
     $readers=@(
@@ -31,7 +34,7 @@ if ($Legacy) {
 foreach ($generation in $readers) {
     $reader=$sources
     if ($generation.Commit) {
-        Write-Host "Checking the original Orbit $($generation.Version) reader."
+        Write-Host "Checking the original $($generation.Version) reader."
         $reader=foreach ($name in 'Transfer.cs','Release.cs') {
             $text=git show "$($generation.Commit):src/$name"
             if ($LASTEXITCODE -ne 0) {throw "Fetch the v$($generation.Version) commit for compatibility checks."}
@@ -45,7 +48,7 @@ foreach ($generation in $readers) {
         $file=Join-Path $base "$edition.exe"
         & "$fx\csc.exe" @refs "/define:$edition" "/out:$file" @reader tools\VerifyRelease.cs
         if($LASTEXITCODE) {throw 'Failed to build verifier'}
-        $from=if($edition -eq 'EARLY'){'1.1.0'}else{$AsVersion}
+        $from=if($edition -eq 'EARLY'){'1.1.0'}elseif (!$Legacy -and $generation.Commit){$generation.Version}else{$AsVersion}
         & $file $from $Manifest $version $base
         if($LASTEXITCODE) {throw "Update reader failed for $edition"}
     }

@@ -28,7 +28,8 @@ namespace Orbit
         readonly bool remove, update;
         readonly StackPanel page = new StackPanel();
         readonly TextBlock error = Text("", 14, "#FFADB2");
-        readonly CheckBox desktop, launch;
+        readonly CheckBox desktop, launch, atLogin;
+        readonly bool? previousLogin;
         readonly Button action;
         readonly Border frame;
         bool busy;
@@ -62,7 +63,7 @@ namespace Orbit
                             Thread.Sleep(100);
                         }
                     }
-                    return app.Run(new Setup(removing, installed, installed && Install.OnDesktop));
+                    return app.Run(new Setup(removing, installed, installed && Install.OnDesktop, removing ? null : Install.ReadStartup()));
                 }
             }
             catch (Exception ex)
@@ -73,9 +74,10 @@ namespace Orbit
             }
         }
 
-        Setup(bool removing, bool installed, bool onDesktop)
+        Setup(bool removing, bool installed, bool onDesktop, bool? registered = false)
         {
             remove = removing;
+            previousLogin = registered;
             update = installed && !removing;
             Title = remove ? "Удаление Atleyra" : "Установка Atleyra";
             FontFamily = new FontFamily("Segoe UI");
@@ -127,6 +129,8 @@ namespace Orbit
                 });
                 rows.Children.Add(desktop = Option("Создать ярлык на рабочем столе", onDesktop));
                 rows.Children.Add(launch = Option("Запустить Atleyra после установки", true));
+                if (registered.HasValue)
+                    rows.Children.Add(atLogin = Option("Запускать при входе в Windows", registered.Value));
             }
             error.Visibility = Visibility.Collapsed;
             error.Margin = new Thickness(0, 13, 0, 0);
@@ -316,6 +320,8 @@ namespace Orbit
                 frame.IsEnabled = true;
                 Cursor = Cursors.Arrow;
             }
+            bool loginFailed = !remove && atLogin != null && previousLogin != atLogin.IsChecked
+                && !Install.SetStartup(atLogin.IsChecked == true);
             bool failed = false;
             if (!remove && launch.IsChecked == true)
             {
@@ -324,21 +330,21 @@ namespace Orbit
                     using (Process.Start(new ProcessStartInfo(Install.Exe) {
                         UseShellExecute = false, WorkingDirectory = Install.Folder
                     })) { }
-                    Close();
-                    return;
+                    if (!loginFailed) { Close(); return; }
                 }
                 catch { failed = true; }
             }
-            Finish(failed);
+            Finish(failed, loginFailed);
         }
 
-        void Finish(bool launchFailed)
+        void Finish(bool launchFailed, bool loginFailed = false)
         {
             action.IsDefault = false;
             page.Children.Clear();
             Heading(remove ? "Atleyra удалена" : "Atleyra установлена",
                 remove ? "Ваши настройки сохранены на этом компьютере."
-                : launchFailed ? "Автоматический запуск не удался. Откройте Atleyra через меню «Пуск»."
+                : loginFailed ? "Откройте Атлейру через «Пуск». Изменить автозапуск не удалось. Проверьте «При запуске» в настройках островка."
+                : launchFailed ? "Откройте Atleyra через меню «Пуск»."
                 : "Откройте Atleyra через меню «Пуск». Нажмите на планету и скажите Айлби «Настрой всё под меня».");
             var done = ButtonFor("Готово", true, false, delegate { Close(); });
             done.IsDefault = true;
@@ -363,11 +369,14 @@ namespace Orbit
             if (Install.OurStartup("\"C:\\other\\Atleyra.exe\" --tray") || !Install.OurStartup("\"" + Install.Exe + "\" --tray"))
                 throw new Exception("Startup ownership");
             var install = new Setup(false, false, false);
-            if (install.desktop.IsChecked == true || install.launch.IsChecked != true) throw new Exception("Default choices");
+            if (install.desktop.IsChecked == true || install.launch.IsChecked != true || install.atLogin.IsChecked != false)
+                throw new Exception("Default choices");
+            if (new Setup(false, false, false, null).atLogin != null) throw new Exception("Another copy owns startup");
             install.Snapshot("install");
             install.Finish(false);
             install.Snapshot("ready");
-            var update = new Setup(false, true, true);
+            var update = new Setup(false, true, true, true);
+            if (update.atLogin.IsChecked != true) throw new Exception("Retain existing login choice");
             update.Snapshot("update");
             update.error.Text = Install.CloseFirst;
             update.error.Visibility = Visibility.Visible;

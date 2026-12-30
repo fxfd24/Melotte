@@ -19,7 +19,7 @@ namespace Orbit {
                 Heading("Навыки","Повторяй привычные действия. Запускай их по имени после подтверждения.");
                 var book=host.Book;
                 bool on=host.prefs.LearnSkills;
-                var top=Card(body,40,130,on?Artwork.Ink("#153035"):card);
+                var top=Card(body,40,130,on?UI.Tone("#153035","#D5ECEC"):card);
                 UI.Put(top,UI.Icon("spark",25,on?cyan:UI.Grey),17,18);
                 UI.Text(top,on?"Обучение включено":"Учиться на повторах",53,17,400,18,UI.White,true);
                 Btn(top,502,13,121,on?"Отключить":"Включить",delegate{
@@ -79,7 +79,7 @@ namespace Orbit {
                     var hint=Card(body,237,229);
                     UI.Text(hint,"Как создать первый навык",20,18,590,19,UI.White,true);
                     Paragraph(hint,21,59,594,66,"Включи обучение. Поставь громкость на 20% и запусти таймер на 25 минут. Повтори эту пару три раза. Между шагами оставляй не больше двух минут.");
-                    UI.Panel(hint,18,136,604,72,16,Artwork.Ink("#202C38"));
+                    UI.Panel(hint,18,136,604,72,16,UI.Tone("#202C38","#DBE6F4"));
                     UI.Put(hint,UI.Icon("spark",27,cyan),36,158);
                     UI.Text(hint,"Фокус на 25 минут",79,146,449,16,UI.White,true);
                     UI.Text(hint,"Громкость 20%    ·    Таймер на 25 мин",79,173,490,14,UI.Grey);

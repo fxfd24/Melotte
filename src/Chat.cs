@@ -22,17 +22,12 @@ namespace Orbit {
         Button actionToggle,sendChat,historyButton,createChat,chatWidgets,chatOptions,chatPin;
         Canvas chatHead,chatFace,modelFace;
         Button heroButton;
-        Image welcomeSky,reviewSky;
-        // A single, static illustration shares one decoded frame across both panels.
-        // The only animated face in the open panel is the one in its header.
-        static readonly Lazy<BitmapSource> skyArt = new Lazy<BitmapSource>(delegate {
-            using(var stream=Embedded.Open("ChatSky")) {
-                var image=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
-                image.Freeze();return image;
-            }
-        });
-        static Image Sky(Canvas parent,double top) {
-            var art=new Image {Source=skyArt.Value,Width=360,Height=112,IsHitTestVisible=false};
+        ChatStarlight welcomeSky,reviewSky;
+        // Both panels share the sky. Only the welcome screen plays the light cue.
+        static BitmapSource skyArt {get{return ChatStarlight.Lens;}}
+        static ChatStarlight Sky(Canvas parent,double top) {
+            var art=new ChatStarlight {Source=skyArt,Width=360,Height=112,IsHitTestVisible=false};
+            art.IsVisibleChanged+=delegate {if(!art.IsVisible) art.Run(0,false);};
             RenderOptions.SetBitmapScalingMode(art,BitmapScalingMode.HighQuality);
             return UI.Put(parent,art,0,top);
         }
@@ -49,8 +44,10 @@ namespace Orbit {
         bool replyStarted;
         Orbi.Mood ReplyExpression {get{return replyStarted?Orbi.Mood.Writing:Orbi.Mood.Planning;}}
         bool historyOpen,actionMode,following=true;
-        static readonly Brush cardGlass=Artwork.Ink("#171B25"),sideInk=Artwork.Ink("#C0C9DE"),
-            guideInk=Artwork.Ink("#D6CBFF"),chatEdge=Artwork.Ink("#606D83");
+        static Brush cardGlass {get{return UI.Tone("#171B25","#E8EEF8");}}
+        static Brush sideInk {get{return UI.Tone("#C0C9DE","#34466B");}}
+        static Brush guideInk {get{return UI.Tone("#D6CBFF","#432594");}}
+        static Brush chatEdge {get{return UI.Tone("#606D83","#7588AB");}}
 
         bool AskUser(string message,string title) {
             if(checking) return false;
@@ -81,6 +78,12 @@ namespace Orbit {
             chatArea=UI.Box(commandPage,0,63,360,365);
             welcome=UI.Box(chatArea,0,0,360,365);
             welcomeSky=Sky(welcome,0);
+            welcomeSky.IsVisibleChanged+=delegate(object sender,DependencyPropertyChangedEventArgs e) {
+                if((bool)e.NewValue && !checking && Motion && expanded && !touring && !hidden && !fullScreen && !InSettings) {
+                    ((ChatStarlight)sender).Run(Now,false);
+                    ScenePulse();
+                }
+            };
             heroButton=UI.Button(welcome,100,2,160,103,"","Показать обзор возможностей Айлби",delegate{StartTour(false);});
             welcomeTitle=UI.Text(welcome,"Чем помочь?",0,108,360,25.5,UI.White,true,TextAlignment.Center);
             heroNote=UI.Text(welcome,"",0,147,360,14.5,sideInk,false,TextAlignment.Center);
@@ -96,7 +99,7 @@ namespace Orbit {
                     following=transcript.ScrollableHeight-transcript.VerticalOffset<18;
             };
             composer=UI.Box(commandPage,0,470,360,117);
-            inputWell=UI.Panel(composer,0,0,360,117,22,Artwork.Ink("#171A23"));
+            inputWell=UI.Panel(composer,0,0,360,117,22,UI.Tone("#171A23","#F8FAFF"));
             inputWell.BorderBrush=chatEdge;inputWell.BorderThickness=new Thickness(1);
             phraseBox=UI.Put(composer,new TextBox {Width=331,Height=57,Foreground=UI.White,Background=UI.Clear,CaretBrush=Accent,
                 BorderThickness=new Thickness(0),FontSize=16,VerticalContentAlignment=VerticalAlignment.Center,MaxLength=3600,
@@ -130,7 +133,8 @@ namespace Orbit {
             modeButton=UI.Button(composer,9,66,134,41,pick,"Выбрать модель",delegate{OpenCenter(Section.Models);},UI.Soft);
             actionToggle=UI.Button(composer,148,66,99,41,"Действия","Переключить чат и работу с ПК",ToggleActions,UI.Soft);
             microphone=UI.Symbol(composer,254,66,41,"mic","Микрофон",Talk,UI.White,UI.Soft);
-            sendChat=UI.Symbol(composer,302,63,47,"send","Отправить",SendChat,UI.Dark,Accent,22);
+            sendChat=UI.Symbol(composer,302,63,47,"send","Отправить",SendChat,UI.Dark,Finish,22);
+            if(IslandLook.ColorIndex(prefs)==8) sendChat.Tag=new CornerRadius(14);
             // Status borrows space only while there is something to report.
             agentHint=UI.Text(commandPage,"",3,428,354,13,UI.Grey);
             agentHint.TextWrapping=TextWrapping.Wrap;agentHint.Height=39;
@@ -148,7 +152,8 @@ namespace Orbit {
         void UpdateChatNote() {
             bool tiny=topNote.Width<89;
             topNote.Text=speech.Recording?(tiny?"Запись":"Идёт запись"):chatGeneration!=null?(replyStarted?"Пишу…":"Думаю…"):
-                touring?"Обзор":actionMode?"Действия":shield!=null?(tiny?"Эфир":"Защита эфира"):Lite?"Atleyra Lite":tiny?"Локально":"На этом ПК";
+                touring?"Обзор":actionMode?"Действия":shield!=null?(tiny?"Эфир":"Защита эфира"):
+                chatGreetingUntil>Now && welcome.Visibility!=Visibility.Visible?"Привет!":Lite?"Atleyra Lite":tiny?"Локально":"На этом ПК";
         }
         void ChatStatus(string text) {
             bool streaming=chatGeneration!=null,recording=speech.Recording,voiceBusy=speech.Busy;
@@ -162,13 +167,13 @@ namespace Orbit {
             placeholder.Text=recording?"Говори…":actionMode?"Что сделать на компьютере?":Model.Neural(BrainKey)?"Напиши Айлби…":"Спроси или попроси настроить…";
             UpdateActionLabel();
             ShowHints();
-            actionToggle.Background=actionMode?Artwork.Ink("#40365F"):UI.Soft;
+            actionToggle.Background=actionMode?UI.Tone("#40365F","#E2DCFF"):UI.Soft;
             actionToggle.Foreground=actionMode?guideInk:UI.White;
             UI.Name(actionToggle,actionMode?"Действия включены. Вернуться в чат":"Действия. Дать поручение на ПК");
             chatPin.Background=pinned?UI.Soft:UI.Clear;
             chatPin.Content=UI.Icon("pin",18,pinned?Accent:UI.Grey);
             UI.Name(chatPin,pinned?"Открепить чат":"Закрепить чат");
-            microphone.Content=UI.Icon(recording||downloading!=null?"stop":"mic",18,recording?Artwork.Ink("#FFAA98"):UI.White);
+            microphone.Content=UI.Icon(recording||downloading!=null?"stop":"mic",18,recording?UI.Tone("#FFAA98","#AB2541"):UI.White);
             UI.Name(microphone,downloading!=null?"Отменить загрузку":recording?"Завершить запись":voiceBusy?"Отменить":
                 VoicePack.Ready?"Говорить":"Скачать голос · 61 МБ");
             if(!voiceBusy && downloading==null) ShowVoiceKey();
@@ -216,7 +221,7 @@ namespace Orbit {
                     cell.Children.Add(cap);
                 }
                 var border=new Border {CornerRadius=msg.User?new CornerRadius(17,17,5,17):new CornerRadius(4),
-                    Background=msg.User?Artwork.Ink("#30294A"):UI.Clear,MaxWidth=msg.User?319:345,
+                    Background=msg.User?UI.Tone("#30294A","#E3DCFF"):UI.Clear,MaxWidth=msg.User?319:345,
                     Padding=msg.User?new Thickness(13,9,13,10):new Thickness(1,2,2,3),
                     HorizontalAlignment=msg.User?HorizontalAlignment.Right:HorizontalAlignment.Left};
                 ReplyView answer=msg.User?null:new ReplyView(msg.Text,!msg.Complete,Accent);
@@ -280,7 +285,7 @@ namespace Orbit {
                 foreach(var d in ChatBook.History) {
                     var row=UI.Box(null,0,0,348,54);list.Children.Add(row);
                     var open=UI.Button(row,0,0,302,48,new TextBlock {Text=d.Title,Width=273,FontSize=14,Foreground=UI.White,TextTrimming=TextTrimming.CharacterEllipsis},d.Title,delegate{StartDialogue(d);},
-                        d==ChatBook.Current?Artwork.Ink("#30294A"):UI.Well,14);
+                        d==ChatBook.Current?UI.Tone("#30294A","#E3DCFF"):UI.Well,14);
                     var remove=UI.Symbol(row,309,6,36,"close","Удалить чат",delegate {
                         if(!AskUser("Удалить выбранный разговор с этого компьютера?","Удалить чат?"))return;
                         bool current=d==ChatBook.Current;
@@ -325,7 +330,7 @@ namespace Orbit {
             if(prefs.ReadFailed) return "Нет доступа к настройкам. Сохранение чатов отключено.";
             if(erase) {
                 if(!ChatBook.EraseSaved()) return "Не удалось удалить файл истории.";
-            } else if(!ChatBook.Save()) return "Проверь место на диске и доступ к папке OrbitIsland.";
+            } else if(!ChatBook.Save()) return "Проверь место на диске и доступ к папке "+Distribution.Folder+".";
             prefs.SaveChats=!erase;
             Save();return null;
         }

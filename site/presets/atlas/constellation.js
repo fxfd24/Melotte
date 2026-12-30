@@ -71,7 +71,7 @@ function constellation() {
   };
   // Individual sources only. Draw the same field on approach and while tracing.
   const grains = Array.from(
-    { length: widescreen() ? Math.min(6600, Math.round((w * h) / 155)) : 3376 },
+    { length: widescreen() ? Math.min(3950, Math.round((w * h) / 238)) : 2080 },
     (_, i) => {
       const x = hash() - 0.5,
         y = hash() - 0.5,
@@ -166,12 +166,59 @@ function constellation() {
   }
 
   // A single continuous star field. No image, vignette or fade when the pen starts.
+  // Small clumps of unresolved starlight are integrated once. Every clump
+  // then moves in its own plane. There is no background photo or crossfade
+  // between the zoom and the writing of the mark.
+  const knots = Array.from({ length: 4 }, (_, i) => {
+    const tile = document.createElement('canvas');
+    tile.width = 384; tile.height = 192;
+    const beam = tile.getContext('2d');
+    const rgb = ['49,127,239', '97,78,215', '49,105,236', '43,109,193'][i];
+    for (let k = 0; k < 24; k++) {
+      const x = 46 + hash()*292, r = 8 + hash()*43;
+      const y = 91 + 20*sin(.027*x+i) + (hash()-.5)*29;
+      const soft = beam.createRadialGradient(x,y,0,x,y,r);
+      soft.addColorStop(0, 'rgba(' + rgb + ',.115)');
+      soft.addColorStop(1, 'rgba(' + rgb + ',0)');
+      beam.fillStyle = soft;
+      beam.fillRect(x-r,y-r,2*r,2*r);
+    }
+    for (let k = 0; k < 2180; k++) {
+      const x = 24 + hash()*336;
+      const depth = hash();
+      const y = 91+20*sin(.027*x+i)+(hash()+hash()+hash()-1.5)*(55-27*depth);
+      const r = .24+hash()**6*.59;
+      beam.globalAlpha = (.09+hash()*.71)*sin(PI*x/384)**2*smooth(90,30,abs(y-96));
+      beam.fillStyle = k%21===0?'#ffdaad':k%3===0?'#aad6ff':'#708ac7';
+      beam.fillRect(x,y,r,r);
+    }
+    return tile;
+  });
+  function interstellar(u,elapsed,x0,y0,reach) {
+    const angle = -.46 + .015 * sin(elapsed*.56);
+    for(let i=0; i<11; i++) {
+      const plane = .13 + (i*7%11)/17;
+      const radius = (.48+plane*.44)*S*(.86+.73*u*plane);
+      const along = (i-5)*.241*max(W,H) / 1.5*(.58+.42*u);
+      const offset = (.034+.22*cos(i*13.82))*reach;
+      const x = mix(cx,x0,plane) + along*cos(angle) - offset*sin(angle);
+      const y = mix(cy,y0,plane) + along*sin(angle) + offset*cos(angle);
+      if(x+radius<0 || x-radius>W || y+radius<0 || y-radius>H) continue;
+      ctx.save();
+      ctx.globalAlpha = .52+.32*plane;
+      ctx.translate(x,y);
+      ctx.rotate(angle+.149*cos(i*2.67+u*.61));
+      ctx.drawImage(knots[i%4],-.5*radius,-.25*radius,radius,.5*radius);
+      ctx.restore();
+    }
+  }
   function deepField(elapsed, u, cx0, cy0, reach) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#030614';
+    ctx.fillStyle = '#02040e';
     ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'lighter';
+    interstellar(u,elapsed,cx0,cy0,reach);
     const breathing = 0.011 * elapsed;
     for (const star of grains) {
       const { x: ox, y: oy, z, lum, phase, radius, ink, halo } = star;
@@ -200,6 +247,17 @@ function constellation() {
     ctx.translate(x, y);
     ctx.rotate(-0.128);
     const a = magnitude * gain;
+    if (optics?.naturalWidth) {
+      const depth = idx === 3 || idx === 1 ? 1.12 : idx >= 5 ? .79 : .97;
+      const radius = r * 21 * depth;
+      aura(0,0,radius*1.83,tone,.33*a);
+      aura(0,0,radius*.58,tone,.46*a);
+      ctx.globalAlpha = sat(a);
+      ctx.drawImage(optics,-radius,-radius,2*radius,2*radius);
+      dot(0,0,max(.5,r*.65),'#fff',a);
+      ctx.restore();
+      return;
+    }
     aura(0, 0, r * 21, tone, 0.26 * a);
     aura(0, 0, r * 8, tone, 0.73 * a);
     aura(0, 0, r * 4.9, 2, 0.61 * a);

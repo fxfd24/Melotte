@@ -15,16 +15,47 @@ namespace Orbit {
         double nextUpdate;
         CancellationTokenSource updateCheck,updateFetch,artFetch;
         string updateStatus,prepared,newsPath;
-        bool newsBalloon;
+        bool newsBalloon,backgroundDownload;
+        double checkCostAt;
+        void AllowChecks(bool allow) {
+            prefs.AutoUpdates=allow;
+            if(!allow) {
+                prefs.AutoDownload=false;
+                if(updateCheck!=null) updateCheck.Cancel();
+                if(backgroundDownload && updateFetch!=null) updateFetch.Cancel();
+            }
+            nextUpdate=0;Save();
+        }
+        void AllowDownload(bool allow) {
+            if(Distribution.Store || prefs.ReadFailed) return;
+            prefs.AutoDownload=allow;
+            if(allow) {prefs.AutoUpdates=true;prefs.HoldDownload="";nextUpdate=0;}
+            else if(backgroundDownload && updateFetch!=null) updateFetch.Cancel();
+            Save();
+            if(allow) PrepareAutomatically();
+        }
+        void PrepareAutomatically() {
+            if(checking || updateFetch!=null || updateCheck!=null || release==null ||
+                !UpdatePolicy.CanPrepare(prefs,release.Number,prepared,Distribution.Store,Distribution.Preview)) return;
+            long size=Release.Installed?release.installer.size:release.PortableFile.size;
+            if(!UpdatePolicy.EnoughSpace(size)) {updateStatus="Мало места для фоновой загрузки";return;}
+            if(!UpdatePolicy.FreeNetwork()) {updateStatus="Жду сеть без лимита трафика";return;}
+            DownloadUpdate(release,true);
+        }
         internal void ScheduleUpdate() {
-            if(!prefs.AutoUpdates || checking) return;
+            if(Distribution.Store || Distribution.Preview || !prefs.AutoUpdates || checking) return;
+            if(backgroundDownload && updateFetch!=null && Now>=checkCostAt) {
+                checkCostAt=Now+5;
+                if(!UpdatePolicy.FreeNetwork()) updateFetch.Cancel();
+            }
             if(nextUpdate==0) nextUpdate=Now+25+new Random().Next(60);
             if(Now<nextUpdate || updateCheck!=null || updateFetch!=null) return;
             CheckUpdate(false);
         }
         async void CheckUpdate(bool manual) {
-            if(checking || updateCheck!=null || updateFetch!=null) return;
+            if(Distribution.Store || checking || updateCheck!=null || updateFetch!=null) return;
             nextUpdate=Now+6*3600;
+            bool verified=false;
             var cts=updateCheck=new CancellationTokenSource(TimeSpan.FromSeconds(60));
             updateStatus="Проверяю стабильную версию…";
             if(center!=null) center.RefreshUpdate();
@@ -36,7 +67,8 @@ namespace Orbit {
                     newsPath=prepared=null;
                 }
                 release=found.Available?found:null;
-                updateStatus=release==null?"У тебя последняя версия":"Доступна версия "+found.Number;
+                verified=true;
+                updateStatus=release==null?"У тебя последняя версия":prepared==found.Number?"Обновление готово · "+found.Number:"Доступна версия "+found.Number;
                 if(release!=null && prefs.AutoUpdates && !manual && prefs.SkipVersion!=found.Number && prefs.LastNotice!=found.Number) {
                     prefs.LastNotice=found.Number;Save();
                     if(!expanded && !hidden && !alarm && !fullScreen && !hasBanner) {
@@ -46,17 +78,19 @@ namespace Orbit {
                     Balloon("Доступен Atleyra "+found.Number,found.notes.title+"  ·  Посмотреть изменения");
                     newsBalloon=true;
                 }
-            } catch(System.Security.Cryptography.CryptographicException) {
+            } catch(OperationCanceledException) {updateStatus="Проверка остановлена.";}
+            catch(System.Security.Cryptography.CryptographicException) {
                 updateStatus="Не удалось подтвердить подпись. Файл отклонён.";
             } catch(InvalidDataException) {updateStatus="Описание выпуска повреждено. Повтори проверку позже.";}
             catch(Exception) {updateStatus="Не удалось проверить версию. Проверь интернет.";}
             finally {
                 updateCheck=null;cts.Dispose();
+                if(verified) PrepareAutomatically();
                 if(center!=null) center.RefreshUpdate();
             }
         }
         async void FetchNews(Release source) {
-            if(checking || source==null || artFetch!=null || newsPath!=null) return;
+            if(Distribution.Store || checking || source==null || artFetch!=null || newsPath!=null) return;
             var cts=artFetch=new CancellationTokenSource(TimeSpan.FromMinutes(2));
             try {
                 string path=await Task.Run(()=>source.Fetch(Release.Art,null,cts.Token),cts.Token);
@@ -70,9 +104,9 @@ namespace Orbit {
                 if(source!=release && center!=null && center.IsVisible && release!=null && newsPath==null) center.RefreshUpdate();
             }
         }
-        async void GetUpdate() {
-            if(checking || release==null || !release.Available || updateCheck!=null) return;
-            if(updateFetch!=null) {updateFetch.Cancel();return;}
+        void GetUpdate() {
+            if(Distribution.Store || checking || release==null || !release.Available || updateCheck!=null) return;
+            if(updateFetch!=null) {prefs.HoldDownload=release.Number;Save();updateFetch.Cancel();return;}
             var source=release;
             bool setup=Release.Installed;
             if(prepared==source.Number) {
@@ -99,8 +133,16 @@ namespace Orbit {
                 if(center!=null) center.RefreshUpdate();
                 return;
             }
+            DownloadUpdate(source,false);
+        }
+        // This path can prepare verified bytes only. Installation is entered
+        // exclusively from a subsequent user click in GetUpdate.
+        async void DownloadUpdate(Release source,bool automatic) {
+            if(Distribution.Store || checking || updateFetch!=null || release!=source || !source.Available || prepared==source.Number) return;
+            bool setup=Release.Installed;
             var cts=updateFetch=new CancellationTokenSource(TimeSpan.FromMinutes(10));
-            updateStatus="Скачиваю обновление…";
+            backgroundDownload=automatic;checkCostAt=Now+4;
+            updateStatus=automatic?"Загружаю в фоне…":"Скачиваю обновление…";
             if(center!=null) center.RefreshUpdate();
             try {
                 var total=setup?source.installer.size:source.PortableFile.size;
@@ -114,14 +156,19 @@ namespace Orbit {
                     using(var file=source.VerifyBinary(setup)) {}
                 },cts.Token);
                 cts.Token.ThrowIfCancellationRequested();
-                updateStatus="Подпись, SHA-256 и версия проверены";
+                if(automatic && !UpdatePolicy.CanPrepare(prefs,source.Number,prepared,Distribution.Store,Distribution.Preview)) return;
+                updateStatus=setup?"Готово. Установить сейчас?":"Проверено. Сохрани новую копию";
                 prepared=source.Number;
+                if(automatic && !expanded && !fullScreen && !hidden && !alarm && !hasBanner) {
+                    Banner("drop","Обновление готово",setup?"Открыть и установить":"Сохранить новую копию",9);
+                    bannerLink=Section.Updates;
+                }
             } catch(Exception) {updateStatus=cts.IsCancellationRequested?"Загрузка остановлена.":"Файл не загружен или не прошёл проверку.";}
-            finally {updateFetch=null;cts.Dispose();if(center!=null) center.RefreshUpdate();}
+            finally {backgroundDownload=false;updateFetch=null;cts.Dispose();if(center!=null) center.RefreshUpdate();}
         }
         sealed partial class Center {
             readonly DispatcherTimer artworkTick=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(230)};
-            bool zoomStory,newsPaused;
+            bool zoomStory,newsPaused,askDownload;
             BitmapSource[] frames;
             Image artImage;
             int artIndex,story;
@@ -146,6 +193,10 @@ namespace Orbit {
             }
             bool NewsKey(System.Windows.Input.Key key) {
                 if(active!=Section.Updates) return false;
+                if(askDownload) {
+                    if(key==System.Windows.Input.Key.Escape) {askDownload=false;Page(active,false);return true;}
+                    return false;
+                }
                 if(key==System.Windows.Input.Key.Escape && zoomStory) {zoomStory=false;Page(active,false);return true;}
                 if(key==System.Windows.Input.Key.Left || key==System.Windows.Input.Key.Right) {
                     ChangeStory(key==System.Windows.Input.Key.Left?-1:1);return true;
@@ -196,19 +247,38 @@ namespace Orbit {
                 } catch(Exception) {frames=null;}
             }
             void UpdatesPage() {
+                if(askDownload && !Distribution.Store) {
+                    Heading("Обновления",null);
+                    UI.Panel(body,0,19,640,311,24,card);
+                    UI.Put(body,UI.Icon("drop",36,cyan),26,47);
+                    UI.Text(body,"Загружать обновления заранее?",25,106,586,25,UI.White,true);
+                    Paragraph(body,25,159,586,140,
+                        "Атлейра будет проверять стабильный выпуск и загружать его с GitHub в сети без лимита. Сначала проверю подпись, версию и файл. "+
+                        (Release.Installed?"Каждую установку ты подтверждаешь отдельно.":"Для переносной версии ты сам выбираешь, куда сохранить копию.")+
+                        " Разрешение можно отозвать здесь в любой момент.",16);
+                    Btn(body,0,354,202,"Не сейчас",delegate{askDownload=false;RefreshUpdate();},false,null,44);
+                    Btn(body,213,354,295,"Разрешить автозагрузку",delegate {
+                        askDownload=false;host.AllowDownload(true);RefreshUpdate();
+                    },true,null,44);
+                    return;
+                }
                 bool newer=host.release!=null && host.release.Available;
                 var news=newer?host.release.notes:News.Installed;
                 if(storyVersion!=news.version) {storyVersion=news.version;story=0;zoomStory=false;newsPaused=false;}
                 var feature=news.highlights[story];
                 int count=news.highlights.Length;
                 if(zoomStory) {StoryFocus(feature,newer,count);return;}
-                Heading("Обновления",host.ModeLabel+"   ·   Стабильный канал   ·   Windows x64");
-                var top=Card(body,37,77,newer?Artwork.Ink("#163039"):card);
-                string state=host.updateStatus??"Проверяй обновления здесь";
+                Heading("Обновления",host.ModeLabel+"   ·   "+(Distribution.Store?"Microsoft Store":Distribution.Preview?"Пробная сборка":"Стабильный канал")+"   ·   Windows x64");
+                var top=Card(body,37,77,newer?UI.Tone("#163039","#CCF2EC"):card);
+                string state=Distribution.Store?"Обновления из Microsoft Store":host.updateStatus??"Проверяй обновления здесь";
                 updateLine=UI.Text(top,state,16,12,394,15,UI.White,true);
                 updateLine.ToolTip=state;updateLine.IsHitTestVisible=true;
-                UI.Text(top,newer?"Описание выпуска подписано разработчиком":"Установку всегда запускаешь ты",16,39,385,13,UI.Grey);
-                if(newer) {
+                UI.Text(top,Distribution.Store?"Загрузкой управляет магазин Windows":newer?"Описание выпуска подписано разработчиком":"Установку всегда запускаешь ты",16,39,385,13,UI.Grey);
+                if(Distribution.Store) {
+                    Btn(top,423,18,197,"Открыть магазин",delegate {
+                        if(!host.checking && !Distribution.OpenSystemPage(true)) host.SettingsNotice("Открой Microsoft Store и перейди в библиотеку.","Обновления");
+                    },true,null,41);
+                } else if(newer) {
                     bool ready=host.prepared==news.version;
                     string label=host.updateFetch!=null?"Остановить":ready?(Release.Installed?"Установить":"Сохранить копию"):
                         "Скачать  "+Hardware.Bytes(Release.Installed?host.release.installer.size:host.release.PortableFile.size);
@@ -239,18 +309,28 @@ namespace Orbit {
                 UI.Text(body,(story+1)+"  /  "+count,49,421,72,15,UI.White,true,TextAlignment.Center);
                 Btn(body,135,413,166,"Дальше",delegate{ChangeStory(1);});
                 UI.Panel(body,1,466,638,1,0,line);
+                if(Distribution.Store) {
+                    Paragraph(body,2,493,420,57,"Эта копия установлена через Microsoft Store. Настройки обновлений находятся в магазине.",14);
+                    Btn(body,444,483,196,"Открыть в блоге",delegate{Link(Release.Home+"blog/"+news.version+"/");});
+                    return;
+                }
+                bool auto=host.prefs.AutoDownload;
                 Btn(body,0,483,208,host.prefs.AutoUpdates?"Автопроверка вкл.":"Автопроверка выкл.",delegate{
-                    host.prefs.AutoUpdates=!host.prefs.AutoUpdates;host.Save();
-                    if(!host.prefs.AutoUpdates && host.updateCheck!=null) host.updateCheck.Cancel();
-                    host.nextUpdate=0;RefreshUpdate();
-                },false,host.prefs.AutoUpdates?cyan:UI.Grey);
-                if(newer) Btn(body,219,483,212,host.prefs.SkipVersion==news.version?"Напоминать снова":"Пропустить выпуск",delegate{
+                    host.AllowChecks(!host.prefs.AutoUpdates);RefreshUpdate();
+                },false,host.prefs.AutoUpdates?cyan:UI.Grey).IsEnabled=!host.prefs.ReadFailed;
+                Btn(body,218,483,212,auto?"Автозагрузка вкл.":"Автозагрузка выкл.",delegate {
+                    if(auto) host.AllowDownload(false);else askDownload=true;
+                    RefreshUpdate();
+                },false,auto?cyan:UI.Grey).IsEnabled=!host.prefs.ReadFailed;
+                if(newer) Btn(body,218,528,212,host.prefs.SkipVersion==news.version?"Напоминать снова":"Пропустить выпуск",delegate{
                     host.prefs.SkipVersion=host.prefs.SkipVersion==news.version?"":news.version;
+                    if(host.prefs.SkipVersion!="" && host.updateFetch!=null) host.updateFetch.Cancel();
                     host.prefs.LastNotice="";host.Save();RefreshUpdate();
                 },false,UI.Grey);
                 Btn(body,444,483,196,"Открыть в блоге",delegate{Link(Release.Home+"blog/"+news.version+"/");});
                 if(newer) Btn(body,0,530,208,"Проверить ещё раз",delegate{host.CheckUpdate(true);},false,UI.Grey,32).IsEnabled=host.updateFetch==null && host.updateCheck==null;
-                UI.Text(body,Release.Installed?"Установка для этого пользователя":"Переносная версия   ·   сохраняется отдельно",newer?220:3,537,414,13,UI.Grey);
+                if(!newer) UI.Text(body,Distribution.Preview?"В пробной сборке фоновая загрузка приостановлена":Release.Installed?
+                    "Перед установкой всегда спрошу разрешение":"Переносная версия   ·   сохраняется отдельным файлом",3,537,626,13,UI.Grey);
             }
         }
     }

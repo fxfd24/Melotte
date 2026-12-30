@@ -22,10 +22,8 @@ namespace Orbit {
                 Lite?"В Lite анимации отключены. Выбрать режим":"Учитываются эффекты Windows");
             ToggleRow(102,"Изменение громкости",prefs.ShowVolume,delegate{prefs.ShowVolume=!prefs.ShowVolume;},"Показывать изменение громкости");
             ToggleRow(148,"Название нового трека",prefs.ShowTrack,delegate{prefs.ShowTrack=!prefs.ShowTrack;},"Показывать смену трека");
-            ToggleRow(204,"Запускать вместе с Windows",autoStart,delegate {
-                if (!checking && Preferences.SetAutoStart(!autoStart)) autoStart=!autoStart;
-                else Balloon("Автозапуск","Windows не разрешила изменить автозапуск.");
-            },"Запускать при входе в Windows");
+            UI.Text(options,"Автозапуск",13,217,140,15,UI.White,true);
+            UI.Button(options,166,209,182,35,"При запуске  ›","Настроить автозапуск и приветствие",delegate {OpenCenter(Section.Startup);},UI.Soft);
             ToggleRow(250,"Скрывать в играх",prefs.FullScreen,delegate{prefs.FullScreen=!prefs.FullScreen;},
                 "Скрывать в полноэкранных играх и видео");
             UI.Panel(options,0,306,360,95,16,UI.Well);
@@ -63,8 +61,12 @@ namespace Orbit {
             Retarget();
             RefreshClock();
         }
-        void Save() {
-            if (!checking && !prefs.ReadFailed && !prefs.Save()) Balloon("Настройки","Не удалось записать настройки в LocalAppData.");
+        bool Save() {
+            if(checking) return true;
+            if(prefs.ReadFailed) return false;
+            if(prefs.Save()) return true;
+            Balloon("Настройки","Не удалось записать настройки в LocalAppData.");
+            return false;
         }
 
         readonly Shelf shelf=new Shelf();
@@ -77,10 +79,12 @@ namespace Orbit {
                 UI.Put(filePage,UI.Icon("drop",33,Accent),164,19);
                 UI.Text(filePage,"Перетащи файлы на островок",0,61,360,17,UI.White,true,TextAlignment.Center);
                 UI.Text(filePage,"Потом перетащи их отсюда в чат или папку.",0,91,360,13,UI.Grey,false,TextAlignment.Center);
-                UI.Button(filePage,95,119,170,36,"Выбрать файлы","Добавить на полку",ChooseFiles,UI.Soft);
+                UI.Button(filePage,19,119,158,36,"Выбрать файлы","Добавить на полку",ChooseFiles,UI.Soft);
+                UI.Button(filePage,184,119,157,36,"Телефон","Связать с телефоном",delegate{OpenCenter(Section.Phone);},UI.Soft).Foreground=Accent;
                 return;
             }
             UI.Text(filePage,"На полке  ·  "+shelf.Items.Count+" / 30",5,6,173,15,UI.White,true);
+            UI.Symbol(filePage,174,0,32,"device","Связать с телефоном",delegate {OpenCenter(Section.Phone);},Accent,UI.Soft);
             UI.Button(filePage,212,1,105,31,"Очистить","Убрать все с полки, сохранив оригиналы",delegate{
                 shelf.Items.Clear();RefreshFiles();
             },UI.Well);

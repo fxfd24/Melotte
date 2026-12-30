@@ -53,11 +53,11 @@ namespace Orbit {
             UI.Text(head,"Айлби",49,-1,154,19.5,UI.White,true);
             progressState=UI.Text(head,"Смотрю",50,24,189,12.5,Accent,true);
             AutomationProperties.SetLiveSetting(progressState,AutomationLiveSetting.Polite);
-            workStop=UI.Button(head,271,4,89,38,"■   Стоп","Остановить задачу",EditCommand,Artwork.Ink("#482637"));
-            workStop.Foreground=Artwork.Ink("#FFB1BE");
-            UI.Panel(working,0,60,360,60,18,Artwork.Ink("#161A26"));
-            UI.Panel(working,11,72,36,36,18,Artwork.Ink("#30294A"));
-            workSignal=UI.Put(working,UI.Icon("pulse",20,Artwork.Ink("#94DCFF")),19,80);
+            workStop=UI.Button(head,271,4,89,38,"■   Стоп","Остановить задачу",EditCommand,UI.Tone("#482637","#FCE4E7"));
+            workStop.Foreground=UI.Tone("#FFB1BE","#942D4A");
+            UI.Panel(working,0,60,360,60,18,UI.Tone("#161A26","#ECF3FF"));
+            UI.Panel(working,11,72,36,36,18,UI.Tone("#30294A","#E7DFFF"));
+            workSignal=UI.Put(working,UI.Icon("pulse",20,UI.Tone("#94DCFF","#12589D")),19,80);
             progressTitle=UI.Text(working,"",57,66,286,15,UI.White,true);
             progressCaption=UI.Text(working,"",57,92,286,12.5,UI.Grey);
             workPointer=UI.Put(working,new RingPointer(Accent){Width=360,Height=136,Opacity=0},0,0);

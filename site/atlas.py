@@ -7,12 +7,14 @@ SITE = Path(__file__).resolve().parent
 PROJECT = SITE.parent
 SOURCE = SITE / "presets" / "atlas"
 STYLE = ("map", "examples", "names", "routines", "widgets", "layout", "wide")
-SCRIPT = ("sky", "journey", "island", "assistant", "routines", "constellation", "language")
+SCRIPT = ("sky", "journey", "looks", "island", "assistant", "routines", "constellation", "language")
 CHAPTERS = {
     "atleyra": ("desktop", "player", "appearance", "tools", "compact", "release"),
     "aylbi": ("actions", "voice", "models", "offline", "routines"),
 }
-ILLUSTRATIONS = {"aylbi.png": PROJECT / "docs/aylbi-badge-23.png", "alpine.png": SITE / "static/alpine.png"}
+ILLUSTRATIONS = {"aylbi.png": PROJECT / "docs/aylbi-badge-23.png", "alpine.png": SITE / "static/alpine.png",
+                 "optics.png": PROJECT / "shared/optics.png"}
+TEXTURES = ("atleyra-galaxy.webp", "aylbi-galaxy.webp", "moons.webp", "drift.webp", "theme-strip.webp")
 
 
 def validate(atlas):
@@ -160,6 +162,7 @@ def release_version():
 def render(links=None):
     template = read(SOURCE / "atlas.html").replace("@VERSION@", release_version())
     parts = elements(links)
+    parts["THEME"] = '<a href="style/" class="try-look"></a>' if links else '<strong class="try-look"></strong>'
     parts["INSTALL"] = "".join(
         f'<template id="get-{lang}">{menu(lang, links)}</template>' for lang in ("ru", "en")
     )
@@ -178,8 +181,7 @@ def package(data):
         if not image.startswith(b"\x89PNG\r\n\x1a\n") or len(image) > 400 * 1024:
             raise ValueError("Unexpected artwork " + name)
         compiled[name] = image
-    for route in CHAPTERS:
-        name = f"{route}-galaxy.webp"
+    for name in TEXTURES:
         path = SOURCE / name
         if path.is_symlink() or not path.is_file():
             raise ValueError("Missing galaxy texture " + name)

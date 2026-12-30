@@ -41,6 +41,7 @@ namespace Orbit {
                     transcript.ScrollToVerticalOffset(item.TranslatePoint(new Point(),conversation).Y+part*item.ActualHeight);
             }));
         }
+        double chatHandleEnd;
         void LayoutChat() {
             if(chatArea==null || composer==null || map.ChatW<=0) return;
             RememberReadingPoint();
@@ -48,12 +49,18 @@ namespace Orbit {
             commandPage.Width=w;commandPage.Height=h;
             assistant.Width=Math.Max(360,w);assistant.Height=Math.Max(h,AssistantTall);
             chatHead.Width=w;
-            double spacing=Math.Min(41,(w-118)/5);
-            topNote.Width=w-50-spacing*5;UpdateChatNote();
+            int[] order=placement.Visible(IslandLayout.Chat);
+            int total=2+order.Length;
+            double spacing=Math.Min(41,(w-118)/total);
+            topNote.Width=w-50-spacing*total;UpdateChatNote();
             Canvas.SetLeft(chatFace,-8);
-            foreach(var key in new[]{chatFold,chatOptions,chatPin,createChat,historyButton}) {
-                int n=key==chatFold?1:key==chatOptions?2:key==chatPin?3:key==createChat?4:5;
-                key.Height=key.Width=spacing-2;Canvas.SetLeft(key,w+5-spacing*n);
+            Button[] header={historyButton,createChat,chatPin};
+            foreach(var key in header) UI.Show(key,false);
+            chatHandleEnd=w+5-spacing*total;
+            for(int i=0;i<total;i++) {
+                var key=i==total-1?chatFold:i==total-2?chatOptions:header[order[i]];
+                UI.Show(key,true);
+                key.Height=key.Width=spacing-2;Canvas.SetLeft(key,chatHandleEnd+spacing*i);
                 Canvas.SetTop(key,(46-key.Height)*.5);
             }
             composer.Width=inputWell.Width=w;

@@ -32,10 +32,10 @@ const story = [
       'appearance',
       'Внешний вид',
       'Настрой под себя',
-      'Выбери цвет и размер островка. Реши, где он появится и как будет реагировать на наведение мыши.',
+      'Листай 15 тем для Windows. Меняй цвет кнопок, размер и положение островка.',
       'Appearance',
       'Make it yours',
-      'Choose the island’s colour and size. Set where it appears and how it responds when you hover over it.',
+      'Browse 15 themes for Windows. Adjust the colours, size and position of your island.',
     ],
     [
       'tools',
@@ -433,6 +433,31 @@ let settleTimer = 0,
 // should complete the neighbouring step, even on a very tall viewport.
 const nearestStop = (phase) =>
   phase < 0.67 ? 0 : phase >= exitPhase - 0.01 ? LAST : max(1.5, Math.floor(phase) + 0.5);
+// A browser can scroll the underlying track to centre a control in a scaling
+// sticky panel *before* it dispatches focusin. Preserve the visible stop for
+// that short layout change. A navigation gesture always takes priority.
+let sizeAnchor = null;
+function rememberSizeAnchor() {
+  if (!fixed && !auto && !hold && abs(projection() - (step + 1.5)) < 0.15)
+    sizeAnchor = { top: scrollY, until: performance.now() + 1250 };
+}
+function cancelSizeAnchor() { sizeAnchor = null; }
+function keepSizeAnchor() {
+  if (!sizeAnchor) return;
+  if (performance.now() > sizeAnchor.until || auto || hold || touching || prefs.hidden ||
+      !prefs.contains(document.activeElement)) return cancelSizeAnchor();
+  if (abs(scrollY - sizeAnchor.top) < h * 0.2) return;
+  clearTimeout(settleTimer);
+  window.scrollTo({ top: sizeAnchor.top, behavior: 'instant' });
+}
+window.addEventListener('scroll', keepSizeAnchor, { passive: true });
+q('.appearance').addEventListener('focusin', keepSizeAnchor);
+window.addEventListener('wheel', cancelSizeAnchor, { passive: true, capture: true });
+window.addEventListener('touchstart', cancelSizeAnchor, { passive: true, capture: true });
+window.addEventListener('resize', cancelSizeAnchor);
+window.addEventListener('pointerdown', (e) => {
+  if (!prefs.contains(e.target)) cancelSizeAnchor();
+}, true);
 function rememberGesture() {
   if (gestureStart !== null || fixed || hold || paused || scrollY > scrollRange() + 2) return;
   // In Chromium a passive wheel event may already expose the new scrollY.
@@ -490,6 +515,7 @@ function interrupt() {
   }
 }
 function flyTo(y, duration, future = false, focus = null, goal = null) {
+  cancelSizeAnchor();
   clearTimeout(settleTimer);
   gestureStart = null;
   focusAtEnd = null;
@@ -613,7 +639,7 @@ q('.enroute').addEventListener(
   'touchstart',
   (e) => {
     touch =
-      e.touches.length === 1 && !e.target.closest('input[type="range"]')
+      e.touches.length === 1 && !e.target.closest('input[type="range"],.prefs-reel')
         ? [e.touches[0].clientX, e.touches[0].clientY]
         : null;
   },
@@ -633,6 +659,7 @@ q('.enroute').addEventListener(
   { passive: true }
 );
 window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') cancelSizeAnchor();
   if (q('dialog').open || (e.target.matches?.('input[type="range"]') && e.key !== 'Escape')) return;
   if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(e.key)) interrupt();
   if (e.key === 'Escape') jump(0);

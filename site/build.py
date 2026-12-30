@@ -194,10 +194,19 @@ def blog(posts, team):
         if product_name(version) == "Orbit":
             story += ('<p class="archive-note">Архив выпуска. Теперь островок называется Atleyra, а помощник — Айлби. '
                       '<a class="underline" href="../2.3.0/">Как перейти на новую версию</a></p>')
+        related_links = {
+            "themes-26.png": ('../../style/#v2-212000-11001-0123-0173-012-012', "Примерить «Сияние» в браузере"),
+            "paint-26.png": ('../../style/#v3-102000-00000-0123-0123-012-012-01413327001937', "Открыть пример своего фона"),
+            "phone-26.png": (f'{GIT}/blob/v2.6.0/phone/README.md', "Как соединить телефон и компьютер"),
+        } if version == "2.6.0" else {}
         for feature in post["highlights"]:
+            link = ""
+            if feature["media"] in related_links:
+                destination, label = related_links[feature["media"]]
+                link = f'<p><a class="underline" href="{destination}">{label} ↗</a></p>'
             story += f'''<section class="feature" id="{Path(feature["media"]).stem}"><div class="post-image"><a href="../../assets/{feature["media"]}" aria-label="Увеличить изображение">{picture(feature, "../../")}</a></div>
             <div><h2>{escape(feature["title"])}</h2><p>{escape(feature["body"])}</p>
-            <blockquote>{escape(feature["example"])}</blockquote>
+            <blockquote>{escape(feature["example"])}</blockquote>{link}
             {team.section_credit(version, Path(feature["media"]).stem, multiple)}</div></section>'''
         if post["fixes"]:
             story += '<section class="fixes"><h2>Ещё в этом выпуске</h2><ul>' + "".join(
@@ -302,8 +311,15 @@ def build():
                 continue
             if path.suffix in {".png", ".gif", ".webp", ".svg", ".js", ".css"}:
                 shutil.copyfile(path, ASSETS / path.name)
+    for sky_id in range(15):
+        artwork = ROOT / "themes" / f"sky-{sky_id}.jpg"
+        shutil.copyfile(artwork, ASSETS / artwork.name)
+    shutil.copyfile(ROOT / "themes/mark.js", ASSETS / "mark.js")
+    shutil.copyfile(ROOT / "site/presets/atlas/looks.js", ASSETS / "looks.js")
     galaxy.package(OUT)
     homepage(posts)
+    (OUT / "style").mkdir(exist_ok=True)
+    shutil.copyfile(ROOT / "site" / "style.html", OUT / "style" / "index.html")
     ubuntu()
     blog(posts, team)
     developers(team)

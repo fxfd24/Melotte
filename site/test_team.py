@@ -150,6 +150,13 @@ class AuthorTest(unittest.TestCase):
 
     def test_internal_fragments(self):
         pages = {p.resolve(): Document(p) for p in OUT.rglob("*.html")}
+        # In the editor these two release links are serialized looks,
+        # not element IDs. Also exercise both in tools/test-style.mjs.
+        looks = {
+            "v2-212000-11001-0123-0173-012-012",
+            "v3-102000-00000-0123-0123-012-012-01413327001937",
+        }
+        seen_looks = set()
         for path, doc in pages.items():
             for href in doc.links:
                 target = urlsplit(href)
@@ -159,7 +166,13 @@ class AuthorTest(unittest.TestCase):
                 if page.is_dir():
                     page /= "index.html"
                 self.assertIn(page, pages, (path, href))
+                if page == (OUT / "style/index.html").resolve() and target.fragment in looks:
+                    self.assertEqual(path, (OUT / "blog/2.6.0/index.html").resolve())
+                    self.assertFalse(target.query)
+                    seen_looks.add(target.fragment)
+                    continue
                 self.assertIn(unquote(target.fragment), pages[page].ids, (path, href))
+        self.assertEqual(seen_looks, looks)
 
     def test_offline_handoff(self):
         with zipfile.ZipFile(OUT / PATH / "melotte-guides.zip") as kit:

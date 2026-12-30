@@ -40,12 +40,17 @@ namespace Orbit {
             HwndSource.FromHwnd(hwnd).AddHook(HandleMessage);
             hotKey=RegisterHotKey(hwnd,99,0x4003,0x4F); // MOD_NOREPEAT, Ctrl+Alt+O
             voiceKey=RegisterHotKey(hwnd,100,0x4003,0x20);
+            ApplyKeys();
             ShowVoiceKey();
             hint.Text=hotKey?"Ctrl + Alt + O    ·    Открыть Атлейру":"Сочетание Ctrl + Alt + O занято";
         }
         IntPtr HandleMessage(IntPtr handle,int msg,IntPtr wp,IntPtr lp,ref bool handled) {
+            // WM_POWERBROADCAST / PBT_APMRESUMESUSPEND. Ignore unattended wakes.
+            if(msg==0x218 && wp.ToInt64()==7 && started && !checking) QueueReturn(Now);
             if (msg==0x06 && (wp.ToInt64()&65535)!=0 && lp!=IntPtr.Zero && lp!=hwnd) previousApp=lp;
-            if(msg==0x312 && wp.ToInt32()==102 && shield!=null) {
+            if(msg==0x312 && wp.ToInt32()>=110 && wp.ToInt32()<110+ShortcutPages.Length) {
+                handled=true;ShowToolKey(wp.ToInt32()-110);
+            } else if(msg==0x312 && wp.ToInt32()==102 && shield!=null) {
                 handled=true;CoverShield();
             } else if (msg==0x312 && wp.ToInt32()==101 && flight!=null) {
                 handled=true;EditCommand();
@@ -97,13 +102,16 @@ namespace Orbit {
             trayIcon=Drawing.Icon.ExtractAssociatedIcon(Forms.Application.ExecutablePath);
             tray=new Forms.NotifyIcon {Icon=trayIcon,Text=hotKey?"Atleyra  ·  Ctrl + Alt + O":"Atleyra"};
             tray.MouseClick+=delegate(object sender,Forms.MouseEventArgs e) {if (e.Button==Forms.MouseButtons.Left) BringBack();};
-            tray.BalloonTipClicked+=delegate{if(newsBalloon) OpenCenter(Section.Updates);else BringBack();};
+            tray.BalloonTipClicked+=delegate{if(newsBalloon) OpenCenter(Section.Updates);else if(deskBalloon) OpenCenter(Section.Desk);else BringBack();};
             menu=new Forms.ContextMenuStrip();
             menu.Opening+=delegate{menuOpen=true;};
             menu.Closed+=delegate{menuOpen=false;};
             menu.Items.Add("Чат с Айлби",null,delegate{OpenAssistant(false);});
-            menu.Items.Add("Виджеты",null,delegate{BringBack();Switch(lastPage);});
+            menu.Items.Add("Плеер и таймер",null,delegate{BringBack();Switch(lastPage);});
             menu.Items.Add("Защита эфира",null,delegate{OpenCenter(Section.Shield);});
+            menu.Items.Add("Телефон",null,delegate{OpenCenter(Section.Phone);});
+            menu.Items.Add("Продолжить позже",null,delegate{OpenCenter(Section.Desk);});
+            menu.Items.Add("Виджеты",null,delegate{OpenCenter(Section.Tools);});
             menu.Items.Add("Внешний вид",null,delegate{OpenCenter(Section.Appearance);});
             menu.Items.Add("Модели и навыки",null,delegate{OpenCenter(Section.Models);});
             menu.Items.Add("Режим работы",null,delegate{OpenCenter(Section.Performance);});
@@ -128,10 +136,11 @@ namespace Orbit {
             tray.Visible=true;
         }
         void Balloon(string title,string text) {
-            newsBalloon=false;
+            newsBalloon=false;deskBalloon=false;
             if (tray!=null) tray.ShowBalloonTip(4500,title,text,Forms.ToolTipIcon.Info);
         }
         void DisposeNative() {
+            FreeKeys();
             if (hotKey) UnregisterHotKey(hwnd,99);
             if (voiceKey) UnregisterHotKey(hwnd,100);
             if (tray!=null) {tray.Visible=false;tray.Dispose();}

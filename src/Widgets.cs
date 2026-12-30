@@ -11,9 +11,31 @@ using System.Collections.Generic;
 
 namespace Orbit {
     static class UI {
-        public static readonly Brush Clear=Brushes.Transparent, White=Artwork.Ink("#F6F8FD"),
-            Grey=Artwork.Ink("#ABB1BF"), Dim=Artwork.Ink("#8992A5"), Dark=Artwork.Ink("#09131A"),
-            Well=Artwork.Ink("#181A20"), Soft=Artwork.Ink("#252831");
+        // Only one main island lives on this UI dispatcher. Rebuild selects
+        // semantic paints once. Previews may use the opposite palette explicitly.
+        public static readonly Brush Clear=Brushes.Transparent;
+        internal static readonly Brush Paper=Artwork.Ink("#F6F8FD"),Carbon=Artwork.Ink("#09131A");
+        static readonly Brush grey=Artwork.Ink("#C2CADA"),dim=Artwork.Ink("#98A4BC"),well=Artwork.Ink("#181A20"),soft=Artwork.Ink("#252831");
+        static readonly Brush navy=Artwork.Ink("#101C36"),slate=Artwork.Ink("#314366"),stone=Artwork.Ink("#475673");
+        static readonly Brush snow=Artwork.Ink("#EDFFFFFF"),mist=Artwork.Ink("#D9E3F5");
+        internal static bool Day {get;set;}
+        internal static Brush MainInk(bool day) {return day?navy:Paper;}
+        internal static Brush Secondary(bool day) {return day?slate:grey;}
+        internal static Brush Surface(bool day) {return day?snow:well;}
+        internal static Brush Key(bool day) {return day?mist:soft;}
+        public static Brush White {get{return MainInk(Day);}}
+        public static Brush Grey {get{return Secondary(Day);}}
+        public static Brush Dim {get{return Day?stone:dim;}}
+        public static Brush Dark {get{return Day?Brushes.White:Carbon;}}
+        public static Brush Well {get{return Surface(Day);}}
+        public static Brush Soft {get{return Key(Day);}}
+        static readonly Dictionary<string,Brush> paintCache=new Dictionary<string,Brush>();
+        internal static Brush Tone(string night,string day) {
+            string key=Day?day:night;
+            Brush value;
+            if(!paintCache.TryGetValue(key,out value)) paintCache[key]=value=Artwork.Ink(key);
+            return value;
+        }
         public static readonly Brush[] Colors={Artwork.Ink("#72E6EB"),Artwork.Ink("#BEA7FF"),
             Artwork.Ink("#8AE7AE"),Artwork.Ink("#FFB57C")};
         public static T Put<T>(Canvas parent,T item,double x,double y) where T:FrameworkElement {
@@ -47,6 +69,12 @@ namespace Orbit {
         }
 
         static readonly Dictionary<string,string> Paths=new Dictionary<string,string> {
+            {"device","M8 2 H16 Q19 2 19 5 V19 Q19 22 16 22 H8 Q5 22 5 19 V5 Q5 2 8 2 M10 18.5 H14"},
+            {"scan","M3 9 V4 H8 M16 4 H21 V9 M21 15 V20 H16 M8 20 H3 V15 M3 12 H21"},
+            {"leaf","M5 19 L15 9 M8 16 C1 5 15 5 21 3 C20 15 19 21 8 16"},
+            {"game","M8 7 H16 C20 6 23 19 20 20 Q18 21 15 17 H9 Q6 21 4 20 C1 19 4 6 8 7 M7 12 H11 M9 10 V14 M15 13 H15.5 M17 11 H17.5"},
+            {"key","M10 15 A6 6 0 1 1 13 12 L21 4 M17 8 L20 11 M14 11 L16 13"},
+            {"moon","M20.5 15 A9 9 0 0 1 9 3.5 A9 9 0 1 0 20.5 15"},
             {"grid","M4,3 H9 V9 H3 V4 Q3,3 4,3 M15,3 H20 Q21,3 21,4 V9 H15 Z M3,15 H9 V21 H4 Q3,21 3,20 Z M15,15 H21 V20 Q21,21 20,21 H15 Z"},
             {"send","M12 20 V4 M5 11 L12 4 19 11"},
             {"more","M4,12 h1 M11.5,12 h1 M19,12 h1"},
@@ -148,7 +176,7 @@ namespace Orbit {
             view.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
             view.PanningMode=PanningMode.VerticalOnly;
         }
-        static readonly ControlTemplate BtnTemplate=(ControlTemplate)XamlReader.Parse(
+        const string TemplateMarkup=
             @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
               xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>
               <Grid x:Name='baseGrid' RenderTransformOrigin='0.5,0.5'>
@@ -162,9 +190,11 @@ namespace Orbit {
                 <Setter TargetName='baseGrid' Property='RenderTransform'><Setter.Value><ScaleTransform ScaleX='0.96' ScaleY='0.96'/></Setter.Value></Setter></Trigger>
                 <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='hit' Property='BorderBrush' Value='#BBFFFFFF'/></Trigger>
                 <Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='0.38'/></Trigger>
-              </ControlTemplate.Triggers></ControlTemplate>");
+              </ControlTemplate.Triggers></ControlTemplate>";
+        static readonly ControlTemplate BtnTemplate=(ControlTemplate)XamlReader.Parse(TemplateMarkup);
+        static readonly ControlTemplate DayTemplate=(ControlTemplate)XamlReader.Parse(TemplateMarkup.Replace("#19FFFFFF","#160A2155").Replace("#BBFFFFFF","#1A3176"));
         public static Button Button(Canvas parent,double x,double y,double w,double h,object child,string hint,Action act,Brush bg=null,double radius=28) {
-            var b=new Button {Template=BtnTemplate, Width=w, Height=h, Content=child, Cursor=Cursors.Hand,
+            var b=new Button {Template=Day?DayTemplate:BtnTemplate, Width=w, Height=h, Content=child, Cursor=Cursors.Hand,
                 Background=bg??Clear, Tag=new CornerRadius(Math.Min(h/2,radius)),
                 Foreground=White, FontSize=13,FontWeight=FontWeights.SemiBold,FocusVisualStyle=null};
             Name(b,hint);
@@ -195,7 +225,7 @@ namespace Orbit {
         protected override void OnRender(DrawingContext dc) {
             double x=5+(Width-10)*value, r=IsMouseOver||IsMouseCaptured||IsKeyboardFocused?3.5:2.5;
             dc.DrawRectangle(Brushes.Transparent,null,new Rect(0,0,Width,Height));
-            dc.DrawRoundedRectangle(UI.Soft,null,new Rect(5,13-r,Width-10,2*r),r,r);
+            dc.DrawRoundedRectangle(UI.Tone("#806982A3","#657285A4"),null,new Rect(5,13-r,Width-10,2*r),r,r);
             dc.DrawRoundedRectangle(Fill,null,new Rect(5,13-r,x-5,2*r),r,r);
             if (IsEnabled) dc.DrawEllipse(UI.White,null,new Point(x,13),r+2,r+2);
         }

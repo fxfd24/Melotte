@@ -47,6 +47,39 @@ namespace Orbit
         static bool Same(string a, string b) { return String.Equals(a, b, StringComparison.OrdinalIgnoreCase); }
         public static bool Removing { get { return Same(Source, Remover); } }
         public static bool OurStartup(string command) { return Same(command, "\"" + Exe + "\" --tray"); }
+        static bool? Registration(object entry)
+        {
+            if (entry == null) return false;
+            return OurStartup(entry as string) ? (bool?)true : null;
+        }
+        public static bool? ReadStartup()
+        {
+            try
+            {
+                using (var key = Registry.CurrentUser.OpenSubKey(RunKey))
+                    return Registration(key == null ? null : key.GetValue("OrbitIsland"));
+            }
+            catch (Exception) { return null; }
+        }
+        // Only invoked for a changed checkbox after installation succeeded.
+        public static bool SetStartup(bool enabled)
+        {
+            try
+            {
+                string command = "\"" + Exe + "\" --tray";
+                if (enabled && (command.Length > 260 || !File.Exists(Exe))) return false;
+                using (var key = Registry.CurrentUser.CreateSubKey(RunKey))
+                {
+                    bool? current = Registration(key.GetValue("OrbitIsland"));
+                    if (!current.HasValue) return false;
+                    if (current == enabled) return true;
+                    if (enabled) key.SetValue("OrbitIsland", command);
+                    else key.DeleteValue("OrbitIsland", false);
+                }
+                return ReadStartup() == enabled;
+            }
+            catch (Exception) { return false; }
+        }
         public static bool OnDesktop { get { return OwnLink(DesktopLink) || (LegacyLocation && OwnLink(OldDesktop)); } }
         public static bool Installed
         {

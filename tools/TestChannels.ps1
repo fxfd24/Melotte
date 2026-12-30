@@ -11,7 +11,7 @@ try {
     foreach ($name in 'src','tools','releases','packages') {
         $null=New-Item -ItemType Directory -Path (Join-Path $sandbox $name)
     }
-    foreach ($file in 'src/Transfer.cs','src/Release.cs','tools/VerifyRelease.cs','tools/VerifyRelease.ps1',"releases/$version.json",'VERSION') {
+    foreach ($file in 'src/Transfer.cs','src/Release.cs','src/Distribution.cs','tools/VerifyRelease.cs','tools/VerifyRelease.ps1',"releases/$version.json",'VERSION') {
         Copy-Item -LiteralPath $file -Destination (Join-Path $sandbox $file)
     }
     $folder=Join-Path $sandbox 'packages'
