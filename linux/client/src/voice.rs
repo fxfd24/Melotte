@@ -257,6 +257,50 @@ unsafe fn append(words: &mut Vec<String>, ptr: *const c_char) -> Result<()> {
 mod tests {
     use super::*;
     #[test]
+    #[ignore = "only via tests/voice.sh with a private PulseAudio null sink"]
+    fn silent_monitor() {
+        let home = std::env::var("ORBIT_TEST_HOME").unwrap();
+        assert_eq!(std::env::var("HOME").unwrap(), home);
+        assert_eq!(
+            std::env::var("PULSE_SERVER").unwrap(),
+            format!("unix:{home}/no-audio")
+        );
+        assert_eq!(
+            std::env::var("PULSE_SOURCE").as_deref(),
+            Ok("silent.monitor")
+        );
+        for abort in [false, true] {
+            let finish = Cancel::default();
+            let cancel = Cancel::default();
+            let stop = if abort {
+                cancel.clone()
+            } else {
+                finish.clone()
+            };
+            let (send, receive) = mpsc::channel();
+            let worker = std::thread::spawn(move || capture(&finish, &cancel, &send));
+            assert!(matches!(
+                receive.recv_timeout(Duration::from_secs(3)),
+                Ok(Event::Listening)
+            ));
+            // A new PulseAudio null sink primes for up to two seconds.
+            std::thread::sleep(Duration::from_millis(if abort { 100 } else { 3200 }));
+            let start = Instant::now();
+            stop.stop();
+            let result = worker.join().unwrap();
+            assert!(start.elapsed() < Duration::from_secs(2));
+            if abort {
+                assert_eq!(result.unwrap_err(), STOP);
+            } else {
+                let samples = result.unwrap();
+                assert!((RATE / 4..LIMIT).contains(&samples.len()));
+                assert_eq!(samples.len() % 2, 0);
+                assert!(samples.iter().all(|&b| b == 0));
+            }
+        }
+    }
+
+    #[test]
     fn stop_before_record_and_text_only() {
         let end = Cancel::default();
         end.stop();

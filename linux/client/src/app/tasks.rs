@@ -94,6 +94,7 @@ impl App {
     }
     pub(super) fn execute(&mut self, plan: LocalPlan) {
         let mut done = Vec::new();
+        let mut announced = false;
         if self.page == Page::Chat && self.center.is_none() {
             self.draft("");
         }
@@ -148,18 +149,24 @@ impl App {
             if let Command::Step(step) = cmd
                 && plan.learn
             {
-                self.observe(step);
+                announced |= self.observe(step);
             }
         }
         self.update_counters();
-        self.toast(format!("Готово. {}", done.join(" · ")));
+        if !announced {
+            self.toast(format!("Готово. {}", done.join(" · ")));
+        }
     }
     pub(super) fn request_task(&mut self, goal: &str) {
         if self.busy() || self.review.is_some() {
             return;
         }
         if Shortcut::parse(goal).is_none() && !catalog::neural(self.key()) {
-            self.toast(if self.lite(){"В Lite доступны короткие команды Linux. Для сложной задачи нужен обычный режим и локальная модель."}else{"Выбери локальную модель для работы в окне. Или попроси одно действие, например «Открой калькулятор»."});
+            self.toast(if self.lite() {
+                "В Lite доступны короткие команды Linux. Для сложной задачи нужен обычный режим и локальная модель."
+            } else {
+                "Выбери локальную модель для работы в окне. Или попроси одно действие, например «Открой калькулятор»."
+            });
             return;
         }
         match flight::Selector::new(&self.paths, &self.desktop, goal, self.key()) {
@@ -199,6 +206,7 @@ impl App {
             }
             Ok(f) => {
                 self.flight = Some(f);
+                self.task_mood = Mood::Looking;
                 self.draft("");
                 self.status = "Выполняю задачу. Остановить можно кнопкой «Стоп».".into();
                 let escape = self.desktop.escape(true);
@@ -206,6 +214,7 @@ impl App {
                     self.toast("Esc доступен только в Atleyra. Используй кнопку «Стоп».");
                 }
                 self.sync_chat();
+                self.place(false);
                 self.dispatch.schedule(&self.tick, 15);
             }
         }
@@ -232,13 +241,25 @@ impl App {
             Err(_) => None,
         }) {
             match event {
-                flight::Event::Status(text) => self.status = text,
+                flight::Event::Status(text) => {
+                    self.clear_glass();
+                    self.task_mood = Mood::Looking;
+                    self.status = text;
+                }
+                flight::Event::Waiting => {
+                    self.clear_glass();
+                    self.task_mood = Mood::Waiting;
+                    self.status = "Жду изменения окна…".into();
+                }
                 flight::Event::Point(window, target, label) => {
+                    self.task_mood = Mood::Acting;
                     self.status = label;
                     self.point(window, target);
                 }
                 flight::Event::Suggest(lines, schema) => {
                     self.clear_glass();
+                    self.task_mood = Mood::Planning;
+                    self.status = "Обдумываю следующий шаг…".into();
                     self.hardware.refresh(&self.packages);
                     let key = self.key().to_string();
                     if let Err(e) = self.brain.start(
@@ -262,20 +283,32 @@ impl App {
                     self.focus(true);
                 }
                 flight::Event::Finish(result) => {
+                    use flight::Outcome;
                     self.dismiss();
                     self.flight = None;
+                    self.place(false);
                     self.desktop.escape(false);
                     if self.brain.busy() {
                         self.brain.stop();
                     }
                     self.clear_glass();
                     self.status.clear();
-                    if result.is_err() && self.talk().get_draft().is_empty() {
+                    if matches!(result, Err(_) | Ok(Outcome::Clarify(_)))
+                        && self.talk().get_draft().is_empty()
+                    {
                         self.draft(&self.task_goal.clone());
                     }
                     self.task_goal.clear();
                     // No observations or task status are inserted into the dialogue model.
-                    self.toast(result.unwrap_or_else(str::to_string));
+                    match result {
+                        Ok(Outcome::Action(text)) => {
+                            self.done_until = self.now + 1500;
+                            self.toast(text);
+                        }
+                        Ok(Outcome::Model(text)) => self.toast(format!("Ответ модели · {text}")),
+                        Ok(Outcome::Clarify(text)) => self.toast(text),
+                        Err(error) => self.toast(error),
+                    }
                 }
             }
             self.sync_chat();
@@ -287,6 +320,7 @@ impl App {
         }
     }
     fn point(&mut self, window: Area, target: Area) {
+        self.clear_glass();
         if !self.desktop.composited || self.desktop.xwayland {
             return;
         }
@@ -315,9 +349,13 @@ impl App {
         g.set_point_y((target.top - area.top) as f32 / scale);
         g.set_box_w(target.width as f32 / scale);
         g.set_box_h(target.height as f32 / scale);
+        if let Some(bounds) = self.bounds {
+            let p = bounds.outer;
+            g.set_start_x((p.left - area.left + 35) as f32 / scale);
+            g.set_start_y((p.top - area.top + 27) as f32 / scale);
+        }
         g.set_ink(self.host().get_accent());
-        g.set_motion(self.animate());
-        g.set_show_target(true);
+        g.set_motion(self.orbi_motion());
         if g.show().is_err() {
             return;
         }
@@ -327,11 +365,31 @@ impl App {
             radius: 0,
             logical: (0, 0),
         };
-        if self.desktop.apply(g.window(), p, true).is_err() {
-            let _ = g.hide();
+        let weak = g.as_weak();
+        let dispatch = self.dispatch.clone();
+        let _ = slint::spawn_local(async move {
+            if let Some(view) = weak.upgrade()
+                && view.window().winit_window().await.is_ok()
+                && let Ok(id) = desktop::id(view.window())
+            {
+                dispatch.queue(Signal::PointerReady(id, p));
+            }
+        });
+        self.glass = Some(g);
+    }
+    pub(super) fn map_glass(&mut self, id: u32, p: Placement) {
+        // A step can finish or be cancelled while the native window is
+        // pending. Never make a late pointer visible over a subsequent step.
+        let Some(g) = &self.glass else {
+            return;
+        };
+        if desktop::id(g.window()).ok() != Some(id) {
             return;
         }
-        self.clear_glass();
-        self.glass = Some(g);
+        if self.desktop.apply(g.window(), p, true).is_err() {
+            self.clear_glass();
+        } else {
+            g.set_show_target(true);
+        }
     }
 }

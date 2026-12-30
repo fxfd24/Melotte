@@ -4,22 +4,29 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$PWD/target/packages"
 mkdir -p "$out"
-version=$(tr -d '\r\n' < ../VERSION)
-export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
-test -n "$SOURCE_DATE_EPOCH"
+version=$(python3 -c 'import tomllib; print(tomllib.load(open("client/Cargo.toml","rb"))["package"]["version"])')
+root_version=$(tr -d '\r\n' < ../VERSION)
+materials=..
+if [[ "$version" != "$root_version" ]]; then
+    [[ "$root_version" == 2.2.1 && "$version" == 2.3.0 ]] || { echo 'Version mismatch' >&2; exit 1; }
+    materials=compat/2.3.0
+fi
+if [[ -z "${SOURCE_DATE_EPOCH:-}" ]]; then
+    SOURCE_DATE_EPOCH=$(git log -1 --format=%ct 2>/dev/null || stat -c %Y client/Cargo.toml)
+fi
+export SOURCE_DATE_EPOCH
+[[ "$SOURCE_DATE_EPOCH" =~ ^[0-9]+$ ]]
 python3 tests/notices.py "$out/Atleyra-Linux-Notices.txt"
+tests/build-pair.sh
 for variant in full lite; do
     suffix=''
-    flags=()
     label='Atleyra'
     if [[ $variant == lite ]]; then
         suffix=-Lite
-        flags=(--features lite)
         label='Atleyra Lite'
     fi
-    cargo build --locked --release -p atleyra-linux "${flags[@]}"
     bin="Atleyra-Linux${suffix}-x86_64"
-    install -m755 target/release/atleyra-linux "$out/$bin"
+    install -m755 "target/test/Atleyra$suffix" "$out/$bin"
     test "$("$out/$bin" --version)" = "$label $version · Linux x86_64"
     python3 - "$out/$bin" "$version" "$variant" <<'PY'
 from pathlib import Path
@@ -34,7 +41,7 @@ PY
     mkdir -p "$stage"
     install -m755 "$out/$bin" "$stage/Atleyra$suffix"
     install -m644 "$out/Atleyra-Linux-Notices.txt" "$stage/NOTICES.txt"
-    install -m644 ../THIRD_PARTY.md "$stage/THIRD_PARTY.md"
+    install -m644 "$materials/THIRD_PARTY.md" "$stage/THIRD_PARTY.md"
     sed "s/@EXE@/Atleyra$suffix/g" docs/START.txt > "$stage/README.txt"
     chmod 644 "$stage/README.txt"
     tar -C "$stage" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \

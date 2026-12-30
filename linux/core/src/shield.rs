@@ -4,7 +4,7 @@ use crate::layout::Area;
 use regex::Regex;
 use std::sync::LazyLock;
 pub const LOST: &str = "Источник изменился. Выбери окно заново.";
-pub const EMPTY: &str = "Текст не обнаружен. Кадр скрыт. Проверь источник и языки OCR.";
+pub const EMPTY: &str = "Текст не обнаружен. Проверь источник и языки OCR.";
 pub const SLOW: &str = "Кадр устарел. Изображение скрыто.";
 static SENSITIVE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(concat!(

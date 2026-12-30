@@ -51,7 +51,7 @@ export default class AtleyraNotices extends Extension {
             } catch {
                 // App stopped, socket full or permission revoked. Never log the payload.
             } finally {
-                socket?.close(null);
+                socket?.close();
             }
         }
     }

@@ -93,18 +93,17 @@ impl Selector {
                     Some(Shortcut::Switch(name)) => Some(name.as_str()),
                     _ => None,
                 };
-                let title = filter
-                    .or_else(|| {
-                        message
-                            .as_ref()
-                            .map(|m| m.program.as_str())
-                            .filter(|s| !s.is_empty())
-                    })
-                    .unwrap_or(goal);
+                let requested = filter.or_else(|| {
+                    message
+                        .as_ref()
+                        .map(|m| m.program.as_str())
+                        .filter(|s| !s.is_empty())
+                });
+                let title = requested.unwrap_or(goal);
                 let mut choices = target::list(d, false, false)?
                     .into_iter()
                     .filter(|t| {
-                        filter.is_none()
+                        requested.is_none()
                             || apps::score(&t.app, title) > 0
                             || apps::score(&t.title, title) > 0
                     })
@@ -171,24 +170,38 @@ impl Selector {
                     Card {
                         title: "Выполнить команду?".into(),
                         text: format!("{}\n{}\n{}", t.label(), action.preview(), note),
-                        confirm: "Выполнить".into(),
+                        confirm: match action {
+                            Shortcut::Type(_) => "Ввести текст",
+                            Shortcut::Switch(_) => "Перейти в окно",
+                            Shortcut::Minimize => "Свернуть",
+                            Shortcut::Maximize => "Развернуть",
+                            Shortcut::Restore => "Восстановить",
+                            Shortcut::NewTab => "Открыть вкладку",
+                            Shortcut::NextTab | Shortcut::PreviousTab => "Сменить вкладку",
+                            Shortcut::Back => "Перейти назад",
+                            Shortcut::Forward => "Перейти вперёд",
+                            _ => return Err(CHANGED),
+                        }
+                        .into(),
                     }
                 } else {
                     let scope = if let Some(m) = &self.message {
                         format!(
-                            "Найду единственную строку «{}» и подготовлю текст «{}» в пустом поле сообщения. Отправка требует отдельного решения.",
+                            "Айлби проверит доступные поля окна и адресата «{}» без передачи данных модели. В пустом поле подготовит текст «{}». Отправка требует отдельного решения.",
                             m.recipient, m.payload
                         )
                     } else {
-                        "Можно ждать, прокручивать и предлагать один шаг. Ввод, нажатие и распознавание изображения потребуют отдельных решений.".into()
+                        format!(
+                            "{} увидит подписи и значения доступных полей этого окна. Можно ждать, прокручивать и предлагать один шаг. Ввод, нажатие и распознавание изображения потребуют отдельных решений.",
+                            catalog::brain_name(&self.brain),
+                        )
                     };
                     Card {
                         title: "Разрешить доступ к окну?".into(),
                         text: format!(
-                            "{}\n\nЗадача «{}»\n\n{} увидит подписи и значения доступных полей этого окна. {}\n\nРазрешение действует до конца этой задачи, максимум 18 шагов.",
+                            "{}\n\nЗадача «{}»\n\n{}\n\nРазрешение действует до конца этой задачи, максимум 18 шагов.",
                             t.label(),
                             self.goal,
-                            catalog::brain_name(&self.brain),
                             scope
                         ),
                         confirm: if self.message.is_some() {
@@ -252,10 +265,18 @@ impl Prepared {
 }
 pub enum Event {
     Status(String),
+    Waiting,
     Point(Area, Area, String),
     Review(u64, Card),
     Suggest(Vec<Line>, Value),
-    Finish(Result<String>),
+    Finish(Result<Outcome>),
+}
+/// Only Action reports an observed local effect. A planner reply cannot
+/// confirm success, and a clarification always needs a new user request.
+pub enum Outcome {
+    Action(String),
+    Model(String),
+    Clarify(String),
 }
 enum Reply {
     Approve(u64),
@@ -358,7 +379,12 @@ impl Worker {
                     "{target}\n\n{}\n\nПроверь действие и текст. Приложение может передать данные дальше.",
                     op.label()
                 ),
-                confirm: "Выполнить".into(),
+                confirm: match op {
+                    Op::Click(_) => "Нажать",
+                    Op::Type(..) => "Ввести текст",
+                    _ => return Err(CHANGED),
+                }
+                .into(),
             },
         };
         self.seq += 1;
@@ -368,18 +394,20 @@ impl Worker {
             _ => Err(CHANGED),
         }
     }
-    fn run(&mut self, mut task: Prepared) -> Result<String> {
+    fn run(&mut self, mut task: Prepared) -> Result<Outcome> {
         self.cancel.check()?;
         match &task.choice {
             Choice::Open(app) => {
                 app.launch()?;
-                return Ok(
-                    "Запрос на запуск передан. Для работы в окне выбери его отдельно.".into(),
-                );
+                return Ok(if task.simple.is_some() {
+                    Outcome::Action("Запрос на запуск передан.".into())
+                } else {
+                    Outcome::Clarify("Запрос на запуск передан. Когда окно откроется, запусти задание снова и выбери его.".into())
+                });
             }
             Choice::Web(q) => {
                 apps::search(q)?;
-                return Ok("Запрос передан браузеру.".into());
+                return Ok(Outcome::Action("Запрос передан браузеру.".into()));
             }
             _ => {}
         }
@@ -395,7 +423,8 @@ impl Worker {
         if let Some(s) = &task.simple
             && !matches!(s, Shortcut::Type(_))
         {
-            return apps::window_action(&mut guard, s, &self.own, &self.cancel).map(str::to_string);
+            return apps::window_action(&mut guard, s, &self.own, &self.cancel)
+                .map(|result| Outcome::Action(result.into()));
         }
         self.emit(Event::Status("Сверяю окно и доступные поля…".into()))?;
         apps::activate(&mut guard, &self.own, &self.cancel)?;
@@ -426,14 +455,20 @@ impl Worker {
                 self.plan(&mut guard, &permit, &scene)?
             };
             match &op {
-                Op::Ask(s) => return Ok(format!("Нужно уточнение. {s}\nВведи задание заново.")),
-                Op::Done(s) => return Ok(s.clone()),
+                Op::Ask(s) => {
+                    return Ok(Outcome::Clarify(format!(
+                        "Нужно уточнение. {s}\nДополни задание в поле."
+                    )));
+                }
+                Op::Done(s) if permit.message.is_some() => return Ok(Outcome::Action(s.clone())),
+                Op::Done(s) => return Ok(Outcome::Model(s.clone())),
                 Op::Wait => {
                     waits += 1;
                     if waits > 3 {
                         return Err(permit::REPEAT);
                     }
                     permit.consume(&op, &scene, false)?;
+                    self.emit(Event::Waiting)?;
                     self.delay(400)?;
                     continue;
                 }
@@ -479,7 +514,12 @@ impl Worker {
                         s.at(&field.key)
                             .is_some_and(|c| c.edit() && c.value.is_empty())
                     });
-                return Ok(if cleared{"Кнопка отправки нажата один раз. Поле очистилось. Проверь результат в приложении."}else{"Попытка отправки выполнена один раз. Результат неясен, проверь приложение. Повтора не будет."}.into());
+                return Ok(Outcome::Action(if cleared {
+                    "Кнопка отправки нажата один раз. Поле очистилось. Проверь результат в приложении."
+                } else {
+                    "Попытка отправки выполнена один раз. Результат неясен, проверь приложение. Повтора не будет."
+                }
+                .into()));
             }
             if let Op::Select(_) = op
                 && let Some(message) = &permit.message
@@ -510,7 +550,9 @@ impl Worker {
                     return Err(permit::DRAFT);
                 }
                 if simple {
-                    return Ok("Текст сверен в поле. Ничего не отправлял.".into());
+                    return Ok(Outcome::Action(
+                        "Текст сверен в поле. Ничего не отправлял.".into(),
+                    ));
                 }
             }
         }

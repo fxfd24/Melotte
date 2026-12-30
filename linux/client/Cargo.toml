@@ -7,7 +7,9 @@ publish = false
 [dependencies]
 atleyra-core = {path = "../core"}
 slint = {version = "=1.15.1", default-features = false, features = ["std", "backend-winit-x11", "renderer-femtovg", "accessibility", "compat-1-2", "unstable-winit-030", "raw-window-handle-06"]}
-x11rb = {version = "0.13", features = ["shape", "randr", "composite", "xfixes", "res", "extra-traits"]}
+# Slint 1.15 parses StyledText without this flag but the renderer skips it.
+i-slint-core = {version = "=1.15.1", default-features = false, features = ["experimental-rich-text"]}
+x11rb = {version = "0.13", features = ["shape", "randr", "composite", "xfixes", "res", "extra-traits", "xkb"]}
 x11-clipboard = "0.9"
 raw-window-handle = "0.6"
 chrono = {version = "0.4", default-features = false, features = ["clock"]}

@@ -394,6 +394,7 @@ dependencies = [
  "chrono",
  "flate2",
  "fontdue",
+ "i-slint-core",
  "image",
  "ksni",
  "libloading",

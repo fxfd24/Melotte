@@ -82,12 +82,13 @@ fn main() -> Result<()> {
     let Some(instance) = Instance::claim(&paths)? else {
         return Ok(());
     };
+    let compact = has("--tray");
     let mut builder = EventLoop::with_user_event();
     builder.with_x11();
     slint::BackendSelector::new()
         .backend_name("winit".into())
         .with_winit_event_loop_builder(builder)
-        .with_winit_window_attributes_hook(|a| {
+        .with_winit_window_attributes_hook(move |a| {
             let a = a
                 .with_transparent(true)
                 .with_resizable(false)
@@ -96,6 +97,11 @@ fn main() -> Result<()> {
                 NativeKind::Pointer => a
                     .with_active(false)
                     .with_override_redirect(true)
+                    // Keep the new window away from the pointer until the
+                    // empty XShape input region is in place.
+                    .with_position(slint::winit_030::winit::dpi::PhysicalPosition::new(
+                        -16_384, -16_384,
+                    ))
                     .with_x11_window_type(vec![WindowType::Tooltip]),
                 NativeKind::Output => a
                     .with_resizable(true)
@@ -103,16 +109,11 @@ fn main() -> Result<()> {
                 NativeKind::Center => {
                     a.with_inner_size(slint::winit_030::winit::dpi::LogicalSize::new(890, 656))
                 }
-                NativeKind::Island => {
-                    a.with_inner_size(slint::winit_030::winit::dpi::LogicalSize::new(394, 604))
-                }
+                NativeKind::Island => a
+                    .with_active(!compact)
+                    .with_inner_size(slint::winit_030::winit::dpi::LogicalSize::new(394, 604)),
             }
         })
         .select()?;
-    app::run(
-        paths,
-        instance,
-        has("--tray"),
-        update::LITE || has("--lite"),
-    )
+    app::run(paths, instance, compact, update::LITE || has("--lite"))
 }

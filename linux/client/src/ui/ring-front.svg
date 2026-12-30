@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-70 -50 140 100" width="140" height="100">
+  <defs>
+    <linearGradient id="ring">
+      <stop stop-color="#6eceff"/><stop offset=".25" stop-color="#eaffff"/><stop offset=".63" stop-color="#74ffff"/><stop offset="1" stop-color="#b697ff"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-15)" fill="none">
+    <path d="M-64 0A64 14 0 0 0 64 0" stroke="#301b9c" stroke-opacity=".4" stroke-width="7"/>
+    <path d="M-64 0A64 14 0 0 0 64 0" stroke="url(#ring)" stroke-width="3.5"/>
+    <circle cx="-54" cy="7.5" r="2.6" fill="white"/>
+  </g>
+</svg>

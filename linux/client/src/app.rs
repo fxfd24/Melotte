@@ -81,6 +81,7 @@ struct App {
     tick: Timer,
     start: Instant,
     last_second: u64,
+    done_until: u64,
     now: u64,
     paths: Paths,
     instance: Instance,
@@ -100,6 +101,7 @@ struct App {
     obscured: bool,
     system_motion: bool,
     grabbed: Option<i32>,
+    pressed_at: Option<(i32, i32)>,
     hover_at: Option<u64>,
     hover_lock: bool,
     hovering: bool,
@@ -124,6 +126,7 @@ struct App {
     token: i32,
     keys: ReviewKeys,
     flight: Option<flight::Flight>,
+    task_mood: Mood,
     task_goal: String,
     preview: Option<capture::Preview>,
     timer: Counter,
@@ -145,7 +148,6 @@ struct App {
     banner: Option<widgets::Banner>,
     notices: Option<notices::Notices>,
     weather: weather::Weather,
-    city_chat: bool,
     job: Option<Transfer>,
     releases: packages::Updates,
     section: Section,
@@ -196,6 +198,7 @@ impl App {
             start: Instant::now(),
             now: 0,
             last_second: u64::MAX,
+            done_until: 0,
             paths,
             instance,
             vault,
@@ -214,6 +217,7 @@ impl App {
             obscured: false,
             system_motion: settings::motion(),
             grabbed: None,
+            pressed_at: None,
             hover_at: None,
             hover_lock: false,
             hovering: false,
@@ -238,6 +242,7 @@ impl App {
             token: 0,
             keys: ReviewKeys::default(),
             flight: None,
+            task_mood: Mood::Looking,
             task_goal: String::new(),
             preview: None,
             timer,
@@ -259,7 +264,6 @@ impl App {
             banner: None,
             notices: None,
             weather: weather::Weather::default(),
-            city_chat: false,
             job: None,
             releases: packages::Updates::default(),
             section: Section::Models,
@@ -289,6 +293,9 @@ impl App {
     fn animate(&self) -> bool {
         self.settings().motion && self.system_motion && !self.lite()
     }
+    fn orbi_motion(&self) -> bool {
+        self.animate() && self.settings().face
+    }
     fn key(&self) -> &str {
         let key = self.settings().brain.as_str();
         if self.lite() && catalog::neural(key) {
@@ -308,7 +315,10 @@ impl App {
         }
     }
     fn busy(&self) -> bool {
-        self.voice.is_some() || self.generation.is_some() || self.flight.is_some()
+        self.voice.is_some()
+            || self.generation.is_some()
+            || self.flight.is_some()
+            || self.weather.searching(weather::Search::Chat)
     }
     fn talk(&self) -> Talk<'_> {
         self.ui.global::<Talk>()

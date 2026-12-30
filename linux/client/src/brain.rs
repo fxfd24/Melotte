@@ -57,6 +57,10 @@ impl Server {
         }
         let model_path = model.check(root, &job.cancel)?;
         let folder = runtime::llama(root, gpu, &job.cancel)?;
+        Self::spawn(job, model_path, folder, gpu)
+    }
+
+    fn spawn(job: &Job, model_path: PathBuf, folder: TempDir, gpu: bool) -> Result<Self> {
         let mut secret = [0; 32];
         SystemRandom::new()
             .fill(&mut secret)
@@ -470,6 +474,50 @@ mod tests {
             mode: Mode::Chat,
             cancel: Cancel::default(),
         }
+    }
+    #[test]
+    #[ignore = "private network namespace, Python and verified CPU runtime. See tests/engines.sh"]
+    fn llama_protocol() {
+        let parent_net = std::env::var("ORBIT_PARENT_NET").unwrap();
+        assert_ne!(
+            std::fs::read_link("/proc/self/ns/net").unwrap(),
+            Path::new(&parent_net)
+        );
+        let dir = PathBuf::from(std::env::var_os("ORBIT_ENGINE_FIXTURES").unwrap());
+        let mut job = job();
+        job.key = "fixture".into();
+        let folder = runtime::llama(&dir, false, &job.cancel).unwrap();
+        let model = folder.path().join("test.gguf");
+        let generator = Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/model.py");
+        assert!(
+            Command::new("/usr/bin/python3")
+                .arg(generator)
+                .arg(&model)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let mut server = Server::spawn(&job, model.clone(), folder, false).unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let http = local_client().unwrap();
+            tokio::time::timeout(Duration::from_secs(30), server.ready(&http))
+                .await
+                .unwrap()
+                .unwrap();
+            let mut active = Some(server);
+            for question in ["текущий вопрос", "другой вопрос"] {
+                job.messages[1] = Line::new("user", question);
+                let result = answer(&mut active, &dir, &job, |_| {}).await;
+                assert_eq!(result.as_deref(), Ok("x"));
+            }
+            job.cancel.stop();
+            assert_eq!(answer(&mut active, &dir, &job, |_| {}).await, Err(STOP));
+        });
+        assert!(!model.exists());
     }
     #[test]
     fn require_local_tag_before_sending_prompts() {

@@ -7,8 +7,15 @@ fn main() {
     println!("cargo:rerun-if-changed=../../VERSION");
     let version = env!("CARGO_PKG_VERSION");
     let expected = fs::read_to_string("../../VERSION").expect("root VERSION");
-    assert_eq!(version, expected.trim(), "update linux/client/Cargo.toml");
-    let input = format!("../../releases/{version}.json");
+    // linux/first-window still ships Windows 2.2.1. Use the unmodified
+    // Atleyra resources only for this known pair, never for a future mismatch.
+    let root = match (expected.trim(), version) {
+        (current, package) if current == package => "../..",
+        ("2.2.1", "2.3.0") => "../compat/2.3.0",
+        _ => panic!("update linux/client/Cargo.toml"),
+    };
+    let input = format!("{root}/releases/{version}.json");
+    println!("cargo:rustc-env=ATLEYRA_NOTES={input}");
     println!("cargo:rerun-if-changed={input}");
     let notes: serde_json::Value =
         serde_json::from_slice(&fs::read(input).expect("release notes")).expect("release JSON");
@@ -27,12 +34,12 @@ fn main() {
         );
         let suffix = if media.ends_with(".gif") { ".png" } else { "" };
         let file = format!("{media}{suffix}");
-        let path = PathBuf::from("../../docs").join(&file);
+        let path = PathBuf::from(root).join("docs").join(&file);
         println!("cargo:rerun-if-changed={}", path.display());
         let meta = fs::symlink_metadata(&path).expect("missing PNG for release card");
         assert!(meta.is_file() && meta.len() > 0);
         art.push_str(&format!(
-            "include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../docs/{file}\")) as &[u8],\n"
+            "include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/{root}/docs/{file}\")) as &[u8],\n"
         ));
     }
     art.push(']');
