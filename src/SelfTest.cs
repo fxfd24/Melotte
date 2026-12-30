@@ -143,6 +143,13 @@ namespace Orbit {
             Assert(!small.Fits(Model.Find("Qwen3.5-4B")) && small.Fits(Model.All[0]),"Small machine");
             var hw=new Hardware {GPU="NVIDIA GeForce RTX 4060",VRam=8,Ram=32,FreeRam=16,FreeDisk=48,Threads=20,Vulkan=true};
             hw.Recommend();Assert(hw.Recommended=="Qwen3.5-4B" && hw.OnGPU(Model.Find(hw.Recommended)),"GPU fit");
+            var compact=new Hardware {Ram=8,FreeRam=4,Threads=6};
+            Assert(ModelStore.ChooseForActions(hw,m=>false,m=>true).key=="Qwen3.5-4B" &&
+                ModelStore.ChooseForActions(compact,m=>false,m=>true).key=="Qwen3.5-2B" &&
+                ModelStore.ChooseForActions(hw,m=>m.key=="Qwen3.5-2B",m=>true).key=="Qwen3.5-2B" &&
+                ModelStore.ChooseForActions(hw,m=>false,m=>false)==null &&
+                ModelStore.ChooseForActions(small,m=>true,m=>true)==null,
+                "Choose tested action models only within budget, prefer an existing compatible download");
             modelStore=new ModelStore(hw,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test-models"));
             Assert(!Book.Items.Any() && prefs.LearnSkills,"Skills enabled on a fresh profile");
             Assert(!Skill.Safe("open:shell") && !Skill.Safe("volume:900") && !Skill.Safe("timer:2|open:calc") && !Skill.Safe("Telegram"),"Reject unsafe skills");

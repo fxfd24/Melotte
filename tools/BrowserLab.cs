@@ -148,18 +148,27 @@ media.onpause=()=>{ctl.textContent='Play';statusLine.textContent='Paused '+press
             // tab has its own player. Neither user data nor the network is used.
             string another="Открой "+destination+" и включи музыку";
             grant=new WindowPermit(app,another,false);trail.Clear();
+            // A new task starts with a new observation, not the final frame
+            // of the previous grant (the browser may still animate the tab).
+            var prior=page;
+            page=Until(app,token,s=>s.Controls.Any(c=>c.Tab && c.Name==destination && !c.Selected));
+            Console.WriteLine("Browser: new task, same context={0}",prior.Context==page.Context);
             foreach(var tab in page.Controls.Where(c=>c.Tab && c.Name.Contains(tag)))
-                Console.WriteLine("Fixture tab {0} selected={1} selectable={2}",tab.Name,tab.Selected,tab.Selectable);
+                Console.WriteLine("Fixture tab {0} selected={1} selectable={2} stable={3}",tab.Name,tab.Selected,tab.Selectable,
+                    prior.Controls.Any(c=>c.Signature==tab.Signature && c.ParentKey==tab.ParentKey));
             var select=Decide(page,grant,trail);
             if(select.Op!=Operation.Click || !select.Item.Tab || select.Item.Name!=destination || select.Review(another,grant))
                 throw new Exception("Expected a verified tab selection");
             DesktopActions.Act(select,false,another,token,grant);
             grant.Record(select);trail.Add(select.Trace);
-            page=Until(app,token,s=>s.Title.StartsWith(destination) && s.Controls.Any(c=>c.Name=="Воспроизведение"));
+            Console.WriteLine("Browser: activated the requested tab");
+            page=Until(app,token,s=>s.Title.StartsWith(destination) && s.Controls.Any(c=>c.Tab && c.Selected && c.Name==destination)
+                && s.Controls.Any(c=>c.Name=="Воспроизведение"));
             play=Decide(page,grant,trail);
             if(play.Op!=Operation.Click || play.Item.Name!="Воспроизведение" || play.Review(another,grant))
                 throw new Exception("Wrong playback target after tab change");
             DesktopActions.Act(play,false,another,token,grant);
+            Console.WriteLine("Browser: invoked the second player");
             grant.Record(play);trail.Add(play.Trace);
             page=Until(app,token,s=>s.Controls.Any(c=>c.Name=="Pause") && s.Controls.Any(c=>c.Name=="Playing 1"));
             if(!Decide(page,grant,trail).Observed) throw new Exception("Second tab not verified");

@@ -17,18 +17,18 @@ namespace Orbit {
                 ".\n\nИсточник весов   ·   "+model.id+"\nЛицензия модели   ·   "+model.license+
                 "\n\nПроверь условия на странице модели, особенно для работы или публикаций. После загрузки Atleyra проверит SHA-256 каждого файла.";
         }
-        void BeginChatDownload(Model model,string prompt) {
+        void BeginChatDownload(Model model,string prompt,bool forTask=false) {
             if(modelDownload!=null) {AssistantStatus("Загрузка уже идёт. Открой каталог, чтобы приостановить её.");return;}
-            Say(DownloadTerms(model)+(prompt.Length>0?" Если чат останется открытым, вернусь к твоему вопросу.":""),
+            Say(DownloadTerms(model)+(forTask?" Загрузка не даёт доступа к окнам.":prompt.Length>0?" Если чат останется открытым, вернусь к твоему вопросу.":""),
                 Pick("Скачать и выбрать",delegate {
                     if(checking || modelDownload!=null || Lite || !Models.Space(model) || !Models.Machine.Fits(model)) {
                         AssistantStatus("Проверь режим работы, доступную память и место на диске.");return;
                     }
-                    GetModel(model,prompt);
-                }),ResourceButton("Условия и источник модели","https://huggingface.co/"+model.id+"/tree/"+model.sha),
-                SectionButton("Другие модели",Section.Models));
+                    GetModel(model,prompt,forTask);
+                },proposedDraft:forTask?prompt:null),ResourceButton("Условия и источник модели","https://huggingface.co/"+model.id+"/tree/"+model.sha),
+                forTask?Pick("Не сейчас",delegate {AssistantStatus("Загрузка отменена.");}):SectionButton("Другие модели",Section.Models));
         }
-        async void GetModel(Model model,string question=null) {
+        async void GetModel(Model model,string question=null,bool forTask=false) {
             if(checking || modelDownload!=null || Lite) return;
             var store=Models;
             var cts=modelDownload=new CancellationTokenSource();
@@ -37,6 +37,7 @@ namespace Orbit {
             modelStatus="Готовлю загрузку…";
             if(center!=null) center.RefreshModels();
             var owner=ChatBook.Current;
+            string originalBrain=BrainKey;
             if(question!=null) {
                 Say("Скачиваю "+model.name+". Можно свернуть чат. Если прервёшь загрузку, продолжишь позже с того же места.",
                     Pick("Пауза",delegate{if(modelDownload==cts) cts.Cancel();},true),SectionButton("Каталог",Section.Models));
@@ -59,14 +60,22 @@ namespace Orbit {
             catch(Exception){modelStatus=cts.IsCancellationRequested?"Загрузка на паузе. Её можно продолжить.":"Не удалось скачать модель. Проверь интернет и свободное место.";}
             finally {modelDownload=null;loadingModel=null;cts.Dispose();}
             bool same=request==turn && owner==ChatBook.Current && !Lite && chatGeneration==null && ai==null && !speech.Busy && !historyOpen;
+            if(forTask) same=same && originalBrain==BrainKey && !actionMode && !touring &&
+                (phraseBox.Text.Length==0 || phraseBox.Text.Trim()==question);
             if(question!=null && same) {
-                if(installed) {
+                if(installed && forTask) {
+                    SelectBrain(model.key,true);
+                    modelStatus="Выбрана "+model.name;
+                    Say("Модель готова. Перенести задачу в «Действия» для проверки?",
+                        Pick("Подготовить задачу",delegate {PrepareTask(question);},proposedDraft:question),
+                        Pick("Не сейчас",delegate {AssistantStatus("Задача не запущена.");}));
+                } else if(installed) {
                     SelectBrain(model.key,true);
                     modelStatus="Выбрана "+model.name;
                     if(question.Length>0 && expanded && page==Page.Agent && commandPage.IsVisible) Reply(question);
                     else Say("Готово. Для общения выбрана "+model.name+".",question.Length==0?new Choice[0]:
                         new[]{Pick("Ответить на мой вопрос",delegate{Reply(question);})});
-                } else Say(modelStatus,ChatModelButton(model,question),SectionButton("Каталог",Section.Models));
+                } else Say(modelStatus,ChatModelButton(model,question,forTask),SectionButton("Каталог",Section.Models));
             }
             if(center!=null) center.RefreshModels();
             if(installed && (center==null || !center.IsVisible) && (!expanded || page!=Page.Agent || !same))

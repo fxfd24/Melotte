@@ -48,6 +48,19 @@ namespace Orbit {
         public bool Space(Model model) {
             return Machine.FreeDisk*Hardware.GiB>Missing(model)+200*1024*1024;
         }
+        // Action selection has different latency and accuracy requirements
+        // from chat. Prefer a tested local option without a second download.
+        public Model ForActions() {
+            return ChooseForActions(Machine,Ready,Space);
+        }
+        internal static Model ChooseForActions(Hardware machine,Func<Model,bool> ready,Func<Model,bool> space) {
+            var tested=new[]{"Qwen3.5-4B","Qwen3.5-2B"}.Select(Model.Find).Where(m=>m!=null).ToArray();
+            var gpu=tested.Where(m=>machine.OnGPU(m) && m.Need+.5<=machine.VRam);
+            var cpu=tested.Where(m=>machine.OnCPU(m) && machine.FreeRam>=m.Need+.75 &&
+                (machine.Threads>=12 || m.key=="Qwen3.5-2B"));
+            var usable=gpu.Concat(cpu).Distinct().ToArray();
+            return usable.FirstOrDefault(ready)??usable.FirstOrDefault(space);
+        }
         public void Delete(Model model) {
             foreach(var file in model.files) {
                 var path=Local(model,file);

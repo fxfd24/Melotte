@@ -64,6 +64,29 @@ namespace Orbit {
             Assert(touring && flight==null && choices.Count==0 && !actionMode,"Explicit tour is local");
             phraseBox.Text="Другой вопрос";Assert(!touring && !tourTimer.IsEnabled,"Typing ends a requested tour");
             NewChat();
+            prefs.Brain="mini";
+            const string playerGoal="Включи музыку в этом окне";
+            Request(playerGoal);
+            Assert(!actionMode && flight==null && modelDownload==null && localAction==null,"A model offer never grants access");
+            if(!Lite) {
+                AnswerChoice("да");
+                Assert(choices.Count==3 && choices[0].Label.Contains("4B") && modelDownload==null && !actionMode && BrainKey=="mini",
+                    "Offer a tested model directly, never treat a conversational yes as download consent");
+                Snapshot("action-model");
+                var download=choices.First();phraseBox.Text="другой черновик";
+                Choose(download);
+                Assert(choices.Contains(download) && phraseBox.Text=="другой черновик","Keep a newer draft before model selection");
+                phraseBox.Clear();Choose(download);
+                Assert(choices[0].Label=="Скачать и выбрать" && ChatBook.Current.Messages.Last().Text.Contains("SHA-256") &&
+                    modelDownload==null && !actionMode,"Show the source, license and separate download prompt");
+                Choose(choices.Last());
+                Assert(choices.Count==0 && BrainKey=="mini" && !actionMode && modelDownload==null && flight==null,
+                    "Declining a model offer leaves no pending task");
+                NewChat();Request(playerGoal);Choose(choices[1]);
+                Assert(InSettings && phraseBox.Text==playerGoal,"Manual model browsing preserves the task");
+                SettingsBack();
+                Assert(IsChat && !actionMode && phraseBox.Text==playerGoal,"Returning from the catalog cannot run the task");
+            } else Assert(choices.All(c=>!c.Label.Contains("4B")),"No model download in Lite");
             const string sample="Найди чат с Нико и отправь ей «Таймер на 10 минут»";
             foreach(var local in new[]{"mini","rules"}) {
                 prefs.Brain=local;
@@ -92,7 +115,7 @@ namespace Orbit {
                 Assert(IsChat && !actionMode && phraseBox.Text=="другой вопрос" && choices.Count==0 && flight==null,
                     "Changing model in the island cancels previous action offers");
                 prefs.Brain="Qwen3.5-4B";
-                foreach(var goal in new[]{"Открой Полярную Музыку в Nimbus","Включи музыку в браузере",
+                foreach(var goal in new[]{"Открой Полярную Музыку в Nimbus","Включи музыку в браузере","Включи музыку",
                     "Включи музыку в этом окне","Открой Радио и включи воспроизведение"}) {
                     NewChat();Request(goal);
                     Assert(choices.Count==2 && choices[0].Label=="Подготовить задачу" && !actionMode &&
