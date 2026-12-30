@@ -8,7 +8,7 @@ using System.Windows;
 
 namespace Orbit {
     // Pure next-action measurements with a real local model. No windows or input.
-    static class ActionMatrix {
+    static partial class ActionMatrix {
         sealed class Reporter : IProgress<string> {
             public void Report(string text) {
                 if(text.StartsWith("Запускаю") || text.StartsWith("Видеокарта недоступна")) Console.WriteLine(text);
@@ -163,7 +163,7 @@ namespace Orbit {
         }
         public static int Main(string[] args) {
             try {
-                if(args.Length<1 || args.Length>3 || args.Length==3 && args[2]!="challenge") throw new InvalidDataException("Specify a catalog model, optional model folder and optional challenge.");
+                if(args.Length<1 || args.Length>3 || args.Length==3 && args[2]!="challenge" && args[2]!="walk") throw new InvalidDataException("Specify a catalog model, optional model folder and challenge or walk.");
                 string key=args[0];
                 var model=Model.Find(key);
                 if(model==null) throw new InvalidDataException("Unknown local model.");
@@ -172,7 +172,8 @@ namespace Orbit {
                 if(!store.Ready(model) || !store.Machine.Fits(model)) throw new InvalidDataException("Model unavailable.");
                 using(var source=new CancellationTokenSource(TimeSpan.FromMinutes(30)))
                 using(var brain=new LocalBrain(store)) {
-                    if(args.Length==3) Challenge(brain,key,source.Token);
+                    if(args.Length==3 && args[2]=="walk") Walk(brain,key,source.Token);
+                    else if(args.Length==3) Challenge(brain,key,source.Token);
                     else Exercise(brain,key,source.Token);
                 }
                 return 0;

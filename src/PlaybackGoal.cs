@@ -18,11 +18,11 @@ namespace Orbit {
             @"(?:открой|включи|запусти|начни|возобнови|продолжи|поставь|приостанови|откройте|open|play|pause) .*\b(?:музык[ауе]|плеер\w*|воспроизведение|паузу|аудио|видео|music|player|playback)\b");
         static readonly Regex Local=new Regex(Prefix+@"(?:открой|покажи|запусти|включи) (?:наш |мини )?(?:музыку|плеер)(?: "+Brand.App+@")?(?: пожалуйста)?$");
         static readonly Regex Unsupported=new Regex(@"\b(?:и|но|не|без|потом|затем|после|если|когда|или|удал\w*|отправ\w*|куп\w*|скача\w*|установ\w*|оплат\w*|разреш\w*|введи|нажми|and|or|if|not|then|delete|pay|allow|install|send|buy)\b");
-        const string OnlyWindow=@"^(?:(?:этом|текущем|открытом|активном|этом открытом|the|this|current) )?(?:браузере|окне|плеере|приложении|вкладке|сайте|странице|browser|window|tab|player)$";
+        const string OnlyWindow=@"^(?:(?:этом|этой|текущем|текущей|открытом|открытой|активном|активной|этом открытом|the|this|current) )?(?:браузере|окне|плеере|приложении|вкладке|сайте|странице|browser|window|tab|player)$";
         public readonly bool Play;
         readonly string page,place;
         public bool InPlace { get {return page=="" && (place=="" || Regex.IsMatch(place,OnlyWindow));} }
-        public bool UseForeground {get{return page=="" && (place=="" || Regex.IsMatch(place,@"^(?:этом|этой|текущем|текущей|this|current) ") && InPlace);}}
+        public bool UseForeground {get{return page=="" && (place=="" || Regex.IsMatch(place,@"^(?:этом|этой|текущем|текущей|активном|активной|this|current) ") && InPlace);}}
         public string Button {get{return Play?"Воспроизвести":"Пауза";}}
         PlaybackGoal(bool play,string page,string place) {Play=play;this.page=page;this.place=place;}
         public static bool WindowRequest(string task) {

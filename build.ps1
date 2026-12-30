@@ -1,5 +1,5 @@
 param([switch]$Check, [switch]$TestWindow, [switch]$Gallery, [switch]$WindowLab, [Alias("IncludeArchive")][switch]$FullGallery, [string]$ReplayModel,
-    [string]$MeasureModel, [string]$ModelRoot, [switch]$Challenge)
+    [string]$MeasureModel, [string]$ModelRoot, [switch]$Challenge, [switch]$Walk)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $framework = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319'
@@ -35,7 +35,8 @@ $refs += @('/win32manifest:build\app.manifest','/resource:models\orbit-mini.bin,
     '/resource:build\Atleyra-News.zip,Orbit.Art','/resource:shared\chat-sky.png,Orbit.ChatSky',
     '/resource:models\catalog.json,Orbit.Catalog','/resource:models\runtimes.json,Orbit.Runtimes',
     "/resource:releases\$version.json,Orbit.Notes",'/resource:src\update-public.xml,Orbit.UpdateKey')
-if (($Challenge -or $ModelRoot) -and !$MeasureModel) {throw 'Use -Challenge or -ModelRoot with -MeasureModel.'}
+if (($Challenge -or $Walk -or $ModelRoot) -and !$MeasureModel) {throw 'Use -Challenge, -Walk or -ModelRoot with -MeasureModel.'}
+if ($Challenge -and $Walk) {throw 'Select one benchmark per run.'}
 if ($ReplayModel) {
     if ($MeasureModel -or $Check -or $WindowLab -or $TestWindow -or $Gallery -or $FullGallery) {throw 'Use -ReplayModel on its own.'}
     & $compiler @refs /main:Orbit.ActionReplay /out:build\ActionReplay.exe build\Version.g.cs src\*.cs tools\ActionReplay.cs
@@ -46,12 +47,13 @@ if ($ReplayModel) {
 }
 if ($MeasureModel) {
     if ($Check -or $WindowLab -or $TestWindow -or $Gallery -or $FullGallery) {throw 'Use -MeasureModel on its own.'}
-    & $compiler @refs /main:Orbit.ActionMatrix /out:build\ActionMatrix.exe build\Version.g.cs src\*.cs tools\ActionMatrix.cs
+    & $compiler @refs /main:Orbit.ActionMatrix /out:build\ActionMatrix.exe build\Version.g.cs src\*.cs tools\ActionMatrix.cs tools\ActionWalk.cs
     if ($LASTEXITCODE) {throw 'Model measurement compilation failed'}
     $options = @($MeasureModel)
     if ($ModelRoot) {$options += (Get-Item -LiteralPath $ModelRoot).FullName}
-    elseif ($Challenge) {$options += '-'}
+    elseif ($Challenge -or $Walk) {$options += '-'}
     if ($Challenge) {$options += 'challenge'}
+    if ($Walk) {$options += 'walk'}
     & .\build\ActionMatrix.exe @options
     if ($LASTEXITCODE) {throw 'Model measurement failed'}
     return

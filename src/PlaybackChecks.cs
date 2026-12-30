@@ -28,6 +28,11 @@ namespace Orbit {
             var choose=new AgentPlan(task,new string[0],apps,null).Options.Single();
             Assert(choose.App==app && choose.Review(task,null) && ApprovalNote(choose,task).Contains("один раз"),
                 "The current window is only a suggestion. A new task must be reviewed");
+            foreach(var same in new[]{"Включи музыку в этой вкладке","Поставь на паузу на текущей странице","Play music in this tab"}) {
+                var intent=PlaybackGoal.Read(same);
+                Assert(intent!=null && intent.UseForeground && intent.Destination(app)=="" &&
+                    new AgentPlan(same,new string[0],apps,null).Options.Single().App==app,"Name of the current tab is not a new destination");
+            }
             app.Current=false;
             Assert(new AgentPlan(task,new string[0],apps,null).Options.Single().Op==Operation.Ask,"Do not guess the player");
             app.Current=true;
