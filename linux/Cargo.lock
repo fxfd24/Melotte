@@ -386,7 +386,7 @@ dependencies = [
 
 [[package]]
 name = "atleyra-linux"
-version = "2.3.0"
+version = "2.4.0"
 dependencies = [
  "ash",
  "atleyra-core",

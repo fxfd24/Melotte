@@ -11,7 +11,7 @@ import tempfile
 import unittest
 import zipfile
 
-from build import OUT, ROOT
+from build import OUT, ROOT, VERSION
 import atlas
 import galaxy
 
@@ -142,6 +142,15 @@ class PresetTest(unittest.TestCase):
     def test_atlas_scripts(self):
         for script in [self.pages / "atlas.js", *sorted(atlas.SOURCE.glob("*.js"))]:
             subprocess.run(["node", "--check", str(script)], check=True)
+
+    def test_release_scene_matches_downloads(self):
+        for html in (self.homepage, self.preview):
+            self.assertIn(f"<b>{VERSION}</b>", html)
+            self.assertNotIn("@VERSION@", html)
+        script = (self.pages / "atlas.js").read_text(encoding="utf-8")
+        for value in (f"blog/{VERSION}/", f"Атлейра {VERSION}", f"Atleyra {VERSION}"):
+            self.assertIn(value, script)
+        self.assertNotIn("@VERSION@", script)
 
     def test_gallery_matches_original_scenarios(self):
         self.assertIn("atlas.html", self.gallery.values("href"))

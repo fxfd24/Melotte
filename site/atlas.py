@@ -150,8 +150,15 @@ def elements(links):
     }
 
 
+def release_version():
+    version = read(PROJECT / "VERSION").strip()
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise ValueError("Invalid version for the release scene")
+    return version
+
+
 def render(links=None):
-    template = read(SOURCE / "atlas.html")
+    template = read(SOURCE / "atlas.html").replace("@VERSION@", release_version())
     parts = elements(links)
     parts["INSTALL"] = "".join(
         f'<template id="get-{lang}">{menu(lang, links)}</template>' for lang in ("ru", "en")
@@ -175,7 +182,8 @@ def package(data):
     for ext, group in (("css", STYLE), ("js", SCRIPT)):
         body = "\n".join(f"/* {key}.{ext} */\n{read(SOURCE / (key + '.' + ext))}" for key in group)
         if ext == "js":
-            body = "(() => {\n'use strict';\n" + body.replace("@COUNT@", str(count)) + "\n})();\n"
+            body = body.replace("@COUNT@", str(count)).replace("@VERSION@", release_version())
+            body = "(() => {\n'use strict';\n" + body + "\n})();\n"
         compiled["atlas." + ext] = body.encode()
     compiled["atlas.html"] = render().encode()
     return compiled

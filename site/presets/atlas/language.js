@@ -124,9 +124,9 @@ const dictionary = {
   Сиреневый: 'Lilac',
   Розовый: 'Pink',
   Мятный: 'Mint',
-  'Первый выпуск для Ubuntu': 'First release for Ubuntu',
-  'В Windows после обновления останутся твои чаты и модели.':
-    'Windows keeps your chats and models when you update.',
+  'Настройки в островке': 'Settings in the island',
+  'В Windows меняй вид и размер чата в том же окне.':
+    'On Windows, change the look and chat size in the same window.',
   'История версии': 'Release notes',
   Блокнот: 'Notepad',
   'План на завтра': 'Tomorrow’s plans',
@@ -252,24 +252,24 @@ function showSheet(which, index, opener = q('.logo')) {
           names: ourNames(),
           download: [t('Скачать Атлейру', 'Download Atleyra'), q('#get-' + doc.lang).innerHTML],
           news: [
-            t('Атлейра 2.3.0', 'Atleyra 2.3.0'),
+            t('Атлейра @VERSION@', 'Atleyra @VERSION@'),
             item(
               'pc',
-              t('Привычный островок', 'Your existing setup'),
+              t('Настройки и подсказки', 'Settings and suggestions'),
               t(
-                'В Windows при обновлении сохраняются загруженные модели, размер чата и вид островка.',
-                'Your downloaded models, chat size and island appearance carry over on Windows.'
+                'В Windows открой настройки из чата. В новом диалоге три подсказки сменяются по одной, пока ты не начнёшь писать.',
+                'Open settings from chat on Windows. Three suggestions rotate one at a time until you start typing.'
               )
             ) +
               item(
                 'linux',
-                t('Теперь и на Ubuntu', 'Now on Ubuntu'),
+                t('Ubuntu и Lite', 'Ubuntu and Lite'),
                 t(
-                  'Первый выпуск для Ubuntu 24.04. Есть обычная версия и Lite.',
-                  'The first Ubuntu 24.04 release includes standard and Lite editions.'
+                  'На русской раскладке работают Ctrl+C и Ctrl+V. Поиск города можно остановить клавишей Esc.',
+                  'Ctrl+C and Ctrl+V work with a Russian keyboard layout. Press Esc to cancel a city search.'
                 )
               ) +
-              detail('blog/2.3.0/', t('Почитать в блоге', 'Read on the blog')),
+              detail('blog/@VERSION@/', t('Почитать в блоге', 'Read on the blog')),
           ],
         }[which];
   hold = true;

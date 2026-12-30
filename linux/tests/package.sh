@@ -6,11 +6,7 @@ out="$PWD/target/packages"
 mkdir -p "$out"
 version=$(python3 -c 'import tomllib; print(tomllib.load(open("client/Cargo.toml","rb"))["package"]["version"])')
 root_version=$(tr -d '\r\n' < ../VERSION)
-materials=..
-if [[ "$version" != "$root_version" ]]; then
-    [[ "$root_version" == 2.2.1 && "$version" == 2.3.0 ]] || { echo 'Version mismatch' >&2; exit 1; }
-    materials=compat/2.3.0
-fi
+[[ "$version" == "$root_version" ]] || { echo 'Version mismatch' >&2; exit 1; }
 if [[ -z "${SOURCE_DATE_EPOCH:-}" ]]; then
     SOURCE_DATE_EPOCH=$(git log -1 --format=%ct 2>/dev/null || stat -c %Y client/Cargo.toml)
 fi
@@ -41,7 +37,7 @@ PY
     mkdir -p "$stage"
     install -m755 "$out/$bin" "$stage/Atleyra$suffix"
     install -m644 "$out/Atleyra-Linux-Notices.txt" "$stage/NOTICES.txt"
-    install -m644 "$materials/THIRD_PARTY.md" "$stage/THIRD_PARTY.md"
+    install -m644 ../THIRD_PARTY.md "$stage/THIRD_PARTY.md"
     sed "s/@EXE@/Atleyra$suffix/g" docs/START.txt > "$stage/README.txt"
     chmod 644 "$stage/README.txt"
     tar -C "$stage" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
