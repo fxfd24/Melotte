@@ -122,6 +122,7 @@ namespace Orbit {
         }
         // Some providers mark every list item as on-screen. Ask for bounds
         // alone first. Never fetch names or previews of rows outside the viewport.
+        const int SiblingBudget=192,WindowBudget=768;
         static List<AutomationElement> ListRows(AutomationElement parent,Rect window,System.Windows.Automation.Condition visible,
             CacheRequest metadata,CancellationToken cancel,Scene view) {
             var positions=new CacheRequest {TreeScope=TreeScope.Element,TreeFilter=Automation.ControlViewCondition};
@@ -133,7 +134,7 @@ namespace Orbit {
             var rows=new List<AutomationElement>();
             for(int i=0;i<children.Count;i++) {
                 cancel.ThrowIfCancellationRequested();
-                if(i>=10000 || rows.Count>=96) {view.Truncated=true;break;}
+                if(i>=10000 || rows.Count>=SiblingBudget) {view.Truncated=true;break;}
                 var candidate=children[i];
                 if(VisibleRow(viewport,candidate.Cached.BoundingRectangle)) rows.Add(candidate.GetUpdatedCache(metadata));
             }
@@ -156,7 +157,7 @@ namespace Orbit {
             var visible=new AndCondition(Automation.ControlViewCondition,
                 new PropertyCondition(AutomationElement.IsOffscreenProperty,false));
             var timer=System.Diagnostics.Stopwatch.StartNew();
-            while(stack.Count>0 && visited<500 && timer.ElapsedMilliseconds<5500) {
+            while(stack.Count>0 && visited<WindowBudget && timer.ElapsedMilliseconds<5500) {
                 cancel.ThrowIfCancellationRequested();
                 var parent=stack.Dequeue();
                 try {
@@ -165,7 +166,7 @@ namespace Orbit {
                         ListRows(parent,bounds,visible,cache,cancel,view):null;
                     int siblings=0;
                     var child=rows==null?walker.GetFirstChild(parent,cache):rows.FirstOrDefault();
-                    while(child!=null && visited++<500 && ++siblings<=95 && timer.ElapsedMilliseconds<5500) {
+                    while(child!=null && visited++<WindowBudget && ++siblings<=SiblingBudget && timer.ElapsedMilliseconds<5500) {
                         cancel.ThrowIfCancellationRequested();
                         if(child.Cached.ProcessId==app.Pid && !child.Cached.IsOffscreen) {
                             if(child.Cached.IsPassword || PrivateField.IsMatch(child.Cached.ClassName+" "+child.Cached.AutomationId)) {

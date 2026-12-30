@@ -22,7 +22,15 @@ namespace Orbit {
         public readonly bool Play;
         readonly string page,place;
         public bool InPlace { get {return page=="" && (place=="" || Regex.IsMatch(place,OnlyWindow));} }
-        public bool UseForeground {get{return page=="" && (place=="" || Regex.IsMatch(place,@"^(?:этом|этой|текущем|текущей|активном|активной|this|current) ") && InPlace);}}
+        public bool UseForeground {
+            get {
+                if(page=="" && (place=="" || Regex.IsMatch(place,@"^(?:этом|этой|текущем|текущей|активном|активной|this|current) ") && InPlace)) return true;
+                // "Open tab X" refers to the previous foreground window. A
+                // named host still goes through ordinary application selection.
+                string target=page!=""?page:place;
+                return Regex.IsMatch(target,@"^(?:вкладку|вкладке|tab) .+") && !Regex.IsMatch(target,@" (?:в|через|in) ");
+            }
+        }
         public string Button {get{return Play?"Воспроизвести":"Пауза";}}
         PlaybackGoal(bool play,string page,string place) {Play=play;this.page=page;this.place=place;}
         public static bool WindowRequest(string task) {
@@ -32,7 +40,7 @@ namespace Orbit {
             return goal==null || goal.place!="" || goal.page!="";
         }
         public static PlaybackGoal Read(string task) {
-            if(String.IsNullOrWhiteSpace(task) || task.Length>180 || Regex.IsMatch(task,@"[^\p{L}\d «»""',.!?\-]")) return null;
+            if(String.IsNullOrWhiteSpace(task) || task.Length>180 || Regex.IsMatch(task,@"[^\p{L}\d «»„“”""',.!?\-]")) return null;
             var clean=Mini.Clean(Regex.Replace(task,@",\s*(?=включи|запусти|play\b)", " и ",RegexOptions.IgnoreCase));
             var m=Transport.Match(clean);
             if(!m.Success || m.Groups["where"].Captures.Count>1) return null;
@@ -53,7 +61,7 @@ namespace Orbit {
                     if(label.EndsWith(" "+pre+host,StringComparison.Ordinal)) label=label.Substring(0,label.Length-1-pre.Length-host.Length);
                 }
             }
-            return Regex.Replace(label,@"^(?:сайт |вкладку |страницу |site |tab )","");
+            return Regex.Replace(label,@"^(?:сайт |вкладку |вкладке |страницу |site |tab )","");
         }
         internal static bool SameName(string label,string target) {
             if(String.IsNullOrWhiteSpace(label) || target.Length<2) return false;
@@ -66,9 +74,10 @@ namespace Orbit {
             return wanted=="" || Regex.Split(view.Title??"",@"\s+[|—–-]\s+").Any(s=>SameName(s,wanted));
         }
         public bool Here(Scene view) {
-            if(Titled(view)) return true;
-            string wanted=Destination(view.App);
-            return view.Controls.Any(c=>c.Tab && c.Selected && !c.Visual && SameName(c.Name,wanted));
+            var matches=MatchingTabs(view);
+            if(matches.Length>1) return false;
+            if(matches.Length==1 && matches[0].Selectable) return matches[0].Selected;
+            return Titled(view);
         }
         public ControlView[] MatchingTabs(Scene view) {
             string wanted=Destination(view.App);

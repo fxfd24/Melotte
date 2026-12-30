@@ -33,6 +33,14 @@ namespace Orbit {
                 Assert(intent!=null && intent.UseForeground && intent.Destination(app)=="" &&
                     new AgentPlan(same,new string[0],apps,null).Options.Single().App==app,"Name of the current tab is not a new destination");
             }
+            foreach(var byTab in new[]{"Открой вкладку „Радио“ и включи музыку","Включи музыку на вкладке Радио","Open tab Радио and play music"}) {
+                var intent=PlaybackGoal.Read(byTab);
+                var request=new AgentPlan(byTab,new string[0],apps,null).Options.Single();
+                Assert(intent!=null && intent.UseForeground && intent.Destination(app)=="радио" && request.App==app &&
+                    request.Review(byTab,null),"A named tab stays in the foreground window until approved");
+            }
+            Assert(!PlaybackGoal.Read("Открой вкладку Радио в Nimbus и включи музыку").UseForeground,
+                "Keep an explicitly named host");
             app.Current=false;
             Assert(new AgentPlan(task,new string[0],apps,null).Options.Single().Op==Operation.Ask,"Do not guess the player");
             app.Current=true;
@@ -120,7 +128,19 @@ namespace Orbit {
             scene.Controls.Add(duplicate);
             Assert(select.Review(visit,nav) && new AgentPlan(visit,new string[0],apps,scene,nav).Options.Single().Op==Operation.Ask,
                 "Ambiguous tab selection never inherits permission");
+            tab.Selected=true;
+            scene.Title="Радио — Nimbus";
+            Assert(start.Review(visit,nav) && Refused(nav,start,visit) &&
+                new AgentPlan(visit,new string[0],apps,scene,nav).Options.Single().Op==Operation.Ask,
+                "A matching title cannot disambiguate two identically named tabs");
+            tab.Selected=false;
+            scene.Title="Орбита — Nimbus";
             scene.Controls.Remove(duplicate);
+            var row=TransportControl("other","Радио");row.DataRow=row.Selectable=true;
+            scene.Controls.Add(row);
+            Assert(new DeskAction {View=scene,Item=row,Op=Operation.Click}.Review(visit,nav),
+                "Permission to change tabs and play never selects an unrelated row");
+            scene.Controls.Remove(row);
             nav.Record(select);
             Assert(select.Review(visit,nav) && new AgentPlan(visit,new[]{select.Trace},apps,scene,nav).Options.Single().Op==Operation.Wait,
                 "One tab selection per playback task");

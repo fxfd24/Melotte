@@ -150,8 +150,9 @@ namespace Orbit {
             var scene=step.View;var item=step.Item;
             if(!automatic || Text.Refusal || Text.ReadOnly || Submitted || HasDraft || !Bound(scene,goal) || item==null || item.Visual || !item.Enabled ||
                 !scene.Controls.Contains(item) || Text.Negated) return false;
-            if(step.Op==Operation.Click && Playback!=null && Pressed==null &&
-                ((!ChoseTab || Playback.Titled(scene)) && Playback.CanPress(scene,item) || !ChoseTab && Playback.CanSelect(scene,item))) return true;
+            // The playback card never grants generic row selection or typing.
+            if(Playback!=null) return step.Op==Operation.Click && Pressed==null &&
+                ((!ChoseTab || Playback.Titled(scene)) && Playback.CanPress(scene,item) || !ChoseTab && Playback.CanSelect(scene,item));
             if(step.Op==Operation.Click)
                 return Text.Named(item.Name) && UniqueRow(scene,item) && (!item.Selected || item.Activates) &&
                     (!item.Activates || Text.Recipient.Length>0 ||

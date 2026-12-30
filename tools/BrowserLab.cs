@@ -15,7 +15,7 @@ namespace Orbit {
             return @"<!doctype html><html lang='ru'><meta charset='utf-8'>
 <meta http-equiv='Content-Security-Policy' content=""default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:"">
 <title>"+marker+@"</title>
-<style>body{font:14px sans-serif} main{display:grid;grid-template-columns:repeat(8,1fr)}button{height:26px}</style>
+<style>body{font:14px sans-serif} main{display:grid;grid-template-columns:repeat(12,1fr)}button{height:26px}main button{height:17px;font:10px sans-serif;padding:0}</style>
 <button id='visit'>Радио</button><main></main>
 <section aria-label='Карточка'><button id='single'>Воспроизведение</button></section>
 <section aria-label='Плеер'><button>Предыдущая песня</button>
@@ -23,7 +23,7 @@ namespace Orbit {
 <script>
 const visit=document.querySelector('#visit'), ctl=document.querySelector('#transport'), statusLine=document.querySelector('output');
 document.querySelector('#single').onclick=()=>{statusLine.textContent='Wrong player';ctl.remove()};
-for(let n=1;n<=64;n++){
+for(let n=1;n<=144;n++){
  const b=document.createElement('button');b.textContent='Раздел '+n;document.querySelector('main').append(b);
  b.onclick=()=>{statusLine.textContent='Wrong control';ctl.hidden=true};
 }
@@ -105,7 +105,7 @@ media.onpause=()=>{ctl.textContent='Play';statusLine.textContent='Paused '+press
             return plan.Next(null,null,null,CancellationToken.None).GetAwaiter().GetResult();
         }
         static void Exercise(DeskApp app,string tag,CancellationToken token) {
-            var page=Until(app,token,s=>s.Controls.Any(c=>c.Name=="Радио" && c.Clickable));
+            var page=Until(app,token,s=>s.Controls.Any(c=>c.Name=="Радио" && c.Clickable) && s.Controls.Any(c=>c.Name=="Раздел 144"));
             var destination=(page.Title.StartsWith("Маяк")?"Север ":"Маяк ")+tag;
             const string resume="Включи музыку";
             var list=DesktopActions.Discover(resume,app.Window,token);
@@ -113,6 +113,7 @@ media.onpause=()=>{ctl.textContent='Play';statusLine.textContent='Paused '+press
             if(request.Op!=Operation.Open || request.App.Window!=app.Window || !request.Review(resume))
                 throw new Exception("Foreground follow-up must request a fresh grant for this window");
             Console.WriteLine("Browser: accessible controls before navigation {0}, truncated {1}",page.Controls.Count,page.Truncated);
+            if(page.Truncated || !page.Controls.Any(c=>c.Name=="Раздел 144")) throw new Exception("End of the long page unavailable");
             const string task="Открой Радио и включи музыку";
             var grant=new WindowPermit(app,task,false);
             var trail=new List<string>();
@@ -149,7 +150,7 @@ media.onpause=()=>{ctl.textContent='Play';statusLine.textContent='Paused '+press
             grant.Record(halt);trail.Add(halt.Trace);
             page=Until(app,token,s=>s.Controls.Any(c=>c.Name=="Play") && s.Controls.Any(c=>c.Name=="Paused 2"));
             if(!Decide(page,grant,trail).Observed) throw new Exception("Pause not verified");
-            Console.WriteLine("OK: Chrome, offline HTML, 64 controls, navigation, two Play labels, cancellation, single silent play, no duplicate, verified pause");
+            Console.WriteLine("OK: Chrome, offline HTML, 144 controls, navigation, two Play labels, cancellation, single silent play, no duplicate, verified pause");
             // Simulate a separate task with one new window grant. The other
             // tab has its own player. Neither user data nor the network is used.
             string another="Открой "+destination+" и включи музыку";
