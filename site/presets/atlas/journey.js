@@ -433,13 +433,17 @@ let settleTimer = 0,
 // should complete the neighbouring step, even on a very tall viewport.
 const nearestStop = (phase) =>
   phase < 0.67 ? 0 : phase >= exitPhase - 0.01 ? LAST : max(1.5, Math.floor(phase) + 0.5);
-// A browser can scroll the underlying track to centre a control in a scaling
-// sticky panel *before* it dispatches focusin. Preserve the visible stop for
-// that short layout change. A navigation gesture always takes priority.
+// Chromium can centre a scaling control before pointerdown, or while the
+// next button is gaining focus. Recover the position of the visible frame
+// before the next wheel event adds its own delta to the page.
 let sizeAnchor = null;
 function rememberSizeAnchor() {
-  if (!fixed && !auto && !hold && abs(projection() - (step + 1.5)) < 0.15)
-    sizeAnchor = { top: scrollY, until: performance.now() + 1250 };
+  if (fixed || auto || hold || touching || gestureStart !== null) return;
+  const stop = step + 1.5;
+  if (abs(p - stop) > 0.15) return;
+  const top = abs(projection() - stop) < 0.15 ? scrollY : targetScroll(p);
+  sizeAnchor = { top, until: performance.now() + 1250 };
+  keepSizeAnchor();
 }
 function cancelSizeAnchor() { sizeAnchor = null; }
 function keepSizeAnchor() {
@@ -451,7 +455,10 @@ function keepSizeAnchor() {
   window.scrollTo({ top: sizeAnchor.top, behavior: 'instant' });
 }
 window.addEventListener('scroll', keepSizeAnchor, { passive: true });
-q('.appearance').addEventListener('focusin', keepSizeAnchor);
+q('.appearance').addEventListener('focusin', (event) => {
+  if (!sizeAnchor && event.target.closest('.prefs-size')) rememberSizeAnchor();
+  else keepSizeAnchor();
+});
 window.addEventListener('wheel', cancelSizeAnchor, { passive: true, capture: true });
 window.addEventListener('touchstart', cancelSizeAnchor, { passive: true, capture: true });
 window.addEventListener('resize', cancelSizeAnchor);

@@ -252,6 +252,22 @@ try {
     await checkReel(p)
     if(!n) {
       await p.goto(url+'?scene=appearance&mode=settings&intro=0')
+      // Recreate Chromium moving the sticky page *before* the first button
+      // receives focus, in a single frame. The next real wheel must still work.
+      await p.waitForFunction(()=>!document.querySelector('.prefs-size button').closest('[inert]'))
+      const drift=await p.evaluate(()=>{
+        const y=scrollY, control=document.querySelector('.prefs-size button')
+        window.scrollBy({top:-Math.round(innerHeight*.47),behavior:'instant'})
+        const moved=y-scrollY
+        control.focus({preventScroll:true})
+        return [moved,Math.abs(scrollY-y)]
+      })
+      assert.ok(drift[0]>300 && drift[1]<2,'Restore the visible step on first focus '+drift)
+      await p.keyboard.press('Tab')
+      assert.equal(await p.locator('.prefs-size button:focus').innerText(),'100%')
+      await p.keyboard.press('Enter')
+      assert.equal(await p.locator('.appearance').getAttribute('data-scale'),'1')
+      await p.goto(url+'?scene=appearance&mode=settings&intro=0')
       await p.locator('.prefs-size').getByText('115%',{exact:true}).click()
       await p.mouse.wheel(0,440)
       await p.waitForFunction(()=>document.querySelector('.stepcount').innerText.includes('4 /'))

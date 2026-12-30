@@ -102,7 +102,7 @@ def download(label="Скачать для Windows"):
         <path d="M1 1h8.4v8.4H1zM10.6 1H19v8.4h-8.4zM1 10.6h8.4V19H1zM10.6 10.6H19V19h-8.4z"/></svg>{label}</a>'''
 
 
-def write(url, title, description, main, page_class=""):
+def write(url, title, description, main, page_class="", share_image=atlas.SHARE_IMAGE):
     base = "../" * url.count("/") or "./"
     target = (GIT + "/releases/latest/download/Atleyra-Linux-x86_64.tar.gz"
               if url == "linux/" else base + "?scene=download")
@@ -119,7 +119,7 @@ def write(url, title, description, main, page_class=""):
 <meta property="og:type" content="{"article" if page_class=="story" else "website"}">
 <meta property="og:url" content="{BASE}{url}">
 <meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(description)}">
-<meta property="og:image" content="{BASE}assets/{"ubuntu-23" if url == "linux/" else "hero-23"}.png">
+{atlas.share_card(BASE, "ubuntu-23.png" if url == "linux/" else share_image)}
 <meta property="og:site_name" content="Melotte">
 <link rel="icon" type="image/svg+xml" href="{base}assets/melotte.svg">
 <link rel="alternate" type="application/atom+xml" title="Блог Мелотт" href="{base}feed.xml">
@@ -218,7 +218,8 @@ def blog(posts, team):
         related = posts[idx+1:idx+2] or posts[:1]
         if related and related[0] != post:
             story += f'<aside class="wrap reading"><h2>Ещё из блога</h2>{post_links(related, "../../")}</aside>'
-        write(article(post), f'{post["title"]} — {product_name(post["version"])} {post["version"]}', post["summary"], story, "story")
+        cover = "hero-23.png" if number(version) < (2, 6, 0) else atlas.SHARE_IMAGE
+        write(article(post), f'{post["title"]} — {product_name(version)} {version}', post["summary"], story, "story", cover)
 
 
 def feed(posts, team):
@@ -311,6 +312,7 @@ def build():
                 continue
             if path.suffix in {".png", ".gif", ".webp", ".svg", ".js", ".css"}:
                 shutil.copyfile(path, ASSETS / path.name)
+    shutil.copyfile(ROOT / "docs" / atlas.SHARE_IMAGE, ASSETS / atlas.SHARE_IMAGE)
     for sky_id in range(15):
         artwork = ROOT / "themes" / f"sky-{sky_id}.jpg"
         shutil.copyfile(artwork, ASSETS / artwork.name)

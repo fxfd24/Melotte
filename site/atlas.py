@@ -15,6 +15,19 @@ CHAPTERS = {
 ILLUSTRATIONS = {"aylbi.png": PROJECT / "docs/aylbi-badge-23.png", "alpine.png": SITE / "static/alpine.png",
                  "optics.png": PROJECT / "shared/optics.png"}
 TEXTURES = ("atleyra-galaxy.webp", "aylbi-galaxy.webp", "moons.webp", "drift.webp", "theme-strip.webp")
+SHARE_IMAGE = "hero-26.jpg"
+
+
+def share_card(base, image=SHARE_IMAGE):
+    preview = f'<meta property="og:image" content="{base}assets/{image}">'
+    if image != SHARE_IMAGE:
+        return preview
+    return preview + '''
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1920">
+<meta property="og:image:height" content="954">
+<meta property="og:image:alt" content="Атлейра для Windows. Чат с Айлби на фоне северного сияния.">
+<meta name="twitter:card" content="summary_large_image">'''
 
 
 def validate(atlas):
@@ -126,7 +139,7 @@ def elements(links):
         <link rel="alternate" type="application/atom+xml" title="Блог Мелотт" href="feed.xml">
         <meta property="og:type" content="website"><meta property="og:url" content="{base}">
         <meta property="og:title" content="{title}"><meta property="og:description" content="{summary}">
-        <meta property="og:image" content="{base}assets/hero-23.png">
+        {share_card(base)}
         <meta property="og:site_name" content="Melotte">''',
         "BASIC": f'''<button class="skip-flight" data-sheet="download">Скачать Атлейру</button>
         <section class="still">
