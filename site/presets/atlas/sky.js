@@ -18,9 +18,8 @@ const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const staticMode = () => motionPreference.matches || navigator.connection?.saveData === true;
 const widescreen = () => w >= 780 && h >= 491;
 const columnSpace = () => min(w * 0.87, 1440);
-const canvasScale = () => min(devicePixelRatio || 1, 2.1, sqrt(3300000 / max(1, w * h)));
-let camera = 0,
-  w,
+const canvasScale = () => min(devicePixelRatio || 1, 1.65, sqrt(1200000 / max(1, w * h)));
+let w,
   h,
   S,
   dpr,
@@ -96,7 +95,7 @@ function pearl(x, y, R, i) {
   g.restore();
 }
 function* galaxy(i) {
-  const n = widescreen() && !staticMode() ? 840 : 590,
+  const n = widescreen() && !staticMode() ? 720 : 512,
     el = document.createElement('canvas');
   el.width = el.height = n;
   const ctx = el.getContext('2d'),
@@ -137,11 +136,11 @@ function* galaxy(i) {
     return mix(mix(noise[u + p], noise[u + q], a), mix(noise[v + p], noise[v + q], a), b);
   }
   for (let Y = 0; Y < n; Y++) {
-    if (Y % 6 === 0) yield;
+    if (Y % 4 === 0) yield;
     for (let X = 0; X < n; X++) {
       const x = ((X + 0.5) / n) * 2 - 1,
         y = ((Y + 0.5) / n) * 2 - 1,
-        r = hypot(x, y);
+        r = sqrt(x * x + y * y);
       if (r > 1) continue;
       const phi = atan2(y, x),
         angle = phi + (i ? -1 : 1) * (-3.14 * Math.log(r + 0.079)) + 0.18 * sin(3 * phi + r * 9);
@@ -154,17 +153,17 @@ function* galaxy(i) {
       const arm = angle * 3 + a * 2.35 + m * 0.63 + i,
         flux = 0.5 + 0.5 * cos(arm);
       const swirl =
-        pow(flux, 2) * 0.49 + 0.32 * pow(0.5 + 0.5 * sin(arm * 2 + 3.1), 5) + 0.12 * sin(arm * 4 + m * 3);
+        flux * flux * 0.49 + 0.32 * pow(0.5 + 0.5 * sin(arm * 2 + 3.1), 5) + 0.12 * sin(arm * 4 + m * 3);
       const knots = 0.5 * a + 0.28 * m + 0.17 * fine + 0.14 * grain;
-      const intensity = sat(0.56 * swirl + knots * 0.64 + exp(-r * r * 39) * 0.77 - 0.17);
+      const intensity = sat(0.59 * swirl + knots * 0.62 + exp(-r * r * 39) * 0.77 - 0.17);
       let u = (intensity + 0.17 * exp(-abs(r - 0.33) * 21) * knots) * 6.99;
       u = min(6.999, u);
       const j = u | 0,
         z = u - j;
-      const alpha = sat((0.838 + knots * 0.16 + swirl * 0.32 - r) * 2.46) * smooth(1, 0.83, r);
+      const alpha = sat((0.825 + knots * 0.16 + swirl * 0.32 - r) * 2.46) * smooth(1, 0.83, r);
       const at = (Y * n + X) * 4;
       for (let k = 0; k < 3; k++) d[at + k] = mix(palette[j][k], palette[j + 1][k], z);
-      d[at + 3] = 255 * alpha;
+      d[at + 3] = Math.round(31 * alpha) * (255 / 31);
     }
   }
   ctx.putImageData(buf, 0, 0);
@@ -181,14 +180,30 @@ function* galaxy(i) {
   return el;
 }
 const worlds = [];
+const textureRoot = new URL('.', document.currentScript.src);
 async function makeMap() {
-  // Keep the main thread available for the constellation on the first visit.
-  let start = performance.now();
+  // The same two local textures ship beside atlas.js on Pages and on disk.
+  // A missing file or decoder falls back to the original procedural spiral.
+  const images = ['atleyra', 'aylbi'].map(async (name) => {
+    const image = new Image();
+    image.src = new URL(name + '-galaxy.webp', textureRoot).href;
+    try {
+      await image.decode();
+      return image;
+    } catch {
+      return null;
+    }
+  });
+  const loaded = await Promise.all(images);
   for (let i = 0; i < 2; i++) {
+    if (loaded[i]) {
+      worlds.push(loaded[i]);
+      continue;
+    }
     const layers = galaxy(i);
-    let row;
+    let row, start = performance.now();
     while (!(row = layers.next()).done) {
-      if ((document.documentElement.dataset.entry || widescreen()) && performance.now() - start >= 6) {
+      if (performance.now() - start >= 5) {
         await new Promise((resolve) => requestAnimationFrame(resolve));
         start = performance.now();
       }
@@ -250,12 +265,12 @@ function gate(i) {
   g.rotate(a);
   g.save();
   g.scale(1, k);
-  g.rotate((i ? -1 : 1) * (t * 0.093 + 0.2) + camera * 0.33);
+  g.rotate((i ? -1 : 1) * (t * 0.052 + 0.2));
   g.drawImage(worlds[i], -r, -r, r * 2, r * 2);
   g.restore();
-  for (let j = 0; j < 128; j++) {
+  for (let j = 0; j < 76; j++) {
     const [a, b, c, d] = stars[j],
-      A = a * TAU + t * (0.15 + 0.05 * c) * (i ? -1 : 1),
+      A = a * TAU + t * (0.104 + 0.055 * c) * (i ? -1 : 1),
       R = r * b * 0.97;
     const X = R * cos(A),
       Y = R * sin(A) * k + r * 0.09 * (c - 0.5);
@@ -264,10 +279,11 @@ function gate(i) {
     else ball(X, Y, (0.001 + 0.006 * c) * r, '#efffff');
   }
   g.globalAlpha = 1;
-  for (let j = 0; j < 4; j++) {
+  // Light catches the near edge of each orbit, leaving the far edge fine.
+  for (let j = 0; j < 3; j++) {
     g.beginPath();
     g.ellipse(0, 0, r * (0.83 + j * 0.063), r * (0.43 + 0.021 * j), 0.045 * j, 0, TAU);
-    g.strokeStyle = ['#ffffff9d', tint + '77', '#ffffffbc', i ? '#7842ab81' : '#3e70af77'][j];
+    g.strokeStyle = linear(0, -0.5 * r, 0, 0.5 * r, tint + '66', '#ffffff42', '#ffffffdd');
     g.lineWidth = j === 2 ? 1.26 : 0.62;
     g.stroke();
   }
@@ -278,6 +294,11 @@ function gate(i) {
     pearl(satX, satY, r * (0.061 + 0.033 * j), i === j ? i : 3);
   }
   g.rotate(-a);
+  g.save();
+  g.rotate(-0.15);
+  g.scale(1, 0.067);
+  haze(0, 0, r * 0.52, white + 'b8');
+  g.restore();
   haze(0, 0, r * 0.31, white + 'c7');
   haze(0, 0, r * 0.16, '#ffffffdd');
   shine(0, 0, r * 0.082, '#ffffff', 0.1);
@@ -292,7 +313,8 @@ function openSky() {
   haze(mid - 0.4 * L, cy - L * 0.24, L * 1.04, '#70ddffaf');
   haze(mid + 0.38 * L, cy + L * 0.23, L * 1.11, '#b08affb9');
   g.save();
-  for (const [a, b, c, d, e] of stars) {
+  for (let i = 0; i < 340; i++) {
+    const [a, b, c, d, e] = stars[i];
     const x = mid + (a - 0.5) * L * 2.83,
       y = cy + (b - 0.5) * L * 2.2;
     const edge = smooth(-1.3, -0.56, (x - mid) / L);
@@ -414,110 +436,196 @@ function resize() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.lineCap = 'round';
   g.lineJoin = 'round';
+  skyRoute = -1;
   placeGates();
   request();
 }
 
+// The distant stars and colour wash are stable for the whole crossing.
+const backdrop = document.createElement('canvas');
+let skyRoute = -1;
 function night() {
-  g.fillStyle = linear(0, 0, 0, h, '#070d22', path ? '#241339' : '#101b38', '#090927');
-  g.fillRect(0, 0, w, h);
-  haze(w * 0.54, h * 0.43, h * 0.64, path ? '#51278f9a' : '#2746b38a');
-  drawStars(false);
+  if (skyRoute !== path) {
+    skyRoute = path;
+    g.fillStyle = linear(0, 0, 0, h, '#060a1f', path ? '#20113e' : '#0a1a39', '#070b21');
+    g.fillRect(0, 0, w, h);
+    haze(w * 0.54, h * 0.43, h * 0.75, path ? '#612b9c9a' : '#2449c58a');
+    drawStars(false);
+    backdrop.width = canvas.width;
+    backdrop.height = canvas.height;
+    backdrop.getContext('2d', { alpha: false }).drawImage(canvas, 0, 0);
+  } else {
+    g.drawImage(backdrop, 0, 0, w, h);
+  }
 }
-const blue = ['#073cf4', '#009aff', '#4c7cff', '#35eaff', '#456aff', '#80efe4', '#bfecff'],
-  pink = ['#842dff', '#9753fc', '#d33fff', '#fb98cb', '#6343f9', '#e585ff', '#ffe2d3'];
+const blue = ['#406cff', '#1bbcff', '#779bff', '#42edff', '#607bff', '#80efe4', '#bfecff'],
+  pink = ['#915dff', '#bc82ff', '#f775ff', '#ffacca', '#8181ff', '#e585ff', '#ffe2d3'];
+
+// Soft light is a small texture. Only the fine filaments need full resolution.
+function veil(colors, violet) {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 640;
+  const ctx = tile.getContext('2d');
+  ctx.fillStyle = grad(ctx.createRadialGradient(320, 320, 0, 320, 320, 320), colors);
+  ctx.fillRect(0, 0, 640, 640);
+  // A fan of dust follows the bend. Its light fades to zero at the tile
+  // edge, and its grain stays stable even when a flight is reversed.
+  ctx.translate(320, 320);
+  const tint = violet ? '#ffb2fb' : '#67edff';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 7; i++) {
+    ctx.rotate(TAU / 7);
+    const arm = new Path2D();
+    arm.moveTo(6, 3);
+    arm.bezierCurveTo(57, -42, 168, -51, 254, 77);
+    const plume = grad(ctx.createLinearGradient(0, 0, 252, 0),
+      [tint + '00', tint + '6f', tint + '29', tint + '00']);
+    ctx.strokeStyle = plume;
+    for (let j = 0; j < 9; j++) {
+      ctx.globalAlpha = (0.023 + j * 0.008) * (i % 2 ? 0.6 : 1);
+      ctx.lineWidth = 94 - j * 11;
+      ctx.stroke(arm);
+    }
+  }
+  ctx.fillStyle = '#e9fcff';
+  for (const [a, b, c, d] of stars) {
+    const radius = 20 + 281 * b;
+    ctx.globalAlpha = (0.13 + c * 0.55) * smooth(300, 180, radius);
+    ctx.beginPath();
+    ctx.arc(radius * cos(a * TAU), radius * sin(a * TAU), 0.22 + 0.72 * d ** 4, 0, TAU);
+    ctx.fill();
+  }
+  return tile;
+}
+const nebula = [
+  veil(['#78ecff', '#1762e7ec', '#193bb9db', '#1728859c', '#13266900'], false),
+  veil(['#ffb4e6', '#933df3eb', '#5120c1db', '#3a198e9c', '#361a7500'], true),
+];
+
+// A closed spline and a tapered inner edge share the same control points.
+// Build them once in local space, then project each shell at its exact depth.
+function contour(offset) {
+  const line = new Path2D(), ribbon = new Path2D();
+  const points = [];
+  for (let i = 0; i < 32; i++) {
+    const a = i * TAU / 32;
+    const r = 1 + 0.082 * sin(3 * a + offset) + 0.038 * cos(5 * a - offset);
+    points.push([r * cos(a), r * sin(a)]);
+  }
+  function trace(out, reverse) {
+    const scale = (i) => reverse ? 0.94 + 0.057 * cos(2 * i * TAU / 32 + offset) : 1;
+    const sign = reverse ? -1 : 1;
+    for (let j = 0; j <= 32; j++) {
+      const i = (32 + j * sign) % 32, k = (32 + i + sign) % 32;
+      const x = points[i][0] * scale(i), y = points[i][1] * scale(i);
+      const mx = (x + points[k][0] * scale(k)) / 2, my = (y + points[k][1] * scale(k)) / 2;
+      if (!j) out.moveTo(mx, my);
+      else out.quadraticCurveTo(x, y, mx, my);
+    }
+    out.closePath();
+  }
+  trace(line, false);
+  ribbon.addPath(line);
+  trace(ribbon, true);
+  return { line, ribbon };
+}
+const contours = [0, 0.46, 0.92, 0.46].map(contour);
+const segments = 48;
+const sections = Array.from({ length: segments + 1 }, (_, i) => {
+  const z = i / segments;
+  return {
+    scale: exp(-4.65 * z), blend: 1 - exp(-6 * z), bend: sin(PI * z) ** 2,
+    cx: cos(z * 4), sx: sin(z * 4.8), cy: cos(z * 5), sy: sin(z * 3.1),
+    x: 0, y: 0, r: 0,
+  };
+});
+const rays = stars.slice(0, 96).map(([angle, depth, length, radius, size], i) => ({
+  angle: angle * TAU, depth, length: 0.055 + length * 0.24, radius: 0.83 + radius * 0.4,
+  size: 0.45 + size ** 3 * 1.15, light: 0.21 + 0.63 * length, color: i % 7,
+}));
 function tunnel(a, showcase, shot) {
   const hue = path ? pink : blue,
-    drift = t * 0.064 + a * 7.9;
-  const L = 72,
-    lines = [],
+    drift = a * 7.9,
     D = landscape() ? h * 0.91 : S;
   const { distance, centerX, centerY, arrival, star, flare } = shot;
-  const amplitude = (1 - arrival) * (1 - 0.91 * showcase);
-  const tx = mix(w * 0.5 + D * 0.264 * sin(drift - 2.7), centerX, 1 - amplitude);
-  const ty = mix(h * 0.439 + D * 0.228 * cos(drift * 1.14 + 0.68), centerY, 1 - amplitude);
-  const kx = sin(drift * 1.36),
-    ky = cos(drift * 1.26),
-    tilt = (path ? -1 : 1) * 0.39 * drift;
-  for (let j = 0; j <= L; j++) {
-    const z = j / L,
-      r0 = exp(-5 * z);
-    const r = max(w, h) * 0.79 * r0 + showcase * D * 0.44;
-    const blend = 1 - exp(-5.6 * z);
-    const curve = amplitude * min(r * 0.6, D * 0.39) * sin(PI * z) * sin(PI * z);
-    const x = mix(w * 0.5, tx, blend) + curve * (kx * cos(z * 4) + 0.74 * sin(z * 4.8));
-    const y = mix(h * 0.42, ty, blend) + curve * (ky * cos(z * 5) + 0.57 * sin(z * 3.1));
-    const roll = tilt - z * 1.14;
-    lines.push([x, y, r, cos(roll), sin(roll)]);
+  const amplitude = (1 - arrival) * (1 - showcase);
+  const tx = mix(centerX, w * 0.5 + D * 0.235 * sin(drift - 2.7), amplitude);
+  const ty = mix(centerY, h * 0.439 + D * 0.19 * cos(drift * 1.14 + 0.68), amplitude);
+  const kx = sin(drift * 1.36), ky = cos(drift * 1.26), side = path ? -1 : 1;
+  for (const layer of sections) {
+    layer.r = max(w, h) * 0.79 * layer.scale + showcase * D * 0.42;
+    const curve = amplitude * min(layer.r * 0.64, D * 0.4) * layer.bend;
+    layer.x = mix(w * 0.5, tx, layer.blend) + curve * (kx * layer.cx + 0.74 * layer.sx);
+    layer.y = mix(h * 0.42, ty, layer.blend) + curve * (ky * layer.cy + 0.57 * layer.sy);
   }
-  const sample = (j, angle) => {
-    const [x, y, r, c, s] = lines[j],
-      phi = angle + 0.006 * j + 0.48 * drift;
-    const rad = r * (1 + 0.06 * sin(phi * 3 + j * 0.123) + 0.035 * sin(phi * 5 - j * 0.07 + 0.43 * drift));
-    const ax = cos(angle) * rad,
-      ay = sin(angle) * rad;
-    return [x + c * ax - s * ay, y + s * ax + c * ay];
-  };
-  const [vx, vy] = lines[L];
-  haze(vx, vy, S * 1.05, hue[0] + 'dd');
+  const vx = tx, vy = ty;
+  const reach = D * (1.16 - 0.22 * showcase);
   g.save();
-  g.globalCompositeOperation = 'lighter';
-  const flow = (drift * 2.7) % 1;
-  for (let k = 48; k >= 1; k--) {
-    const j = min(L, Math.round(((k - flow) / 48) * L)),
-      v = j / L;
-    const [x, y, r] = lines[j];
-    if (y + r * 1.3 < 0 || y - r * 1.3 > h) continue;
-    const stripe = k + Math.floor(drift * 2.7),
-      C = hue[stripe % hue.length],
-      opacity =
-        (0.26 + 0.49 * pow(0.5 + 0.5 * cos(stripe * 2), 3)) *
-        (1 - showcase * 0.5) *
-        smooth(0.99, 0.74, v) *
-        smooth(0, 0.04, v);
-    g.beginPath();
-    for (let i = 0; i < 68; i++) {
-      const [x0, y0] = sample(j, (i * TAU) / 67);
-      g.lineTo(x0, y0);
+  g.globalAlpha = 0.91 - 0.38 * showcase;
+  g.translate(vx, vy);
+  g.rotate(side * (0.15 * drift - 0.25));
+  g.drawImage(nebula[path], -reach, -reach, 2 * reach, 2 * reach);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // The fractional advance belongs to the shell, so its colour and shape
+  // follow it all the way to the camera, including across integer phases.
+  const advance = drift * 2.16, cycle = Math.floor(advance), flow = advance - cycle;
+  const strength = 1 - 0.64 * showcase;
+  for (let k = 28; k > 0; k--) {
+    // On the wrap z can be exactly 1. The last point has no successor.
+    const z = (k - flow) / 28;
+    const opacity = strength * smooth(0, 0.09, z) * smooth(0.94, 0.62, z);
+    if (opacity < 0.01) continue;
+    const j = min(segments - 1, Math.floor(z * segments)), u = z * segments - j;
+    const near = sections[j], far = sections[j + 1];
+    const x = mix(near.x, far.x, u), y = mix(near.y, far.y, u), r = mix(near.r, far.r, u);
+    if (r < 5) continue;
+    const id = k + cycle;
+    const roll = side * (0.25 * drift - 1.53 * z + 0.14 * sin(6 * z + drift));
+    const c = dpr * r * cos(roll), s = dpr * r * sin(roll);
+    g.setTransform(c, s, -s, c, x * dpr, y * dpr);
+    const band = contours[id % 4];
+    g.strokeStyle = hue[id % 7];
+    if (id % 3 !== 0) {
+      g.globalAlpha = opacity * (id % 2 ? 0.123 : 0.065);
+      g.fillStyle = hue[id % 7];
+      g.fill(band.ribbon);
     }
-    g.closePath();
-    g.lineWidth = (stripe % 5 === 1 ? 0.056 : 0.129) * r;
-    g.strokeStyle = C;
-    g.globalAlpha = opacity * 0.196;
-    g.stroke();
-    g.lineWidth = max(0.5, (stripe % 5 === 1 ? 0.007 : 0.0023) * r);
-    g.globalAlpha = opacity * 0.7;
-    g.stroke();
+    g.globalAlpha = opacity * (id % 4 === 1 ? 0.69 : 0.35);
+    g.lineWidth = min(1.45, 0.62 + r * 0.0014) / r;
+    g.stroke(band.line);
   }
-  for (let i = 0; i < 132; i++) {
-    const [u, v, z, f, a1] = stars[i],
-      base = u * TAU - drift * 0.08;
-    const head = (drift * 0.27 + v) % 1,
-      H = 1 + Math.round((1 - head) * L * 0.96),
-      tail = min(L, H + 2 + Math.floor(z * 20));
-    const [x0, y0, r0] = lines[H];
-    const R = 0.85 + 0.43 * f;
-    const start = max(0, H - Math.round(13 * z));
-    let initial;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // Interpolate both ends along the same spine as the rings. No snapping
+  // to a section, even when the browser drops a frame or scroll reverses.
+  for (let i = 0; i < rays.length; i++) {
+    const ray = rays[i];
+    const head = (ray.depth + drift * 0.235) % 1;
+    const opacity = strength * ray.light * smooth(0, 0.14, head) * smooth(1, 0.88, head);
+    if (opacity < 0.02) continue;
+    const start = 0.92 * (1 - head);
+    const angle = ray.angle + side * (0.15 * drift - start * 1.38);
+    let x0, y0, lastX, lastY;
     g.beginPath();
-    for (let j = start; j <= tail; j++) {
-      const [cx, cy] = lines[j],
-        [x, y] = sample(j, base + sin(j * 0.077 + 3 * u) * 0.04);
-      const p = mix(cx, x, R),
-        q0 = mix(cy, y, R);
-      if (j === start) initial = [p, q0];
-      g.lineTo(p, q0);
+    for (let k = 0; k <= 6; k++) {
+      const dz = k * ray.length / 6, z = min(1, start + dz);
+      const j = min(segments - 1, Math.floor(z * segments)), u = z * segments - j;
+      const near = sections[j], far = sections[j + 1], r = ray.radius * mix(near.r, far.r, u);
+      const theta = angle - side * dz * 1.38;
+      const x = mix(near.x, far.x, u) + cos(theta) * r;
+      const y = mix(near.y, far.y, u) + sin(theta) * r;
+      if (!k) { x0 = x; y0 = y; g.moveTo(x, y); }
+      else if (k === 6) g.quadraticCurveTo(lastX, lastY, x, y);
+      else if (k > 1) g.quadraticCurveTo(lastX, lastY, (lastX + x) * 0.5, (lastY + y) * 0.5);
+      lastX = x;
+      lastY = y;
     }
-    g.lineWidth = max(0.42, r0 * 0.0048 * pow(a1, 3));
-    g.strokeStyle = hue[i % 7];
-    g.globalAlpha = sat(sin(PI * head)) * (0.2 + 0.63 * z);
+    g.strokeStyle = hue[ray.color];
+    g.lineWidth = 0.34 + ray.size * head * head;
+    g.globalAlpha = opacity;
     g.stroke();
-    if (i % 5 === 0) {
-      g.lineWidth = r0 * 0.043;
-      g.globalAlpha *= 0.25;
-      g.stroke();
-    }
-    if (i % 3 === 0) ball(...initial, min(1.14, r0 * 0.01), '#fcfeff');
+    if (i % 3 === 0) ball(x0, y0, 0.48 + ray.size * head, '#effaff');
+    if (i % 13 === 1) shine(x0, y0, 1.1 + 2.8 * head, '#ffffff', 0.18);
   }
   g.restore();
   if (showcase) {
@@ -545,19 +653,19 @@ function tunnel(a, showcase, shot) {
     g.restore();
   }
   if (star > 0.005) {
-    const rr = D * (0.012 + 0.023 * arrival + 0.016 * pow(arrival, 3) + flare * 0.018);
+    const rr = D * (0.015 + 0.021 * arrival + 0.01 * arrival ** 3 + flare * 0.014);
     // Local, translucent bloom. The light never adds to the entire frame.
     g.save();
     g.translate(vx, vy);
     g.globalAlpha = star;
-    haze(0, 0, D * (0.154 + 0.114 * arrival + flare * 0.06), hue[3] + '58');
+    haze(0, 0, D * (0.154 + 0.114 * arrival + flare * 0.06), hue[3] + '66');
     haze(0, 0, rr * 2.7, hue[6] + '80');
     g.save();
     g.rotate(-0.128);
     g.scale(1, 0.052 + 0.021 * flare);
     haze(0, 0, rr * (3.25 + 1.6 * flare), '#edffff96');
     g.restore();
-    g.rotate(-0.2 + arrival * 0.45 + t * 0.013);
+    g.rotate(-0.2 + arrival * 0.45 + drift * 0.06);
     shine(0, 0, rr, '#f4fcff');
     shine(0, 0, rr * 0.42, '#ebf6ffba', PI * 0.25);
     ball(0, 0, rr * 0.21, 'white');

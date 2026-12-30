@@ -114,7 +114,9 @@ const story = [
   ],
 ];
 let count, exitPhase, LAST;
+let trackLength = 0;
 function setPath(n) {
+  trackLength = 0;
   path = n;
   count = story[n].length;
   exitPhase = count + 1;
@@ -220,7 +222,7 @@ function showName(phase) {
 }
 const cache = document.createElement('canvas'),
   cover = cache.getContext('2d', { alpha: false });
-let snapshot = false;
+let snapshot = false, restingSky = -1, mapVisible = false;
 function travel(phase) {
   const index = max(1, min(exitPhase, Math.floor(phase))),
     u = phase - index;
@@ -259,25 +261,36 @@ function travel(phase) {
 function paintSky(phase, shot) {
   const lift = smooth(0.365, 0.607, phase),
     liftOut = 1 - smooth(exitPhase + 0.17, exitPhase + 0.65, phase);
+  // The demo and its controls animate independently of the settled sky.
+  // A jump can skip intermediate frames. Cache by chapter and never freeze a fading exit.
+  const rest = liftOut === 0 ? path
+    : phase < exitPhase && shot.settled === 1 && !shot.star ? 2 * shot.index + path : -1;
+  if (rest !== -1 && rest === restingSky) return;
+  restingSky = rest;
   if (phase <= 0.002) {
+    mapVisible = true;
     landing();
     snapshot = false;
     return;
   }
   if (lift < 1 && !snapshot) {
-    landing();
+    if (!mapVisible) landing();
     cache.width = canvas.width;
     cache.height = canvas.height;
     cover.drawImage(canvas, 0, 0);
     snapshot = true;
   }
+  mapVisible = false;
   if (lift > 0) {
     night();
     if (liftOut > 0) {
-      tunnel(0.047 + phase * 0.162, shot.settled, shot);
+      // Ease into the cached pose from either direction.
+      const skyPhase = mix(phase, shot.index + 0.5, shot.settled);
+      tunnel(0.047 + skyPhase * 0.162, shot.settled, shot);
       if (liftOut < 1) {
-        g.fillStyle = 'rgba(8,10,35,' + (1 - liftOut) + ')';
-        g.fillRect(0, 0, w, h);
+        g.globalAlpha = 1 - liftOut;
+        g.drawImage(backdrop, 0, 0, w, h);
+        g.globalAlpha = 1;
       }
     }
   }
@@ -301,6 +314,8 @@ function fade(el, a) {
   el.style.opacity = a;
   const lock = a < 0.55;
   if (el.inert !== lock) el.inert = lock;
+  const visibility = a === 0 ? 'hidden' : '';
+  if (el.style.visibility !== visibility) el.style.visibility = visibility;
 }
 function paint() {
   if (!doc.classList.contains('painted')) doc.classList.add('painted');
@@ -328,12 +343,14 @@ function paint() {
     B *= visible;
     shot.settled *= visible;
     shot.flare = 0;
-    shot.star *= 0.22 * visible;
+    shot.star = 0;
+    shot.arrival *= visible;
   }
   if (leaving) {
     shot.star = 0;
     shot.flare = 0;
     shot.settled = 0;
+    shot.arrival = 0;
   }
   scene.classList.toggle('dark', p > (paused ? 0.74 : 0.33));
   paintSky(phase, shot);
@@ -373,7 +390,7 @@ function paint() {
     if (path === 1 && step === 4) habitFrame();
   }
 }
-const scrollRange = () => max(1, q('main').offsetHeight - canvas.clientHeight);
+const scrollRange = () => (trackLength ||= max(1, q('main').offsetHeight - canvas.clientHeight));
 const targetScroll = (value) => (value * scrollRange()) / LAST;
 const projection = () => LAST * sat(scrollY / scrollRange());
 let pastEnd = 0;
@@ -394,7 +411,9 @@ function applySize() {
   const oldHeight = h;
   if (abs(h - canvas.clientHeight) < 0.51 && abs(w - canvas.clientWidth) < 0.51 && dpr === canvasScale())
     return;
-  snapshot = false;
+  snapshot = mapVisible = false;
+  restingSky = -1;
+  trackLength = 0;
   resize();
   if (fixed || !oldHeight || abs(h - oldHeight) < 0.5) return;
   // The scroll track is measured in screen heights. When a phone turns,
@@ -483,7 +502,8 @@ function flyTo(y, duration, future = false, focus = null, goal = null) {
     request();
     return;
   }
-  const multiple = goal !== null && p >= 1 && goal > 0 && abs(p - goal) > 1.42;
+  const multiple = goal !== null && goal > 0 &&
+    ((p >= 1 && abs(p - goal) > 1.42) || (p < 1 && goal > 1.5));
   leaving = future;
   auto = { from: origin, y, start: performance.now(), duration, focus, goal, multiple, source: p };
   request();
@@ -497,7 +517,7 @@ function glide(a) {
 }
 function jump(value) {
   const dist = abs(p - value);
-  if (scrollY >= q('main').offsetHeight - 0.5 * h && value === 0) {
+  if (scrollY >= scrollRange() + 0.5 * h && value === 0) {
     flyTo(0, 865, true, q('.logo'), 0);
     return;
   }
@@ -627,25 +647,44 @@ window.addEventListener('keydown', (e) => {
     (e.key === 'ArrowRight' ? q('.later') : q('.earlier')).click();
   }
 });
+let hiddenAt = 0;
+function visibilityChanged() {
+  if (document.hidden) {
+    hiddenAt = performance.now();
+    cancelAnimationFrame(raf);
+    raf = 0;
+    clearTimeout(settleTimer);
+    return;
+  }
+  const now = performance.now();
+  if (auto && hiddenAt) auto.start += now - max(auto.start, hiddenAt);
+  hiddenAt = 0;
+  last = now;
+  request();
+  if (!auto) settle();
+}
 function request() {
   if (!raf && !document.hidden) raf = requestAnimationFrame(run);
 }
 function run(now) {
   raf = 0;
   if (fitting || hold || document.hidden || worlds.length < 2 || doc.dataset.entry === 'forming') return;
-  const dt = min(60, now - last || 16);
+  const dt = min(60, max(0, now - last));
+  // The camera uses the continuous target, not the browser's rounded scrollY.
+  let position = scrollY;
   if (auto) {
     const a = sat((now - auto.start) / auto.duration);
-    window.scrollTo({ top: mix(auto.from, auto.y, glide(a)), behavior: 'instant' });
+    position = mix(auto.from, auto.y, glide(a));
+    window.scrollTo({ top: position, behavior: 'instant' });
     if (a >= 1) {
       focusAtEnd = auto.focus;
       auto = null;
       leaving = false;
     }
   }
-  let y = fixed ? p : projection();
-  pastEnd = max(0, (scrollY - scrollRange()) / max(1, h));
-  if (!auto && !fixed && scrollY >= q('main').offsetHeight - 2) {
+  const range = scrollRange(), y = fixed ? p : LAST * sat(position / range);
+  pastEnd = max(0, (position - range) / max(1, h));
+  if (!auto && !fixed && position >= range + h - 2) {
     p = LAST;
     snapshot = false;
     if (focusAtEnd) {
@@ -656,7 +695,7 @@ function run(now) {
   }
   const moving = abs(y - p) > 0.002,
     dtLimit = moving || auto ? 12 : p < 0.05 ? 37 : 30;
-  if (!fixed && !paused && dt < dtLimit) {
+  if (!fixed && !paused && !auto && dt < dtLimit) {
     request();
     return;
   }
