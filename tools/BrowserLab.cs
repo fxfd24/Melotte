@@ -14,12 +14,12 @@ namespace Orbit {
         static string Page(string marker) {
             return @"<!doctype html><html lang='ru'><meta charset='utf-8'>
 <meta http-equiv='Content-Security-Policy' content=""default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:"">
-<title>Обзор — "+marker+@"</title>
+<title>"+marker+@"</title>
 <style>body{font:14px sans-serif} main{display:grid;grid-template-columns:repeat(8,1fr)}button{height:26px}</style>
 <button id='visit'>Радио</button><main></main>
 <section aria-label='Карточка'><button id='single'>Воспроизведение</button></section>
 <section aria-label='Плеер'><button>Предыдущая песня</button>
-<button id='transport' hidden>Воспроизведение</button><button>Следующая песня</button></section><output>0</output>
+<button id='transport'>Воспроизведение</button><button>Следующая песня</button></section><output>0</output>
 <script>
 const visit=document.querySelector('#visit'), ctl=document.querySelector('#transport'), statusLine=document.querySelector('output');
 document.querySelector('#single').onclick=()=>{statusLine.textContent='Wrong player';ctl.remove()};
@@ -27,7 +27,7 @@ for(let n=1;n<=64;n++){
  const b=document.createElement('button');b.textContent='Раздел '+n;document.querySelector('main').append(b);
  b.onclick=()=>{statusLine.textContent='Wrong control';ctl.hidden=true};
 }
-visit.onclick=()=>{visit.disabled=true;document.title='Загрузка…';setTimeout(()=>{document.title='Радио — "+marker+@"';ctl.hidden=false},480)};
+visit.onclick=()=>{visit.disabled=true;ctl.hidden=true;document.title='Загрузка…';setTimeout(()=>{document.title='Радио — "+marker+@"';ctl.hidden=false},480)};
 // One second of silent PCM. Use the browser's media state, never a remote track.
 const pcm=new Uint8Array(8044), header=new DataView(pcm.buffer);
 const tag=(pos,s)=>Array.from(s).forEach((c,i)=>pcm[pos+i]=c.charCodeAt(0));
@@ -48,15 +48,17 @@ media.onpause=()=>{ctl.textContent='Play';statusLine.textContent='Paused '+press
                 Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true") throw new InvalidOperationException("CI only");
             var browser=new[]{Environment.SpecialFolder.ProgramFiles,Environment.SpecialFolder.ProgramFilesX86}
                 .Select(d=>Path.Combine(Environment.GetFolderPath(d),@"Google\Chrome\Application\chrome.exe")).First(File.Exists);
-            string tag="PlayerLab"+Guid.NewGuid().ToString("N");
+            string tag="PlayerLab"+Guid.NewGuid().ToString("N").Substring(0,12);
             string root=Path.Combine(Path.GetTempPath(),tag);
             Directory.CreateDirectory(root);
             string page=Path.Combine(root,"player.html");
-            File.WriteAllText(page,Page(tag),Encoding.UTF8);
+            string other=Path.Combine(root,"station.html");
+            File.WriteAllText(page,Page("Маяк "+tag),Encoding.UTF8);
+            File.WriteAllText(other,Page("Север "+tag),Encoding.UTF8);
             var args="--user-data-dir=\""+Path.Combine(root,"profile")+"\" --no-first-run --no-default-browser-check "+
                 "--disable-background-networking --disable-sync --disable-background-mode --disable-extensions "+
-                "--window-size=850,600 --app=\""+new Uri(page).AbsoluteUri+"\"";
-            using(var time=new CancellationTokenSource(TimeSpan.FromSeconds(60)))
+                "--window-size=1050,720 --new-window \""+new Uri(page).AbsoluteUri+"\" \""+new Uri(other).AbsoluteUri+"\"";
+            using(var time=new CancellationTokenSource(TimeSpan.FromSeconds(100)))
             using(var process=Process.Start(new ProcessStartInfo(browser,args){UseShellExecute=false,CreateNoWindow=true})) {
                 try {
                     var watch=Stopwatch.StartNew();
@@ -69,7 +71,7 @@ media.onpause=()=>{ctl.textContent='Play';statusLine.textContent='Paused '+press
                         throw new Exception("Isolated fixture could not be verified");
                     var app=new DeskApp {Name=process.ProcessName,Process=process.ProcessName,Window=process.MainWindowHandle,
                         Pid=(uint)process.Id,Started=process.StartTime.Ticks,Current=true};
-                    Task.Run(()=>Exercise(app,time.Token)).GetAwaiter().GetResult();
+                    Task.Run(()=>Exercise(app,tag,time.Token)).GetAwaiter().GetResult();
                 } finally {
                     if(!process.HasExited) {process.CloseMainWindow();if(!process.WaitForExit(3000)) process.Kill();}
                 }
@@ -96,8 +98,14 @@ media.onpause=()=>{ctl.textContent='Play';statusLine.textContent='Paused '+press
             if(plan.NeedsModel) throw new Exception("Expected unambiguous observed state");
             return plan.Next(null,null,null,CancellationToken.None).GetAwaiter().GetResult();
         }
-        static void Exercise(DeskApp app,CancellationToken token) {
+        static void Exercise(DeskApp app,string tag,CancellationToken token) {
             var page=Until(app,token,s=>s.Controls.Any(c=>c.Name=="Радио" && c.Clickable));
+            var destination=(page.Title.StartsWith("Маяк")?"Север ":"Маяк ")+tag;
+            const string resume="Включи музыку";
+            var list=DesktopActions.Discover(resume,app.Window,token);
+            var request=new AgentPlan(resume,new string[0],list,null).Options.Single();
+            if(request.Op!=Operation.Open || request.App.Window!=app.Window || !request.Review(resume))
+                throw new Exception("Foreground follow-up must request a fresh grant for this window");
             Console.WriteLine("Browser: accessible controls before navigation {0}, truncated {1}",page.Controls.Count,page.Truncated);
             const string task="Открой Радио и включи музыку";
             var grant=new WindowPermit(app,task,false);
@@ -136,6 +144,26 @@ media.onpause=()=>{ctl.textContent='Play';statusLine.textContent='Paused '+press
             page=Until(app,token,s=>s.Controls.Any(c=>c.Name=="Play") && s.Controls.Any(c=>c.Name=="Paused 2"));
             if(!Decide(page,grant,trail).Observed) throw new Exception("Pause not verified");
             Console.WriteLine("OK: Chrome, offline HTML, 64 controls, navigation, two Play labels, cancellation, single silent play, no duplicate, verified pause");
+            // Simulate a separate task with one new window grant. The other
+            // tab has its own player. Neither user data nor the network is used.
+            string another="Открой "+destination+" и включи музыку";
+            grant=new WindowPermit(app,another,false);trail.Clear();
+            foreach(var tab in page.Controls.Where(c=>c.Tab && c.Name.Contains(tag)))
+                Console.WriteLine("Fixture tab {0} selected={1} selectable={2}",tab.Name,tab.Selected,tab.Selectable);
+            var select=Decide(page,grant,trail);
+            if(select.Op!=Operation.Click || !select.Item.Tab || select.Item.Name!=destination || select.Review(another,grant))
+                throw new Exception("Expected a verified tab selection");
+            DesktopActions.Act(select,false,another,token,grant);
+            grant.Record(select);trail.Add(select.Trace);
+            page=Until(app,token,s=>s.Title.StartsWith(destination) && s.Controls.Any(c=>c.Name=="Воспроизведение"));
+            play=Decide(page,grant,trail);
+            if(play.Op!=Operation.Click || play.Item.Name!="Воспроизведение" || play.Review(another,grant))
+                throw new Exception("Wrong playback target after tab change");
+            DesktopActions.Act(play,false,another,token,grant);
+            grant.Record(play);trail.Add(play.Trace);
+            page=Until(app,token,s=>s.Controls.Any(c=>c.Name=="Pause") && s.Controls.Any(c=>c.Name=="Playing 1"));
+            if(!Decide(page,grant,trail).Observed) throw new Exception("Second tab not verified");
+            Console.WriteLine("OK: foreground discovery, two real Chrome tabs with players, one window grant, verified tab change and playback");
         }
     }
 }

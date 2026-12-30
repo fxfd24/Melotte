@@ -117,6 +117,7 @@ namespace Orbit {
         public readonly TaskText Text;
         public readonly PlaybackGoal Playback;
         public ControlView Pressed {get;private set;}
+        public bool ChoseTab {get;private set;}
         public bool Vision {get;private set;}
         readonly bool automatic;
         public string DraftKey {get;private set;}
@@ -144,7 +145,8 @@ namespace Orbit {
             var scene=step.View;var item=step.Item;
             if(!automatic || Submitted || HasDraft || !Bound(scene,goal) || item==null || item.Visual || !item.Enabled ||
                 !scene.Controls.Contains(item) || Text.Negated) return false;
-            if(step.Op==Operation.Click && Playback!=null && Pressed==null && Playback.CanPress(scene,item)) return true;
+            if(step.Op==Operation.Click && Playback!=null && Pressed==null &&
+                (Playback.CanPress(scene,item) || !ChoseTab && Playback.CanSelect(scene,item))) return true;
             if(step.Op==Operation.Click)
                 return Text.Named(item.Name) && UniqueRow(scene,item) && (!item.Selected || item.Activates) &&
                     (!item.Activates || Text.Recipient.Length>0 ||
@@ -158,6 +160,7 @@ namespace Orbit {
         public void Record(DeskAction step) {
             RememberControls(step);
             if(Playback!=null && step.Op==Operation.Click && Playback.Desired(step.Item)) Pressed=step.Item;
+            if(Playback!=null && step.Op==Operation.Click && step.Item.Tab) ChoseTab=true;
             if(step.Op==Operation.Type && !step.Item.Search) {
                 DraftKey=step.Item.Key;Draft=step.Argument;DraftTitle=step.View.Title;
                 editorName=step.Item.Name;editorKind=step.Item.Kind;editorDocument=step.Item.Document;

@@ -79,6 +79,10 @@ namespace Orbit {
                 }
                 // A different page can contain an unrelated player. Do not
                 // press its buttons. Prefer the requested visible destination.
+                if(permit.ChoseTab) return Decision(Operation.Wait,"Жду открытия вкладки…");
+                var tabs=playback.MatchingTabs(view);
+                if(tabs.Length>1) return Decision(Operation.Ask,"Вижу несколько вкладок с этим названием. Уточни, какая нужна.");
+                if(tabs.Length==1 && playback.CanSelect(view,tabs[0])) return Decision(Operation.Click,"",tabs[0]);
                 string destination=playback.Destination(view.App);
                 var links=view.Controls.Where(c=>c.Enabled && c.Clickable && !c.Selected && !c.Edit &&
                     !c.Visual && PlaybackGoal.Role(c)==0 && PlaybackGoal.SameName(c.Name,destination)).ToArray();

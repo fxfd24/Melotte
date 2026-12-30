@@ -201,8 +201,10 @@ namespace Orbit {
             if(permit!=null && permit.HasDraft && permit.Submission(action))
                 return action.Op==Operation.Enter?"Проверь адресата и текст. Айлби нажмёт Enter в этом поле один раз.":
                     "Проверь адресата и текст. Айлби нажмёт «Отправить» один раз.";
-            if(action.Op==Operation.Open && PlaybackGoal.Read(goal)!=null)
-                return "Разреши прочитать окно и один раз нажать «"+PlaybackGoal.Read(goal).Button+"» в плеере. Если выбор неясен, Айлби остановится.";
+            var playback=action.Op==Operation.Open?PlaybackGoal.Read(goal):null;
+            if(playback!=null)
+                return "Разреши прочитать окно, "+(playback.Destination(action.App)==""?"":"выбрать указанную вкладку, ")+
+                    "один раз нажать «"+playback.Button+"» и проверить плеер.";
             if(action.Op==Operation.Open) return new TaskText(goal).ExactDraft?
                 "Айлби проверит окно, найдёт адресата и подготовит черновик. Для отправки спросит ещё раз.":
                 "Айлби сможет читать окно, искать и открывать точные совпадения. Ввод текста потребует подтверждения.";

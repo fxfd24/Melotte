@@ -101,6 +101,24 @@ namespace Orbit {
             var link=TransportControl("link","Радио");scene.Controls.Add(link);
             var route=new AgentPlan(visit,new string[0],apps,scene,nav).Options.Single();
             Assert(route.Item==link && route.Review(visit,nav) && Refused(nav,start,visit),"Never start a different page's player");
+            var tab=TransportControl("tab","Радио");tab.Tab=tab.Selectable=true;tab.InvokableButton=false;
+            scene.Controls.Add(tab);
+            var select=new AgentPlan(visit,new string[0],apps,scene,nav).Options.Single();
+            Assert(select.Item==tab && !select.Review(visit,nav) && !Refused(nav,select,visit),
+                "An exact, unique tab selection is covered by the displayed playback grant");
+            scene.Truncated=true;Assert(select.Review(visit,nav),"Incomplete tab list needs review");scene.Truncated=false;
+            var duplicate=TransportControl("tab2","Радио");duplicate.Tab=duplicate.Selectable=true;
+            scene.Controls.Add(duplicate);
+            Assert(select.Review(visit,nav) && new AgentPlan(visit,new string[0],apps,scene,nav).Options.Single().Op==Operation.Ask,
+                "Ambiguous tab selection never inherits permission");
+            scene.Controls.Remove(duplicate);
+            nav.Record(select);
+            Assert(select.Review(visit,nav) && new AgentPlan(visit,new[]{select.Trace},apps,scene,nav).Options.Single().Op==Operation.Wait,
+                "One tab selection per playback task");
+            tab.Selected=true;
+            Assert(new AgentPlan(visit,new[]{select.Trace},apps,scene,nav).Options.Single().Item==play,
+                "A newly selected tab provides destination evidence");
+            scene.Controls.Remove(tab);nav=new WindowPermit(app,visit,false);
             scene.Title="Загрузка…";
             Assert(new AgentPlan(visit,new[]{route.Trace},apps,scene,nav).Options.Single().Op==Operation.Wait,"Wait for navigation");
             scene.Title="Радио — Nimbus";

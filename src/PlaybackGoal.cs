@@ -67,6 +67,17 @@ namespace Orbit {
             return Regex.Split(view.Title??"",@"\s+[|—–-]\s+").Any(s=>SameName(s,wanted)) ||
                 view.Controls.Any(c=>c.Tab && c.Selected && !c.Visual && SameName(c.Name,wanted));
         }
+        public ControlView[] MatchingTabs(Scene view) {
+            string wanted=Destination(view.App);
+            if(!TaskText.SafeName(wanted)) return new ControlView[0];
+            return view.Controls.Where(c=>c.Tab && !c.Visual && SameName(c.Name,wanted)).ToArray();
+        }
+        public bool CanSelect(Scene view,ControlView tab) {
+            if(!tab.Tab || !tab.Selectable || tab.Selected || tab.Activates || tab.Edit || tab.Record || !tab.Clickable ||
+                !tab.Enabled || view.Truncated || view.Visual || Here(view) || !InView(view,tab)) return false;
+            var matches=MatchingTabs(view);
+            return matches.Length==1 && matches[0]==tab;
+        }
 
         // Exact accessible captions. Longer labels such as "Play and buy",
         // list items, shortcuts and text recognized in an image are not buttons.
@@ -103,10 +114,13 @@ namespace Orbit {
             var buttons=Controls(view);
             return buttons.Length==1 && buttons[0]==c;
         }
+        static bool InView(Scene view, ControlView c) {
+            return !String.IsNullOrEmpty(c.Key) && !c.Box.IsEmpty &&
+                c.Box.Width>=3 && c.Box.Height>=3 && view.Bounds.Contains(new Point(c.Box.X+c.Box.Width/2,c.Box.Y+c.Box.Height/2));
+        }
         public bool CanPress(Scene view,ControlView c) {
             return !view.Visual && !view.Truncated && c.InvokableButton && Desired(c) && Here(view) &&
-                Unique(view,c) && !String.IsNullOrEmpty(c.Key) && !c.Box.IsEmpty &&
-                c.Box.Width>=3 && c.Box.Height>=3 && view.Bounds.Contains(new Point(c.Box.X+c.Box.Width/2,c.Box.Y+c.Box.Height/2));
+                Unique(view,c) && InView(view,c);
         }
     }
 }
