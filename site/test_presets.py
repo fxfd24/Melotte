@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 from build import OUT, ROOT, VERSION
@@ -138,10 +139,31 @@ class PresetTest(unittest.TestCase):
                            "Atleyra-Linux-x86_64.tar.gz", "Atleyra-Linux-Lite-x86_64.tar.gz", "SHA256SUMS-Linux.txt"):
                 self.assertIn("https://github.com/fxfd24/Melotte/releases/latest/download/" + suffix, links)
 
+    def test_galaxy_textures(self):
+        images = set()
+        with zipfile.ZipFile(self.pages / "melotte-presets.zip") as kit:
+            for route in atlas.CHAPTERS:
+                name = f"{route}-galaxy.webp"
+                image = (atlas.SOURCE / name).read_bytes()
+                self.assertEqual((self.pages / name).read_bytes(), image)
+                self.assertEqual(kit.read(name), image)
+                images.add(image)
+        self.assertEqual(len(images), len(atlas.CHAPTERS))
+        with tempfile.TemporaryDirectory() as folder, patch.object(atlas, "SOURCE", Path(folder)):
+            with self.assertRaisesRegex(ValueError, "Missing galaxy texture"):
+                atlas.package(self.data["atlas"])
+            (Path(folder) / "atleyra-galaxy.webp").write_bytes(b"invalid")
+            with self.assertRaisesRegex(ValueError, "Unexpected galaxy texture"):
+                atlas.package(self.data["atlas"])
+
     @unittest.skipUnless(shutil.which("node"), "requires Node for JS syntax checks")
     def test_atlas_scripts(self):
         for script in [self.pages / "atlas.js", *sorted(atlas.SOURCE.glob("*.js"))]:
             subprocess.run(["node", "--check", str(script)], check=True)
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node to exercise the tunnel")
+    def test_tunnel_cycle_boundaries(self):
+        subprocess.run(["node", str(Path(__file__).with_name("test_flight.cjs"))], check=True)
 
     def test_release_scene_matches_downloads(self):
         for html in (self.homepage, self.preview):
@@ -184,7 +206,8 @@ class PresetTest(unittest.TestCase):
             expected = {"index.html", "README.md", "AGENTS.md", "CLAUDE.md", "registry.json", "chat-sky.svg",
                         "stars.svg", "gallery.css", "planet.js", "surface.worker.js", *galaxy.CSS, *galaxy.SCRIPTS,
                         "fragments/head.html", "fragments/sky.html", "melotte.svg", "atlas.html",
-                        "atlas.css", "atlas.js", "aylbi.png", "alpine.png"}
+                        "atlas.css", "atlas.js", "aylbi.png", "alpine.png",
+                        "atleyra-galaxy.webp", "aylbi-galaxy.webp"}
             for key in self.data["worlds"]:
                 expected.update((key + ".webp", f"fragments/{key}.html"))
                 self.assertEqual(kit.read(f"fragments/{key}.html").decode(), galaxy.world(key, self.data, ""))

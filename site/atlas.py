@@ -178,6 +178,15 @@ def package(data):
         if not image.startswith(b"\x89PNG\r\n\x1a\n") or len(image) > 400 * 1024:
             raise ValueError("Unexpected artwork " + name)
         compiled[name] = image
+    for route in CHAPTERS:
+        name = f"{route}-galaxy.webp"
+        path = SOURCE / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("Missing galaxy texture " + name)
+        image = path.read_bytes()
+        if image[:4] != b"RIFF" or image[8:12] != b"WEBP" or len(image) > 256 * 1024:
+            raise ValueError("Unexpected galaxy texture " + name)
+        compiled[name] = image
     count = len(json.loads(read(PROJECT / "models/catalog.json")))
     for ext, group in (("css", STYLE), ("js", SCRIPT)):
         body = "\n".join(f"/* {key}.{ext} */\n{read(SOURCE / (key + '.' + ext))}" for key in group)

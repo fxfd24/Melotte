@@ -328,7 +328,7 @@ function mount() {
     new ResizeObserver(() => {
       if (abs(h - canvas.clientHeight) > 0.5 || abs(w - canvas.clientWidth) > 0.5) refitMap();
     }).observe(scene);
-  document.addEventListener('visibilitychange', request);
+  document.addEventListener('visibilitychange', visibilityChanged);
   en = args.get('lang') === 'en';
   resize();
   doc.classList.add('ready');
