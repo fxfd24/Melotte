@@ -98,6 +98,13 @@ namespace Orbit {
             if(item!=null && Marshal.IsComObject(item)) Marshal.ReleaseComObject(item);
         }
         public static DeskApp[] Discover(string goal,IntPtr current,CancellationToken cancel) {
+            cancel.ThrowIfCancellationRequested();
+            var playback=PlaybackGoal.Read(goal);
+            if(playback!=null && playback.UseForeground) {
+                var focus=Inspect(current);
+                return focus!=null && Usable(focus.App) && !Cloaked(current)?
+                    new[]{Bound(focus,current)}:new DeskApp[0];
+            }
             var apps=new List<DeskApp>();
             EnumWindows(delegate(IntPtr window,IntPtr unused) {
                 if(cancel.IsCancellationRequested) return false;

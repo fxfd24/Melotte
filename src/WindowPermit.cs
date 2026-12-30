@@ -13,7 +13,7 @@ namespace Orbit {
         static readonly Regex negative=new Regex(@"\b(не|без|нельзя|только обсудить|отмена|кроме|никогда|отмени|или|потом|но|not|never|except|don't|or)\b",RegexOptions.IgnoreCase);
         static readonly Regex unsafeName=new Regex(@"\b(удали\w*|оплат\w*|купить|разреш\w*|запуск\w*|запусти\w*|установ\w*|скача\w*|перевод\w*|отправ\w*|delete|pay|buy|allow|install|run|send|submit)\b",RegexOptions.IgnoreCase);
         public readonly string Request,Instruction,Recipient="",Payload="";
-        public readonly bool Send,Negated;
+        public readonly bool Send,Negated,ExplicitEnter,ReadOnly;
         public bool ExactDraft {get{return !Negated && Recipient.Length>0 && Payload.Length>0;}}
         static string Quoted(Match match) {
             for(int i=1;i<match.Groups.Count;i++) if(match.Groups[i].Success) return match.Groups[i].Value;
@@ -24,7 +24,9 @@ namespace Orbit {
             var matches=quotes.Matches(Request);
             string syntax=quotes.Replace(Request," ");
             Negated=negative.IsMatch(syntax);
+            ReadOnly=Regex.IsMatch(syntax,@"\b(?:ничего не (?:меняй|изменяй|трогай)|без изменений|без правок|do not change anything|read only)\b",RegexOptions.IgnoreCase);
             Send=send.IsMatch(syntax) && !Negated;
+            ExplicitEnter=!Negated && Regex.IsMatch(syntax,@"\b(?:нажми(?:те)?|нажать|press|hit)\s+(?:клавишу\s+)?(?:enter|return|энтер|ввод)\b",RegexOptions.IgnoreCase);
             HasSymbol=symbols.IsMatch(Request);
             if(!Negated && (Send || compose.IsMatch(syntax)) && (matches.Count>0 || HasSymbol)) {
                 var parts=SplitMessage(Request,matches);
@@ -113,6 +115,8 @@ namespace Orbit {
         readonly uint pid;
         readonly long started;
         public readonly TaskText Text;
+        public readonly PlaybackGoal Playback;
+        public ControlView Pressed {get;private set;}
         public bool Vision {get;private set;}
         readonly bool automatic;
         public string DraftKey {get;private set;}
@@ -125,6 +129,7 @@ namespace Orbit {
         public WindowPermit(DeskApp approved,string goal,bool vision,bool allowAutomatic=true) {
             app=approved;handle=approved.Window;pid=approved.Pid;started=approved.Started;
             Vision=vision;Text=new TaskText(goal);automatic=allowAutomatic;
+            Playback=Text.Negated?null:PlaybackGoal.Read(goal);
         }
         public void AllowVision() {Vision=true;}
         public bool Bound(Scene scene,string goal) {
@@ -139,6 +144,7 @@ namespace Orbit {
             var scene=step.View;var item=step.Item;
             if(!automatic || Submitted || HasDraft || !Bound(scene,goal) || item==null || item.Visual || !item.Enabled ||
                 !scene.Controls.Contains(item) || Text.Negated) return false;
+            if(step.Op==Operation.Click && Playback!=null && Pressed==null && Playback.CanPress(scene,item)) return true;
             if(step.Op==Operation.Click)
                 return Text.Named(item.Name) && UniqueRow(scene,item) && (!item.Selected || item.Activates) &&
                     (!item.Activates || Text.Recipient.Length>0 ||
@@ -150,6 +156,8 @@ namespace Orbit {
             return TaskText.Composer(item) && item==EmptyComposer(scene) && step.Argument==Text.Payload;
         }
         public void Record(DeskAction step) {
+            RememberControls(step);
+            if(Playback!=null && step.Op==Operation.Click && Playback.Desired(step.Item)) Pressed=step.Item;
             if(step.Op==Operation.Type && !step.Item.Search) {
                 DraftKey=step.Item.Key;Draft=step.Argument;DraftTitle=step.View.Title;
                 editorName=step.Item.Name;editorKind=step.Item.Kind;editorDocument=step.Item.Document;
@@ -185,8 +193,15 @@ namespace Orbit {
             if(step==null || step.Item==null || !Bound(step.View,goal) || Submitted ||
                 !step.Item.Enabled || !step.View.Controls.Contains(step.Item))
                 throw new InvalidDataException("Изменились задача или окно. Начни заново.");
+            if(Text.ReadOnly && (step.Op==Operation.Type || step.Op==Operation.Enter || step.Op==Operation.Click))
+                throw new InvalidDataException("Оставил окно без изменений.");
+            if(Playback!=null && (Pressed!=null || step.Op==Operation.Click && PlaybackGoal.Role(step.Item)!=0 &&
+                (!Playback.Desired(step.Item) || !Playback.Here(step.View) || PlaybackGoal.Controls(step.View).Length!=1)))
+                throw new InvalidDataException("Состояние плеера изменилось. Повторно нажимать не буду.");
             if(Submission(step) && (!Text.Send || Text.Negated || !HasDraft || CheckedDraft(step.View)==null))
                 throw new InvalidDataException("Проверь задачу и содержимое поля. Отправка остановлена.");
+            if(step.Op==Operation.Enter && !step.Item.Search && !Text.ExplicitEnter && !Submission(step))
+                throw new InvalidDataException("Для ввода текста не нужно нажимать Enter.");
             if(!Text.ExactDraft) return;
             if((HasDraft || step.Op==Operation.Enter) && !Submission(step) ||
                 step.Op==Operation.Click && !Submission(step) &&

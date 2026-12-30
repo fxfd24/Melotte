@@ -208,8 +208,10 @@ namespace Orbit {
                 if(skill.PC && !pc) {AssistantStatus("Для этого навыка нужен доступ к приложениям.");return;}
                 if(!PrepareSkill(skill)) {AssistantStatus("Проверь шаги в разделе «Навыки».");return;}
             } else {
-                string intent=message?null:Mini.Intent(planned);
-                if(intent!=null && (!model || !Model.Neural(BrainKey) || ClearLocalCommand(Mini.Clean(planned)))) PrepareIsland(intent);
+                // A task in a specific window must not turn into a global media key
+                // or an island settings shortcut because Mini recognized one noun.
+                string intent=message || model && Model.Neural(BrainKey) || PlaybackGoal.WindowRequest(planned)?null:Mini.Intent(planned);
+                if(intent!=null) PrepareIsland(intent);
                 if(description==null && model && Model.Neural(BrainKey)) {
                     if(!checking) StartFlight(planned);
                     return;

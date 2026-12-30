@@ -1,0 +1,119 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Windows;
+
+namespace Orbit {
+    partial class Island {
+        static ControlView TransportControl(string key,string name) {
+            return new ControlView {Key=key,Kind="Button",Name=name,Enabled=true,Clickable=true,InvokableButton=true,
+                Box=new Rect(240,125,80,35)};
+        }
+        static bool Refused(WindowPermit permit,DeskAction action,string task) {
+            try {permit.CheckStep(action,task);return false;}
+            catch(InvalidDataException){return true;}
+        }
+        void CheckPlaybackTasks() {
+            var app=new DeskApp{Name="Nimbus",Window=new IntPtr(21),Pid=42,Started=101,Current=true};
+            var apps=new[]{new DeskApp{Name="Другой плеер"},app};
+            const string task="Включи музыку";
+            var scene=new Scene {App=app,Title="Орбита — Nimbus",Bounds=new Rect(0,0,800,600)};
+            var permit=new WindowPermit(app,task,false);
+            Func<AgentPlan> plan=()=>new AgentPlan(task,new string[0],apps,scene,permit);
+            var choose=new AgentPlan(task,new string[0],apps,null).Options.Single();
+            Assert(choose.App==app && choose.Review(task,null) && ApprovalNote(choose,task).Contains("один раз"),
+                "The current window is only a suggestion. A new task must be reviewed");
+            app.Current=false;
+            Assert(new AgentPlan(task,new string[0],apps,null).Options.Single().Op==Operation.Ask,"Do not guess the player");
+            app.Current=true;
+            for(int i=0;i<80;i++) scene.Controls.Add(TransportControl("extra"+i,"Подборка "+i));
+            var play=TransportControl("main","Воспроизвести");
+            scene.Controls.Add(play);
+            var start=plan().Options.Single();
+            Assert(start.Item==play && start.Op==Operation.Click && !start.Review(task,permit) && start.Review(task,null) &&
+                start.Review(task+"!",permit) && !Refused(permit,start,task),"Unique player beyond the prompt, scoped to one task");
+            Assert(start.Review(task,new WindowPermit(app,task,false,false)),"Clarification cannot extend playback approval");
+            foreach(var text in new[]{"Не включай музыку","Открой музыку","Включи музыку и удали всё",
+                "Напиши «Включи музыку»","Купи и слушай","Открой радио, но не включай музыку","Play music or pause"}) {
+                var other=new WindowPermit(app,text,false);
+                Assert(other.Playback==null && start.Review(text,other),"No implied playback");
+            }
+            var wrong=TransportControl("other","Play");
+            scene.Controls.Add(wrong);
+            Assert(start.Review(task,permit) && Refused(permit,start,task) && plan().Options.Single().Op==Operation.Ask,
+                "Two equivalent playback controls never authorize a guess");
+            scene.Controls.Remove(wrong);
+            scene.Truncated=true;Assert(start.Review(task,permit),"Incomplete view requires review");scene.Truncated=false;
+            scene.Visual=true;Assert(start.Review(task,permit),"No implicit image access");scene.Visual=false;
+            play.InvokableButton=false;Assert(start.Review(task,permit),"No automatic coordinate fallback");play.InvokableButton=true;
+            play.Enabled=false;Assert(start.Review(task,permit) && plan().Options.Single().Op==Operation.Wait,"Disabled");play.Enabled=true;
+            var original=play.Box;play.Box=new Rect(-45,-100,12,9);
+            Assert(start.Review(task,permit),"Out-of-window control");play.Box=original;
+            var fake=TransportControl("other","Play and pay");
+            Assert(PlaybackGoal.Role(fake)==0,"No partial label match");
+            fake.Name="Пауза";fake.DataRow=true;Assert(PlaybackGoal.Role(fake)==0,"Track titles are not player controls");
+            bool cancelled=false;
+            try {plan().Next(null,null,null,new CancellationToken(true)).GetAwaiter().GetResult();}
+            catch(OperationCanceledException){cancelled=true;}
+            Assert(cancelled,"Stop also cancels a fast local decision");
+            app.Started++;
+            Assert(Refused(permit,start,task) && start.Review(task,permit),"Same handle, different process");
+            app.Started--;
+            permit.Record(start);
+            Assert(plan().Options.Single().Op==Operation.Wait && Refused(permit,start,task),"Delayed response must not toggle twice");
+            var another=TransportControl("new","Pause");
+            another.Box=new Rect(10,10,35,20);
+            scene.Controls.Remove(play);scene.Controls.Add(another);
+            Assert(plan().Options.Single().Op==Operation.Wait,"An unrelated button is not evidence");
+            scene.Controls.Remove(another);scene.Controls.Add(TransportControl("main","Пауза"));
+            var done=plan().Options.Single();
+            Assert(done.Observed && done.Op==Operation.Done && done.Argument.Contains("Пауза"),"Post-action state was checked");
+            permit=new WindowPermit(app,task,false);
+            Assert(plan().Options.Single().Op==Operation.Done,"Do not pause an already playing item");
+            const string pause="Поставь музыку на паузу";
+            var hold=new WindowPermit(app,pause,false);
+            Assert(!new AgentPlan(pause,new string[0],apps,scene,hold).Options.Single().Review(pause,hold),
+                "Separate pause task");
+            const string visit="Открой в Nimbus Радио и включи музыку";
+            var nav=new WindowPermit(app,visit,false);
+            scene.Controls.Clear();scene.Controls.Add(play);
+            var link=TransportControl("link","Радио");scene.Controls.Add(link);
+            var route=new AgentPlan(visit,new string[0],apps,scene,nav).Options.Single();
+            Assert(route.Item==link && route.Review(visit,nav) && Refused(nav,start,visit),"Never start a different page's player");
+            scene.Title="Загрузка…";
+            Assert(new AgentPlan(visit,new[]{route.Trace},apps,scene,nav).Options.Single().Op==Operation.Wait,"Wait for navigation");
+            scene.Title="Радио — Nimbus";
+            var ready=new AgentPlan(visit,new[]{route.Trace},apps,scene,nav).Options.Single();
+            Assert(ready.Item==play && !ready.Review(visit,nav),"Act on the requested page after navigation");
+            CheckChangingControls(app);
+        }
+        void CheckChangingControls(DeskApp app) {
+            const string goal="Перейди к уведомлениям";
+            var permit=new WindowPermit(app,goal,false);
+            var page=new Scene {App=app,Title="Настройки"};
+            var menu=TransportControl("menu","Меню");
+            page.Controls.Add(menu);
+            for(int i=0;i<80;i++) page.Controls.Add(TransportControl("item"+i,"Карточка "+i));
+            permit.Record(new DeskAction{Op=Operation.Click,Item=menu,View=page});
+            var alerts=TransportControl("recent","Notifications");
+            page.Controls.Add(alerts);
+            var next=new AgentPlan(goal,new[]{"Нажать «Меню»"},new[]{app},page,permit);
+            Assert(next.NeedsModel && next.Options.Any(o=>o.Item==alerts) && !next.Options.Any(o=>o.Item==menu) &&
+                next.Prompt.Contains("[new]") && next.Prompt.Length<1500,"Prioritize new items and suppress unchanged buttons");
+            page.Controls.Clear();
+            var body=new ControlView {Key="p",Name="Текст",Edit=true,Value="",Enabled=true};
+            page.Controls.Add(body);page.Controls.Add(TransportControl("submit","Отправить"));
+            const string write="Введи «Сообщение»";
+            var writing=new WindowPermit(app,write,false);
+            var typed=new DeskAction {Op=Operation.Type,Item=body,View=page,Argument="Сообщение"};
+            writing.Record(typed);body.Value=typed.Argument;
+            var finish=new AgentPlan(write,new[]{typed.Trace},new[]{app},page,writing).Options.Single();
+            Assert(finish.Observed && finish.Op==Operation.Done &&
+                Refused(writing,new DeskAction{Op=Operation.Enter,View=page,Item=body},write),"Typing never implies Enter or send");
+            body.Value+="!";
+            Assert(new AgentPlan(write,new[]{typed.Trace},new[]{app},page,writing).Options.Single().Op==Operation.Stop,
+                "A changed field cannot prove the intended text");
+        }
+    }
+}

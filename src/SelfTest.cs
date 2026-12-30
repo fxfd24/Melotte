@@ -52,8 +52,11 @@ namespace Orbit {
             view.Controls.Add(new ControlView {Edit=true,Enabled=true,Name="Сообщение",Kind="Поле",Value="Привет, как дела?",Key="3"});
             var agent=new AgentPlan(task,new string[0],new[]{app},view);
             Assert(agent.Decode("OPEN32\n")==null && !agent.Options.Any(a=>a.Op==Operation.Type),"Existing content protected");
-            var action=agent.Options.Single(a=>a.Op==Operation.Click);
-            Assert(action.Review(task) && agent.Options.Single(a=>a.Op==Operation.Enter).Review(task),"Submission requires approval");
+            Assert(!agent.Options.Any(a=>a.Op==Operation.Click || a.Op==Operation.Enter),
+                "A pre-existing message is not offered for submission");
+            var action=new DeskAction{Op=Operation.Click,View=view,Item=button};
+            var enter=new DeskAction{Op=Operation.Enter,View=view,Item=view.Controls[2]};
+            Assert(action.Review(task) && enter.Review(task),"Even a forged action needs approval");
             bool denied=false;
             try {DesktopActions.Act(action,false,task,System.Threading.CancellationToken.None);} catch(InvalidOperationException){denied=true;}
             Assert(denied,"Cannot run without approval");
@@ -61,7 +64,7 @@ namespace Orbit {
             denied=false;
             try{DesktopActions.Validate(action,other);}catch(InvalidDataException){denied=true;}
             Assert(denied && DesktopActions.Validate(action,view)==button,"Window identity");
-            CheckDataChoices();CheckPermit();CheckAgentDisplay();
+            CheckDataChoices();CheckPermit();CheckPlaybackTasks();CheckAgentDisplay();
             Review("Шаг 4   ·   "+action.Text,ApprovalBody(action,task,"","Привет, как дела?"),ApprovalNote(action),AuthorizeLabel(action),Orbi.Mood.Review);
             returnButton.Content="Стоп";
         }

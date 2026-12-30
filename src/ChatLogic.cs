@@ -130,7 +130,7 @@ namespace Orbit {
             if(input.Length==0) {AssistantStatus("Напиши сообщение или нажми микрофон.");phraseBox.Focus();return;}
             if(actionMode) {Plan(input,true);return;}
             // A quoted payload is data, even when it names a tour, a skill or a timer.
-            if(input.Length<=900 && new TaskText(input).Addressed) {
+            if(input.Length<=900 && (new TaskText(input).Addressed || PlaybackGoal.WindowRequest(input))) {
                 Ask(input);OfferActions(input);return;
             }
             string clean=Mini.Clean(input);

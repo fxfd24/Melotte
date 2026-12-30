@@ -44,7 +44,7 @@ if ($ReplayModel) {
 }
 if ($WindowLab) {
     if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') {throw 'Use only in Windows CI.'}
-    & $compiler @refs /main:Orbit.WindowLab /out:build\WindowLab.exe build\Version.g.cs src\*.cs tools\WindowLab.cs tools\IslandLab.cs
+    & $compiler @refs /main:Orbit.WindowLab /out:build\WindowLab.exe build\Version.g.cs src\*.cs tools\WindowLab.cs tools\IslandLab.cs tools\BrowserLab.cs
     if ($LASTEXITCODE) {throw 'Window test compilation failed'}
     & .\build\WindowLab.exe
     if ($LASTEXITCODE) {throw 'Isolated window interaction failed'}
