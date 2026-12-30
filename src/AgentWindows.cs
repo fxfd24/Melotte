@@ -75,7 +75,8 @@ namespace Orbit {
                 type==ControlType.CheckBox || type==ControlType.TabItem || type==ControlType.TreeItem ||
                 type==ControlType.RadioButton || type==ControlType.Hyperlink || type==ControlType.ComboBox ||
                 type==ControlType.DataItem || type==ControlType.SplitButton;
-            string label=type==ControlType.ListItem?ControlView.RowName(info.Name):AgentPlan.Short(info.Name,130);
+            string label=type==ControlType.ListItem?ControlView.RowName(info.Name):
+                type==ControlType.TabItem?ControlView.TabName(info.Name):AgentPlan.Short(info.Name,130);
             if(field && label.Length==0) label=AgentPlan.Short(info.HelpText,80);
             if(field && label.Length==0) label=VisibleLabel(el,root,app,bounds);
             if(PrivateField.IsMatch(label+" "+info.AutomationId+" "+info.ClassName+(field?" "+info.HelpText:""))) return null;
@@ -84,6 +85,8 @@ namespace Orbit {
             var item=new ControlView {Name=label,Kind=info.LocalizedControlType,Box=box,Focused=info.HasKeyboardFocus,
                 Enabled=info.IsEnabled,Key=String.Join(".",(int[])el.GetCachedPropertyValue(AutomationElement.RuntimeIdProperty)),Value="",Clickable=clickable && label.Length!=0,
                 DataRow=type==ControlType.ListItem || type==ControlType.TreeItem || type==ControlType.DataItem,
+                InvokableButton=type==ControlType.Button && (bool)el.GetCachedPropertyValue(AutomationElement.IsInvokePatternAvailableProperty),
+                Tab=type==ControlType.TabItem,
                 Activates=type==ControlType.ListItem && (bool)el.GetCachedPropertyValue(AutomationElement.IsInvokePatternAvailableProperty),
                 Document=type==ControlType.Document};
             object pattern;
@@ -119,6 +122,7 @@ namespace Orbit {
         }
         // Some providers mark every list item as on-screen. Ask for bounds
         // alone first. Never fetch names or previews of rows outside the viewport.
+        const int SiblingBudget=192,WindowBudget=768;
         static List<AutomationElement> ListRows(AutomationElement parent,Rect window,System.Windows.Automation.Condition visible,
             CacheRequest metadata,CancellationToken cancel,Scene view) {
             var positions=new CacheRequest {TreeScope=TreeScope.Element,TreeFilter=Automation.ControlViewCondition};
@@ -130,7 +134,7 @@ namespace Orbit {
             var rows=new List<AutomationElement>();
             for(int i=0;i<children.Count;i++) {
                 cancel.ThrowIfCancellationRequested();
-                if(i>=10000 || rows.Count>=96) {view.Truncated=true;break;}
+                if(i>=10000 || rows.Count>=SiblingBudget) {view.Truncated=true;break;}
                 var candidate=children[i];
                 if(VisibleRow(viewport,candidate.Cached.BoundingRectangle)) rows.Add(candidate.GetUpdatedCache(metadata));
             }
@@ -153,15 +157,16 @@ namespace Orbit {
             var visible=new AndCondition(Automation.ControlViewCondition,
                 new PropertyCondition(AutomationElement.IsOffscreenProperty,false));
             var timer=System.Diagnostics.Stopwatch.StartNew();
-            while(stack.Count>0 && visited<500 && timer.ElapsedMilliseconds<5500) {
+            while(stack.Count>0 && visited<WindowBudget && timer.ElapsedMilliseconds<5500) {
                 cancel.ThrowIfCancellationRequested();
                 var parent=stack.Dequeue();
                 try {
+                    string parentKey=parent==root?"":String.Join(".",(int[])parent.GetCachedPropertyValue(AutomationElement.RuntimeIdProperty));
                     List<AutomationElement> rows=parent!=root && parent.Cached.ControlType==ControlType.List?
                         ListRows(parent,bounds,visible,cache,cancel,view):null;
                     int siblings=0;
                     var child=rows==null?walker.GetFirstChild(parent,cache):rows.FirstOrDefault();
-                    while(child!=null && visited++<500 && ++siblings<=95 && timer.ElapsedMilliseconds<5500) {
+                    while(child!=null && visited++<WindowBudget && ++siblings<=SiblingBudget && timer.ElapsedMilliseconds<5500) {
                         cancel.ThrowIfCancellationRequested();
                         if(child.Cached.ProcessId==app.Pid && !child.Cached.IsOffscreen) {
                             if(child.Cached.IsPassword || PrivateField.IsMatch(child.Cached.ClassName+" "+child.Cached.AutomationId)) {
@@ -169,6 +174,7 @@ namespace Orbit {
                             } else {
                                 var item=InspectControl(child,root,app,bounds);
                                 if(item!=null) {
+                                    item.ParentKey=parentKey;
                                     view.Controls.Add(item);
                                     if(map!=null) map[item.Key]=child;
                                 }
@@ -186,7 +192,7 @@ namespace Orbit {
             if(sensitive) throw new InvalidDataException("На экране есть защищённое поле. Продолжи вручную.");
             view.Truncated|=stack.Count>0;
             CheckFront(app,cancel);
-            if(visual || fallback && !view.Controls.Any(c=>c.Enabled && (c.Edit || c.Record))) {
+            if(visual || fallback && !view.Controls.Any(c=>c.Enabled && (c.Edit || c.Record || c.InvokableButton))) {
                 if(view.Truncated) throw new InvalidDataException("Окно слишком сложное для проверки снимка.");
                 AddScreenLabels(view,cancel);
                 view.Visual=true;
@@ -259,6 +265,7 @@ namespace Orbit {
                 ((InvokePattern)p).Invoke();
                 return;
             }
+            if(action.Item.InvokableButton) throw new InvalidDataException(Stale);
             if(el!=null && el.TryGetCurrentPattern(SelectionItemPattern.Pattern,out p)) {
                 CheckFront(app,cancel);
                 ((SelectionItemPattern)p).Select();
@@ -285,7 +292,9 @@ namespace Orbit {
             if(current.Length!=1 || current[0].Edit!=pending.Item.Edit || current[0].Clickable!=pending.Item.Clickable ||
                 current[0].Scroll!=pending.Item.Scroll || current[0].Visual!=pending.Item.Visual ||
                 current[0].Selectable!=pending.Item.Selectable || current[0].DataRow!=pending.Item.DataRow ||
-                current[0].Document!=pending.Item.Document || current[0].Activates!=pending.Item.Activates) throw new InvalidDataException(Stale);
+                current[0].Document!=pending.Item.Document || current[0].Activates!=pending.Item.Activates ||
+                current[0].InvokableButton!=pending.Item.InvokableButton || current[0].Tab!=pending.Item.Tab ||
+                current[0].ParentKey!=pending.Item.ParentKey) throw new InvalidDataException(Stale);
             return current[0];
         }
         public static void Act(DeskAction action,bool approved,string goal,CancellationToken cancel,WindowPermit permit=null) {

@@ -17,7 +17,7 @@ namespace Orbit {
             public readonly CancellationTokenSource Stop=new CancellationTokenSource();
             public TaskCompletionSource<string> Approval;
             public readonly List<string> Trail=new List<string>();
-            public bool Ask,Compact,Escape,Opening,ReadImage,Briefed,LostFocus;
+            public bool Ask,Asked,Compact,Escape,Opening,ReadImage,Briefed,LostFocus;
             public AgentOverlay Overlay;
             public void Cancel() {
                 Stop.Cancel();ReleaseScreen();
@@ -201,10 +201,18 @@ namespace Orbit {
             if(permit!=null && permit.HasDraft && permit.Submission(action))
                 return action.Op==Operation.Enter?"Проверь адресата и текст. Айлби нажмёт Enter в этом поле один раз.":
                     "Проверь адресата и текст. Айлби нажмёт «Отправить» один раз.";
+            var playback=action.Op==Operation.Open?PlaybackGoal.Read(goal):null;
+            if(playback!=null)
+                return "Разреши прочитать окно, "+(playback.Destination(action.App)==""?"":"выбрать указанную вкладку, ")+
+                    "один раз нажать «"+playback.Button+"» и проверить плеер.";
             if(action.Op==Operation.Open) return new TaskText(goal).ExactDraft?
                 "Айлби проверит окно, найдёт адресата и подготовит черновик. Для отправки спросит ещё раз.":
                 "Айлби сможет читать окно, искать и открывать точные совпадения. Ввод текста потребует подтверждения.";
             if(action.Op==Operation.Scan) return "Модель получит только подписи. Для нажатия потребуется отдельное разрешение.";
+            if(action.Op==Operation.Enter && action.Item.Search)
+                return "Проверь запрос. Приложение может отправить его в интернет.";
+            if(action.Op==Operation.Click && permit!=null && permit.Playback!=null)
+                return "Проверь окно и кнопку. Айлби нажмёт её один раз.";
             if(action.MaySubmit) return "Проверь окно, адресата и текст. Это действие может отправить данные.";
             return "Проверь, в какое поле попадёт текст. Он может стать виден другим.";
         }
@@ -220,13 +228,18 @@ namespace Orbit {
         }
         async void StartFlight(string goal) {
             if(checking || flight!=null || !Model.Neural(BrainKey) || !expanded || page!=Page.Agent) return;
+            await RunWindowTask(goal);
+        }
+        async Task RunWindowTask(string goal) {
             var intent=new TaskText(goal);
             var run=flight=new Flight();
             ai=run.Stop;
             run.Escape=RegisterHotKey(hwnd,101,0x4000,0x1B);
             var token=run.Stop.Token;
             string key=BrainKey;
-            var start=commandTarget;
+            // WM_ACTIVATE reports the previous foreground window. This is a
+            // routing hint only. Inspect its live identity and ask on every task.
+            var start=previousApp!=IntPtr.Zero?previousApp:commandTarget;
             run.Step=1;AssistantStatus(null);
             Busy(run,"Ищу приложения…");
             string result="Достигнут предел шагов. Проверь результат в приложении.";
@@ -279,23 +292,33 @@ namespace Orbit {
                         unready=0;
                     }
                     var plan=new AgentPlan(goal,run.Trail,apps,scene,run.Permit);
-                    Busy(run,"Выбираю следующий шаг…",Orbi.Mood.Planning);
+                    if(plan.NeedsModel) Busy(run,"Выбираю следующий шаг…",Orbi.Mood.Planning);
                     int step=run.Step;
                     var log=new Progress<string>(text=>{
                         if(flight==run && run.Compact && run.Step==step && run.State==Orbi.Mood.Planning) progressTitle.Text=text;
                     });
-                    var action=await plan.Next(Brain,key,log,token);
+                    var action=await plan.Next(plan.NeedsModel?Brain:null,key,log,token);
                     token.ThrowIfCancellationRequested();
                     if(action==null) {result="Модель не выбрала допустимый шаг. Уточни задачу.";break;}
-                    if(action.Op==Operation.Done) {
-                        result=action.Argument;finished=true;break;
+                    if(action.Op==Operation.Done || action.Op==Operation.Stop) {
+                        result=action.Argument;finished=action.Op==Operation.Done;verified=action.Observed;break;
                     }
                     if(action.Op==Operation.Wait) {
-                        if(++waiting>2) {result="Изменений не видно. Проверь приложение.";break;}
-                        Busy(run,"Жду ответа приложения…",Orbi.Mood.Waiting);
-                        run.Trail.Add(action.Text);await Task.Delay(900,token);continue;
+                        bool player=run.Permit!=null && run.Permit.Playback!=null;
+                        if(++waiting>(player?4:2)) {
+                            result=!player?"Изменений не видно. Проверь приложение.":run.Permit.Pressed!=null?
+                                "Не увидел смену кнопки. Проверь плеер. Повторно нажимать не буду.":
+                                "Не вижу доступной кнопки плеера. Открой его на экране и повтори просьбу.";
+                            break;
+                        }
+                        Busy(run,action.Argument.Length>0?action.Argument:"Жду ответа приложения…",Orbi.Mood.Waiting);
+                        if(waiting==1) run.Trail.Add(action.Text);
+                        await Task.Delay(player?Math.Min(1100,waiting*300):900,token);continue;
                     }
                     waiting=0;
+                    if(action.Op==Operation.Ask && run.Asked) {
+                        result="Не удалось определить одну цель. Открой нужный элемент и повтори просьбу.";break;
+                    }
                     bool submit=run.Permit!=null && run.Permit.Submission(action) && run.Permit.HasDraft;
                     if(run.Permit!=null && action.Item!=null) run.Permit.CheckStep(action,goal);
                     bool review=action.Review(goal,run.Permit);
@@ -319,8 +342,10 @@ namespace Orbit {
                             if(!intent.AcceptsClarification(reply)) {
                                 result="Задача остановлена. Если нужны изменения, отредактируй просьбу.";break;
                             }
+                            run.Asked=true;
                             run.Trail.Add("Уточнение пользователя: "+AgentPlan.Short(reply,200));
                             if(!intent.ExactDraft) goal=planned+"\nУточнение: "+AgentPlan.Short(reply,200);
+                            if(app==null) apps=await Task.Run(()=>DesktopActions.Discover(goal,start,token),token);
                             if(app!=null) run.Permit=new WindowPermit(app,goal,run.Permit.Vision,false);
                             continue;
                         }

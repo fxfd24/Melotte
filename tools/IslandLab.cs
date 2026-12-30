@@ -34,6 +34,60 @@ namespace Orbit {
             Dispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(delegate{}));
             UpdateLayout();
         }
+        // Only the disposable browser started by BrowserLab may be used here.
+        // Exercise the product task loop, including its permission, focus and
+        // cancellation state. No keyboard, global media key or model download.
+        internal static void CheckPlayerFlight(DeskApp browser) {
+            if(Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted" ||
+                Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true" ||
+                browser.Window==IntPtr.Zero || GetForegroundWindow()!=browser.Window)
+                throw new InvalidOperationException("Expected the isolated browser in the foreground.");
+            var window=new Island();
+            try {
+                window.Topmost=true;window.Show();window.Activate();
+                window.hwnd=new WindowInteropHelper(window).Handle;
+                window.prefs.Brain="Qwen3.5-4B";
+                window.OpenPanel(Page.Agent);window.NewChat();window.PumpLayout();
+                window.PlayerTask(browser,false);
+                window.PlayerTask(browser,true);
+            } finally {window.StopFlight();window.Close();}
+        }
+        void PlayerTask(DeskApp browser,bool allow) {
+            const string task="Поставь музыку на паузу";
+            previousApp=browser.Window;
+            PrepareTask(task);Plan(task,true);
+            Assert(checking && flight==null && ai==null && description==null && localAction==null &&
+                original==task && reviewBrain==BrainKey && GetForegroundWindow()==hwnd,"Expected a staged textual request");
+            // Test profiles disable RunPlan and StartFlight. Use their internal
+            // task and approval handlers only for this exact isolated window.
+            System.Threading.Tasks.Task work=null;
+            Dispatcher.BeginInvoke(new Action(delegate {work=RunWindowTask(task);}));
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            int reviews=0;bool overlay=false;
+            while((work==null || !work.IsCompleted) && clock.ElapsedMilliseconds<24000) {
+                PumpLayout();
+                var run=flight;
+                if(run!=null && run.Overlay!=null && run.Overlay.Active) overlay=true;
+                if(run!=null && run.Approval!=null && !run.Approval.Task.IsCompleted) {
+                    Assert(++reviews==1 && run.Opening && run.Step==1 && run.Window==null && previousApp==browser.Window &&
+                        draftBox.Text.Contains(task) && draftBox.Text.ToLowerInvariant().Contains(browser.Name.ToLowerInvariant()) &&
+                        allowVision.IsChecked!=true && applyPlan.IsEnabled,"Only review the fixture window once");
+                    if(allow) ApproveStep();
+                    else returnButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }
+                System.Threading.Thread.Sleep(10);
+            }
+            Assert(work!=null && work.IsCompleted,"Player task timed out");
+            work.GetAwaiter().GetResult();
+            Assert(flight==null && ai==null && reviews==1 && brain==null,"Task must finish without an inference engine");
+            if(!allow) {
+                Assert(!overlay && IsChat,"No window or overlay after cancelling the first review");
+                Console.WriteLine("OK: cancelled in the actual WPF player approval");
+                return;
+            }
+            if(!overlay || !draftBox.Text.Contains("«Pause»") || !draftBox.Text.Contains("«Play»") ||
+                reviewStatus.Text!="Готово") throw new InvalidOperationException("Expected the observed player transition: "+draftBox.Text);
+        }
         void Hit(FrameworkElement element,string name,double dx=-1,double dy=-1) {
             var spot=new Point(dx<0?element.ActualWidth/2:dx,dy<0?element.ActualHeight/2:dy);
             var p=element.TranslatePoint(spot,this);

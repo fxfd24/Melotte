@@ -13,7 +13,9 @@ namespace Orbit {
         static readonly Regex negative=new Regex(@"\b(не|без|нельзя|только обсудить|отмена|кроме|никогда|отмени|или|потом|но|not|never|except|don't|or)\b",RegexOptions.IgnoreCase);
         static readonly Regex unsafeName=new Regex(@"\b(удали\w*|оплат\w*|купить|разреш\w*|запуск\w*|запусти\w*|установ\w*|скача\w*|перевод\w*|отправ\w*|delete|pay|buy|allow|install|run|send|submit)\b",RegexOptions.IgnoreCase);
         public readonly string Request,Instruction,Recipient="",Payload="";
-        public readonly bool Send,Negated;
+        public readonly bool Send,Negated,ExplicitEnter,ReadOnly,Refusal;
+        public readonly string SearchQuote="";
+        public readonly bool FinalTyping;
         public bool ExactDraft {get{return !Negated && Recipient.Length>0 && Payload.Length>0;}}
         static string Quoted(Match match) {
             for(int i=1;i<match.Groups.Count;i++) if(match.Groups[i].Success) return match.Groups[i].Value;
@@ -23,8 +25,14 @@ namespace Orbit {
             Request=Instruction=goal??"";
             var matches=quotes.Matches(Request);
             string syntax=quotes.Replace(Request," ");
+            Refusal=Regex.IsMatch(Mini.Clean(syntax),@"^(?:"+Brand.Agent+@" )?(?:пожалуйста |please )?(?:не |ничего не |отмена$|стоп$|отбой$|не надо$|do not |don t |stop$|cancel$)");
             Negated=negative.IsMatch(syntax);
+            if(!Negated && matches.Count==1 && Regex.IsMatch(syntax,@"^\s*(?:найди|поищи|найти|find|search for)\s+[.!?]?\s*$",RegexOptions.IgnoreCase) &&
+                Regex.IsMatch(Request.Substring(matches[0].Index+matches[0].Length),@"^\s*[.!?]?\s*$") &&
+                SafeName(Quoted(matches[0]))) SearchQuote=Quoted(matches[0]);
+            ReadOnly=Regex.IsMatch(syntax,@"\b(?:ничего не (?:меняй|изменяй|трогай)|без изменений|без правок|do not change anything|read only)\b",RegexOptions.IgnoreCase);
             Send=send.IsMatch(syntax) && !Negated;
+            ExplicitEnter=!Negated && Regex.IsMatch(syntax,@"\b(?:нажми(?:те)?|нажать|press|hit)\s+(?:клавишу\s+)?(?:enter|return|энтер|ввод)\b",RegexOptions.IgnoreCase);
             HasSymbol=symbols.IsMatch(Request);
             if(!Negated && (Send || compose.IsMatch(syntax)) && (matches.Count>0 || HasSymbol)) {
                 var parts=SplitMessage(Request,matches);
@@ -38,6 +46,23 @@ namespace Orbit {
                 @"\b(чат(?:е|а)?|переписку с|контакт|chat(?: with)?|contact)\s*$",RegexOptions.IgnoreCase)) {
                 var named=Quoted(matches[0]);
                 if(SafeName(named)) Recipient=named;
+            }
+            // The quoted text can come before a field name as well as after it.
+            // Never treat trailing instructions, a recipient or a second quote as data.
+            if(matches.Count==1 && !Send && !Negated && !ExplicitEnter && !ReadOnly) {
+                var quote=matches[0];
+                string lead=Mini.Clean(Request.Substring(0,quote.Index));
+                string tail=Request.Substring(quote.Index+quote.Length).Trim();
+                bool typing=Regex.IsMatch(lead,@"\b(?:введи|вставь|напечатай|набери|type|enter)$");
+                if(typing && Regex.IsMatch(tail,@"^(?:в поле|into (?:the )?field) [\p{L}\d -]{1,72}[.!]?$",RegexOptions.IgnoreCase) &&
+                    !Regex.IsMatch(tail,@"\b(?:и|затем|далее|нажми|удали|сохрани|and|then|click|save)\b",RegexOptions.IgnoreCase)) {
+                    string exact=Quoted(quote);
+                    if(exact.Length>0 && exact.Length<=900 && exact.Trim()==exact && !Regex.IsMatch(exact,@"[\p{Cc}\p{Cf}\u2028\u2029]")) {
+                        Instruction=syntax.Trim();Payload=exact;FinalTyping=true;
+                    }
+                    return;
+                }
+                FinalTyping=typing && Regex.IsMatch(tail,@"^[.!?]?$");
             }
             if(matches.Count==0 || matches.Count>2 || !(send.IsMatch(syntax) || compose.IsMatch(syntax))) return;
             var last=matches[matches.Count-1];
@@ -113,6 +138,9 @@ namespace Orbit {
         readonly uint pid;
         readonly long started;
         public readonly TaskText Text;
+        public readonly PlaybackGoal Playback;
+        public ControlView Pressed {get;private set;}
+        public bool ChoseTab {get;private set;}
         public bool Vision {get;private set;}
         readonly bool automatic;
         public string DraftKey {get;private set;}
@@ -125,6 +153,7 @@ namespace Orbit {
         public WindowPermit(DeskApp approved,string goal,bool vision,bool allowAutomatic=true) {
             app=approved;handle=approved.Window;pid=approved.Pid;started=approved.Started;
             Vision=vision;Text=new TaskText(goal);automatic=allowAutomatic;
+            Playback=Text.Negated?null:PlaybackGoal.Read(goal);
         }
         public void AllowVision() {Vision=true;}
         public bool Bound(Scene scene,string goal) {
@@ -137,8 +166,11 @@ namespace Orbit {
         }
         public bool Allows(DeskAction step,string goal) {
             var scene=step.View;var item=step.Item;
-            if(!automatic || Submitted || HasDraft || !Bound(scene,goal) || item==null || item.Visual || !item.Enabled ||
+            if(!automatic || Text.Refusal || Text.ReadOnly || Submitted || HasDraft || !Bound(scene,goal) || item==null || item.Visual || !item.Enabled ||
                 !scene.Controls.Contains(item) || Text.Negated) return false;
+            // The playback card never grants generic row selection or typing.
+            if(Playback!=null) return step.Op==Operation.Click && Pressed==null &&
+                ((!ChoseTab || Playback.Titled(scene)) && Playback.CanPress(scene,item) || !ChoseTab && Playback.CanSelect(scene,item));
             if(step.Op==Operation.Click)
                 return Text.Named(item.Name) && UniqueRow(scene,item) && (!item.Selected || item.Activates) &&
                     (!item.Activates || Text.Recipient.Length>0 ||
@@ -150,6 +182,9 @@ namespace Orbit {
             return TaskText.Composer(item) && item==EmptyComposer(scene) && step.Argument==Text.Payload;
         }
         public void Record(DeskAction step) {
+            RememberControls(step);
+            if(Playback!=null && step.Op==Operation.Click && Playback.Desired(step.Item)) Pressed=step.Item;
+            if(Playback!=null && step.Op==Operation.Click && step.Item.Tab) ChoseTab=true;
             if(step.Op==Operation.Type && !step.Item.Search) {
                 DraftKey=step.Item.Key;Draft=step.Argument;DraftTitle=step.View.Title;
                 editorName=step.Item.Name;editorKind=step.Item.Kind;editorDocument=step.Item.Document;
@@ -185,8 +220,16 @@ namespace Orbit {
             if(step==null || step.Item==null || !Bound(step.View,goal) || Submitted ||
                 !step.Item.Enabled || !step.View.Controls.Contains(step.Item))
                 throw new InvalidDataException("Изменились задача или окно. Начни заново.");
+            if(Text.Refusal || Text.ReadOnly && (step.Op==Operation.Type || step.Op==Operation.Enter || step.Op==Operation.Click))
+                throw new InvalidDataException("Оставил окно без изменений.");
+            if(Playback!=null && (Pressed!=null || step.Op==Operation.Click && PlaybackGoal.Role(step.Item)!=0 &&
+                (!Playback.Desired(step.Item) || !Playback.Here(step.View) || ChoseTab && !Playback.Titled(step.View) ||
+                    !PlaybackGoal.Unique(step.View,step.Item))))
+                throw new InvalidDataException("Состояние плеера изменилось. Повторно нажимать не буду.");
             if(Submission(step) && (!Text.Send || Text.Negated || !HasDraft || CheckedDraft(step.View)==null))
                 throw new InvalidDataException("Проверь задачу и содержимое поля. Отправка остановлена.");
+            if(step.Op==Operation.Enter && !step.Item.Search && !Text.ExplicitEnter && !Submission(step))
+                throw new InvalidDataException("Для ввода текста не нужно нажимать Enter.");
             if(!Text.ExactDraft) return;
             if((HasDraft || step.Op==Operation.Enter) && !Submission(step) ||
                 step.Op==Operation.Click && !Submission(step) &&

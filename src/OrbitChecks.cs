@@ -118,6 +118,12 @@ namespace Orbit {
             }
         }
         void CheckMusicModes() {
+            int rejected=0;
+            using(var silent=new MediaBridge()) {
+                silent.RequestPlayback(true,reason=>rejected++)();
+                silent.RequestPlayback(false,reason=>rejected++)();
+            }
+            Assert(rejected==2,"No player means no global key from a text command");
             ClosePanel();
             Assert(!expanded && !quick && prefs.QuickMusic && prefs.MusicLook==0,"Quick player defaults");
             SyncQuick(true,true,CoverDemo,"Пример трека","Полевая запись");

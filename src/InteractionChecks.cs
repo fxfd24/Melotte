@@ -64,6 +64,31 @@ namespace Orbit {
             Assert(touring && flight==null && choices.Count==0 && !actionMode,"Explicit tour is local");
             phraseBox.Text="Другой вопрос";Assert(!touring && !tourTimer.IsEnabled,"Typing ends a requested tour");
             NewChat();
+            SetChatDimensions(394,604);ZoomChat(100);
+            prefs.Brain="mini";
+            const string playerGoal="Включи музыку в этом окне";
+            Request(playerGoal);
+            Assert(!actionMode && flight==null && modelDownload==null && localAction==null,"A model offer never grants access");
+            if(!Lite) {
+                Snapshot("action-model");
+                AnswerChoice("да");
+                Assert(choices.Count==3 && choices[0].Label.StartsWith("Скачать") && ChatBook.Current.Messages.Last().Text.Contains("4B") &&
+                    modelDownload==null && !actionMode && BrainKey=="mini",
+                    "Offer a tested model directly, never treat a conversational yes as download consent");
+                var download=choices.First();phraseBox.Text="другой черновик";
+                Choose(download);
+                Assert(choices.Contains(download) && phraseBox.Text=="другой черновик","Keep a newer draft before model selection");
+                phraseBox.Clear();Choose(download);
+                Assert(choices[0].Label=="Скачать и выбрать" && ChatBook.Current.Messages.Last().Text.Contains("SHA-256") &&
+                    modelDownload==null && !actionMode,"Show the source, license and separate download prompt");
+                Choose(choices.Last());
+                Assert(choices.Count==0 && BrainKey=="mini" && !actionMode && modelDownload==null && flight==null,
+                    "Declining a model offer leaves no pending task");
+                NewChat();Request(playerGoal);Choose(choices[1]);
+                Assert(InSettings && phraseBox.Text==playerGoal,"Manual model browsing preserves the task");
+                SettingsBack();
+                Assert(IsChat && !actionMode && phraseBox.Text==playerGoal,"Returning from the catalog cannot run the task");
+            } else Assert(choices.All(c=>!c.Label.Contains("4B")),"No model download in Lite");
             const string sample="Найди чат с Нико и отправь ей «Таймер на 10 минут»";
             foreach(var local in new[]{"mini","rules"}) {
                 prefs.Brain=local;
@@ -92,6 +117,20 @@ namespace Orbit {
                 Assert(IsChat && !actionMode && phraseBox.Text=="другой вопрос" && choices.Count==0 && flight==null,
                     "Changing model in the island cancels previous action offers");
                 prefs.Brain="Qwen3.5-4B";
+                foreach(var goal in new[]{"Открой Полярную Музыку в Nimbus","Включи музыку в браузере","Включи музыку",
+                    "Включи музыку в этом окне","Открой Радио и включи воспроизведение"}) {
+                    NewChat();Request(goal);
+                    Assert(choices.Count==2 && choices[0].Label=="Подготовить задачу" && !actionMode &&
+                        localAction==null && flight==null,"Window request is not an island shortcut");
+                    Choose(choices[0]);
+                    Assert(actionMode && phraseBox.Text==goal && ai==null && flight==null,"Transfer does not grant access");
+                    Plan(goal,true);
+                    Assert(localAction==null && description==null && flight==null && ai==null,"No Mini interception in Actions");
+                    EditCommand();
+                }
+                NewChat();PrepareTask("Включи музыку");Plan(phraseBox.Text,true);
+                Assert(localAction==null && description==null,"A one-line task still belongs to the approved window");
+                EditCommand();
                 foreach(var goal in new[]{
                     "Надо открыть мр на моём ПК, найти чат с Нико и отправить ей смайлик ❤️",
                     "Надо открыть мр, найти чат «Роман Север» и отправить ему «Покажи обзор Атлейры»",
@@ -277,7 +316,26 @@ namespace Orbit {
             Assert(run.Stop.IsCancellationRequested && flight==null && !permit.Submitted && !progressTimer.IsEnabled && IsChat &&
                 !touring && !workPlanet.Running,"Stop cancels task and motion");
             run.Stop.Dispose();NewChat();
+            if(!Lite) CheckPlayerPermissionCard();
             CheckPointerArtwork();
+        }
+        void CheckPlayerPermissionCard() {
+            string prior=prefs.Brain;
+            prefs.Brain="Qwen3.5-4B";
+            const string task="Открой вкладку «Радио» и включи музыку";
+            var browser=new DeskApp{Name="Браузер",Pid=111,Started=888,Window=new IntPtr(21),Current=true};
+            var open=new DeskAction {Op=Operation.Open,App=browser};
+            var run=flight=new Flight {Opening=true,Step=1};
+            Review("Шаг 1   ·   Доступ к окну",ApprovalBody(open,task,"",""),ApprovalNote(open,task),
+                AuthorizeLabel(open,task),Orbi.Mood.Review);
+            Assert(draftBox.Text.Contains(task) && preview.Text.Contains("вкладку") && preview.Text.Contains("один раз") &&
+                applyPlan.IsDefault && allowVision.IsChecked!=true && run.Permit==null,
+                "One explicit window grant explains tab selection and playback, not image capture");
+            Snapshot("player-permission");
+            returnButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(run.Stop.IsCancellationRequested && flight==null && IsChat && run.Permit==null,"Cancel before access");
+            run.Stop.Dispose();
+            prefs.Brain=prior;NewChat();
         }
     }
 }

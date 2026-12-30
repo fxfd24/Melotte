@@ -52,8 +52,11 @@ namespace Orbit {
             view.Controls.Add(new ControlView {Edit=true,Enabled=true,Name="Сообщение",Kind="Поле",Value="Привет, как дела?",Key="3"});
             var agent=new AgentPlan(task,new string[0],new[]{app},view);
             Assert(agent.Decode("OPEN32\n")==null && !agent.Options.Any(a=>a.Op==Operation.Type),"Existing content protected");
-            var action=agent.Options.Single(a=>a.Op==Operation.Click);
-            Assert(action.Review(task) && agent.Options.Single(a=>a.Op==Operation.Enter).Review(task),"Submission requires approval");
+            Assert(!agent.Options.Any(a=>a.Op==Operation.Click || a.Op==Operation.Enter),
+                "A pre-existing message is not offered for submission");
+            var action=new DeskAction{Op=Operation.Click,View=view,Item=button};
+            var enter=new DeskAction{Op=Operation.Enter,View=view,Item=view.Controls[2]};
+            Assert(action.Review(task) && enter.Review(task),"Even a forged action needs approval");
             bool denied=false;
             try {DesktopActions.Act(action,false,task,System.Threading.CancellationToken.None);} catch(InvalidOperationException){denied=true;}
             Assert(denied,"Cannot run without approval");
@@ -61,7 +64,7 @@ namespace Orbit {
             denied=false;
             try{DesktopActions.Validate(action,other);}catch(InvalidDataException){denied=true;}
             Assert(denied && DesktopActions.Validate(action,view)==button,"Window identity");
-            CheckDataChoices();CheckPermit();CheckAgentDisplay();
+            CheckDataChoices();CheckPermit();CheckPlaybackTasks();CheckAgentDisplay();
             Review("Шаг 4   ·   "+action.Text,ApprovalBody(action,task,"","Привет, как дела?"),ApprovalNote(action),AuthorizeLabel(action),Orbi.Mood.Review);
             returnButton.Content="Стоп";
         }
@@ -140,6 +143,17 @@ namespace Orbit {
             Assert(!small.Fits(Model.Find("Qwen3.5-4B")) && small.Fits(Model.All[0]),"Small machine");
             var hw=new Hardware {GPU="NVIDIA GeForce RTX 4060",VRam=8,Ram=32,FreeRam=16,FreeDisk=48,Threads=20,Vulkan=true};
             hw.Recommend();Assert(hw.Recommended=="Qwen3.5-4B" && hw.OnGPU(Model.Find(hw.Recommended)),"GPU fit");
+            var compact=new Hardware {Ram=8,FreeRam=4,Threads=6};
+            var localModel=Model.Find("Qwen3.5-4B");
+            Assert(Hardware.CanStartCPU(localModel,8,8) && !Hardware.CanStartCPU(localModel,2,8) &&
+                !Hardware.CanStartCPU(localModel,8,1) && !ModelStore.HasSpace(1024L*1024*1024,900L*1024*1024) &&
+                ModelStore.HasSpace(1024L*1024*1024,400L*1024*1024),"Check free RAM, commit budget and current disk space");
+            Assert(ModelStore.ChooseForActions(hw,m=>false,m=>true).key=="Qwen3.5-4B" &&
+                ModelStore.ChooseForActions(compact,m=>false,m=>true).key=="Qwen3.5-2B" &&
+                ModelStore.ChooseForActions(hw,m=>m.key=="Qwen3.5-2B",m=>true).key=="Qwen3.5-2B" &&
+                ModelStore.ChooseForActions(hw,m=>false,m=>false)==null &&
+                ModelStore.ChooseForActions(small,m=>true,m=>true)==null,
+                "Choose tested action models only within budget, prefer an existing compatible download");
             modelStore=new ModelStore(hw,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test-models"));
             Assert(!Book.Items.Any() && prefs.LearnSkills,"Skills enabled on a fresh profile");
             Assert(!Skill.Safe("open:shell") && !Skill.Safe("volume:900") && !Skill.Safe("timer:2|open:calc") && !Skill.Safe("Telegram"),"Reject unsafe skills");

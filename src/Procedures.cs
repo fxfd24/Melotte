@@ -137,8 +137,10 @@ namespace Orbit {
                 case "mute":case "unmute":localAction=delegate{if(!devices.HasAudio) throw new InvalidOperationException();ChangeMute(intent=="mute");};break;
                 case "next":description="Следующий трек";localAction=media.Next;break;
                 case "previous":description="Предыдущий трек";localAction=media.Previous;break;
-                case "pause":description="Приостановить воспроизведение";localAction=delegate{if(media.Playing) media.Toggle();};break;
-                case "play":description="Продолжить воспроизведение";localAction=delegate{if(!media.Playing) media.Toggle();};break;
+                case "pause":case "play":
+                    description=(intent=="play"?"Продолжить":"Приостановить")+" воспроизведение"+
+                        (String.IsNullOrEmpty(media.SourceName)?"":" · "+media.SourceName);
+                    localAction=media.RequestPlayback(intent=="play",text=>Balloon("Плеер",text));break;
                 case "time":description=DateTime.Now.ToString("HH:mm  ·  d MMMM, dddd",Russian);localAction=delegate{};break;
                 case "skills":description="Открыть список навыков";localAction=delegate{OpenCenter(Section.Skills);};break;
                 case "models":description="Выбрать локальную модель";localAction=delegate{OpenCenter(Section.Models);};break;

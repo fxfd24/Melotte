@@ -1,4 +1,5 @@
-param([switch]$Check, [switch]$TestWindow, [switch]$Gallery, [switch]$WindowLab, [Alias("IncludeArchive")][switch]$FullGallery, [string]$ReplayModel)
+param([switch]$Check, [switch]$TestWindow, [switch]$Gallery, [switch]$WindowLab, [Alias("IncludeArchive")][switch]$FullGallery, [string]$ReplayModel,
+    [string]$MeasureModel, [string]$ModelRoot, [switch]$Challenge, [switch]$Walk)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $framework = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319'
@@ -34,17 +35,32 @@ $refs += @('/win32manifest:build\app.manifest','/resource:models\orbit-mini.bin,
     '/resource:build\Atleyra-News.zip,Orbit.Art','/resource:shared\chat-sky.png,Orbit.ChatSky',
     '/resource:models\catalog.json,Orbit.Catalog','/resource:models\runtimes.json,Orbit.Runtimes',
     "/resource:releases\$version.json,Orbit.Notes",'/resource:src\update-public.xml,Orbit.UpdateKey')
+if (($Challenge -or $Walk -or $ModelRoot) -and !$MeasureModel) {throw 'Use -Challenge, -Walk or -ModelRoot with -MeasureModel.'}
+if ($Challenge -and $Walk) {throw 'Select one benchmark per run.'}
 if ($ReplayModel) {
-    if ($Check -or $WindowLab -or $TestWindow -or $Gallery -or $FullGallery) {throw 'Use -ReplayModel on its own.'}
+    if ($MeasureModel -or $Check -or $WindowLab -or $TestWindow -or $Gallery -or $FullGallery) {throw 'Use -ReplayModel on its own.'}
     & $compiler @refs /main:Orbit.ActionReplay /out:build\ActionReplay.exe build\Version.g.cs src\*.cs tools\ActionReplay.cs
     if ($LASTEXITCODE) {throw 'Replay compilation failed'}
     & .\build\ActionReplay.exe $ReplayModel
     if ($LASTEXITCODE) {throw 'Model replay failed'}
     return
 }
+if ($MeasureModel) {
+    if ($Check -or $WindowLab -or $TestWindow -or $Gallery -or $FullGallery) {throw 'Use -MeasureModel on its own.'}
+    & $compiler @refs /main:Orbit.ActionMatrix /out:build\ActionMatrix.exe build\Version.g.cs src\*.cs tools\ActionMatrix.cs tools\ActionWalk.cs
+    if ($LASTEXITCODE) {throw 'Model measurement compilation failed'}
+    $options = @($MeasureModel)
+    if ($ModelRoot) {$options += (Get-Item -LiteralPath $ModelRoot).FullName}
+    elseif ($Challenge -or $Walk) {$options += '-'}
+    if ($Challenge) {$options += 'challenge'}
+    if ($Walk) {$options += 'walk'}
+    & .\build\ActionMatrix.exe @options
+    if ($LASTEXITCODE) {throw 'Model measurement failed'}
+    return
+}
 if ($WindowLab) {
     if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') {throw 'Use only in Windows CI.'}
-    & $compiler @refs /main:Orbit.WindowLab /out:build\WindowLab.exe build\Version.g.cs src\*.cs tools\WindowLab.cs tools\IslandLab.cs
+    & $compiler @refs /main:Orbit.WindowLab /out:build\WindowLab.exe build\Version.g.cs src\*.cs tools\WindowLab.cs tools\IslandLab.cs tools\BrowserLab.cs
     if ($LASTEXITCODE) {throw 'Window test compilation failed'}
     & .\build\WindowLab.exe
     if ($LASTEXITCODE) {throw 'Isolated window interaction failed'}

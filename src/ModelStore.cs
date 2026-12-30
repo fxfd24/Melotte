@@ -45,8 +45,31 @@ namespace Orbit {
             var pack=Runtime(model);
             return model.Size-Downloaded(model)+pack.size-Progress(Archive(pack),pack.size);
         }
+        internal static bool HasSpace(long available,long remaining) {
+            return remaining>=0 && available-remaining>200L*1024*1024;
+        }
         public bool Space(Model model) {
-            return Machine.FreeDisk*Hardware.GiB>Missing(model)+200*1024*1024;
+            return HasSpace((long)(Machine.FreeDisk*Hardware.GiB),Missing(model));
+        }
+        // A second download or a missed range request may consume space after
+        // the catalogue was opened. Throw before promotion and keep the part.
+        void RequireSpace(long remaining) {
+            var drive=new DriveInfo(Path.GetPathRoot(Path.GetFullPath(root)));
+            if(!HasSpace(drive.AvailableFreeSpace,remaining))
+                throw new InvalidDataException("Загрузка на паузе. Освободи место на диске и продолжи в каталоге.");
+        }
+        // Action selection has different latency and accuracy requirements
+        // from chat. Prefer a tested local option without a second download.
+        public Model ForActions() {
+            return ChooseForActions(Machine,Ready,Space);
+        }
+        internal static Model ChooseForActions(Hardware machine,Func<Model,bool> ready,Func<Model,bool> space) {
+            var tested=new[]{"Qwen3.5-4B","Qwen3.5-2B"}.Select(Model.Find).Where(m=>m!=null).ToArray();
+            var gpu=tested.Where(m=>machine.OnGPU(m) && m.Need+.5<=machine.VRam);
+            var cpu=tested.Where(m=>machine.OnCPU(m) && machine.FreeRam>=m.Need+.75 &&
+                (machine.Threads>=12 || m.key=="Qwen3.5-2B"));
+            var usable=gpu.Concat(cpu).Distinct().ToArray();
+            return usable.FirstOrDefault(ready)??usable.FirstOrDefault(space);
         }
         public void Delete(Model model) {
             foreach(var file in model.files) {
@@ -61,13 +84,21 @@ namespace Orbit {
             }
         }
         public void Install(Model model,IProgress<string> progress,CancellationToken cancel) {
+            cancel.ThrowIfCancellationRequested();
             var pack=Runtime(model);
+            RequireSpace(Missing(model));
+            long pending=model.Size-Downloaded(model);
             progress.Report("Загрузка llama.cpp");
             Transfer.Download(pack.browser_download_url,Archive(pack),pack.size,pack.Hash,
-                bytes=>progress.Report("llama.cpp  ·  "+(int)(100*bytes/pack.size)+"%"),cancel);
+                bytes=>{
+                    RequireSpace(pending+pack.size-bytes);
+                    progress.Report("llama.cpp  ·  "+(int)(100*bytes/pack.size)+"%");
+                },cancel);
             long previous=0;
             foreach(var file in model.files) {
+                pending-=file.size-Progress(Local(model,file),file.size);
                 Transfer.Download(model.Url(file),Local(model,file),file.size,file.digest,bytes=>{
+                    RequireSpace(Math.Max(0,pending)+file.size-bytes);
                     long amount=previous+bytes;
                     progress.Report(bytes==file.size?"Проверяю SHA-256…":
                         Hardware.Bytes(amount)+" из "+Hardware.Bytes(model.Size)+"  ·  "+(100*amount/model.Size)+"%");
