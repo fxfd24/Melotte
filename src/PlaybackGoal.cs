@@ -81,12 +81,17 @@ namespace Orbit {
         public bool Desired(ControlView c) {return Role(c)==(Play?1:-1);}
         // Individual tracks often have identical Play buttons. Recognize a
         // transport strip only from two actual sibling buttons in the same row.
+        static bool Before(Rect a, Rect b) {
+            // Browsers round each side of adjacent CSS boxes out to a physical
+            // pixel. Ignore a one-pixel seam but never stacked controls.
+            return a.Right<=b.Left+1 && Math.Min(a.Bottom,b.Bottom)-Math.Max(a.Top,b.Top)>=Math.Min(a.Height,b.Height)/2;
+        }
         static bool InStrip(Scene view,ControlView item) {
             if(!item.InvokableButton || String.IsNullOrEmpty(item.ParentKey)) return false;
             var siblings=view.Controls.Where(c=>c.InvokableButton && !c.Visual && c.ParentKey==item.ParentKey &&
                 c.Box.Width>=3 && c.Box.Height>=3 && c.Box.Top<item.Box.Bottom && c.Box.Bottom>item.Box.Top).ToArray();
-            return siblings.Any(c=>c.Box.Right<=item.Box.Left && Previous.IsMatch(c.Name??"")) &&
-                siblings.Any(c=>c.Box.Left>=item.Box.Right && Next.IsMatch(c.Name??""));
+            return siblings.Any(c=>Before(c.Box,item.Box) && Previous.IsMatch(c.Name??"")) &&
+                siblings.Any(c=>Before(item.Box,c.Box) && Next.IsMatch(c.Name??""));
         }
         public static ControlView[] Controls(Scene view) {
             var buttons=view.Controls.Where(c=>Role(c)!=0).ToArray();

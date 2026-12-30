@@ -109,6 +109,10 @@ media.onpause=()=>{ctl.textContent='Play';statusLine.textContent='Paused '+press
             grant.Record(visit);trail.Add(visit.Trace);
             page=Until(app,token,s=>s.Title.StartsWith("Радио") && s.Controls.Count(c=>c.Clickable && c.Name=="Воспроизведение")==2);
             var play=Decide(page,grant,trail);
+            Console.WriteLine("Browser: action={0}, complete={1}, player={2}, here={3}",play.Op,!page.Truncated,
+                PlaybackGoal.Controls(page).Length,grant.Playback.Here(page));
+            foreach(var c in page.Controls.Where(c=>new[]{"Предыдущая песня","Следующая песня","Воспроизведение"}.Contains(c.Name)))
+                Console.WriteLine("Fixture {0} enabled={1} invoke={2} parent={3} box={4}",c.Name,c.Enabled,c.InvokableButton,c.ParentKey,c.Box);
             if(play.Op!=Operation.Click || play.Item.Name!="Воспроизведение" || play.Review(task,grant))
                 throw new Exception("Expected the unique verified button after navigation");
             bool cancelled=false;

@@ -52,6 +52,13 @@ namespace Orbit {
             var track=new DeskAction {Op=Operation.Click,Item=wrong,View=scene};
             Assert(plan().Options.Single().Item==play && !start.Review(task,permit) && Refused(permit,track,task),
                 "Prefer one player strip, never an individual card with the same caption");
+            forward.Box=new Rect(319,126,72,32);
+            Assert(plan().Options.Single().Item==play,"One-pixel rounding of adjacent browser controls");
+            forward.Box=new Rect(316,126,72,32);
+            Assert(plan().Options.Single().Op==Operation.Ask,"Overlapping controls cannot prove a player strip");
+            forward.Box=new Rect(330,158,72,32);
+            Assert(plan().Options.Single().Op==Operation.Ask,"Adjacent rows must not be joined");
+            forward.Box=new Rect(330,126,72,32);
             forward.ParentKey="different";
             Assert(plan().Options.Single().Op==Operation.Ask,"Neighbor in a different group is not evidence");
             scene.Controls.Remove(back);scene.Controls.Remove(forward);
