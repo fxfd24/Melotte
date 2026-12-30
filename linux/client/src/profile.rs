@@ -1,5 +1,5 @@
 //! XDG paths, atomic writes and optional per-profile secret storage.
-use orbit_core::{
+use atleyra_core::{
     Settings,
     dialogue::{Dialogues, MAX_BYTES},
     skills::Book,
@@ -14,7 +14,10 @@ use std::{
     env,
     fs::{self, File},
     io::{self, Read, Write},
-    os::unix::{ffi::OsStrExt, fs::DirBuilderExt, net::UnixDatagram},
+    os::{
+        fd::AsRawFd,
+        unix::{ffi::OsStrExt, fs::DirBuilderExt, net::UnixDatagram},
+    },
     path::{Path, PathBuf},
 };
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -64,7 +67,11 @@ impl Paths {
         atomic(&self.config.join("settings.json"), &s.encode())
     }
     pub fn auto(&self) -> bool {
-        read_bounded(&self.autostart, 8192).is_ok_and(|bytes| bytes.starts_with(HEADER.as_bytes()))
+        read_bounded(&self.autostart, 8192).is_ok_and(|bytes| {
+            [HEADER, PREVIEW_HEADER]
+                .iter()
+                .any(|header| bytes.starts_with(header.as_bytes()))
+        })
     }
     pub fn set_auto(&self, on: bool) -> io::Result<()> {
         if self.autostart.exists() && !self.auto() {
@@ -80,10 +87,25 @@ impl Paths {
 }
 
 pub fn autostart_file(path: &Path) -> io::Result<Vec<u8>> {
-    let exec = desktop_exec(path)?;
-    Ok(format!("{HEADER}Type=Application\nName=Orbit\nExec={exec} --tray\nTerminal=false\nX-GNOME-Autostart-enabled=true\n").into_bytes())
+    autostart_entry(path, HEADER, "Atleyra")
 }
+fn autostart_entry(path: &Path, header: &str, name: &str) -> io::Result<Vec<u8>> {
+    let exec = desktop_exec(path)?;
+    Ok(format!("{header}Type=Application\nName={name}\nExec={exec} --tray\nTerminal=false\nX-GNOME-Autostart-enabled=true\n").into_bytes())
+}
+// The Linux preview in Melotte 2.3.0 shipped a different internal spelling.
+// Recognize its exact entries without taking ownership of edited launchers.
 pub const HEADER: &str = "[Desktop Entry]\nX-Orbit-Managed=true\n";
+const PREVIEW_HEADER: &str = "[Desktop Entry]\nX-Aylbit-Managed=true\n";
+pub(crate) fn matches_autostart(bytes: &[u8], path: &Path) -> bool {
+    [
+        (HEADER, "Atleyra"),
+        (HEADER, "Orbit"),
+        (PREVIEW_HEADER, "Atleyra"),
+    ]
+    .into_iter()
+    .any(|(header, name)| autostart_entry(path, header, name).is_ok_and(|ours| bytes == ours))
+}
 pub fn desktop_exec(path: &Path) -> io::Result<String> {
     let s = path
         .to_str()
@@ -155,13 +177,23 @@ impl Instance {
             .truncate(false)
             .write(true)
             .open(paths.config.join("instance.lock"))?;
+        // sockaddr_un has a 108-byte limit, including the terminating NUL.
+        // Keep the socket in the private profile, even for long XDG paths.
         let path = paths.config.join("reopen.sock");
+        let dir;
+        let address = if path.as_os_str().as_bytes().len() >= 108 {
+            dir = File::open(&paths.config)?;
+            PathBuf::from(format!("/proc/self/fd/{}/reopen.sock", dir.as_raw_fd()))
+        } else {
+            path.clone()
+        };
         match lock.try_lock() {
             Ok(()) => {}
             Err(std::fs::TryLockError::WouldBlock) => {
                 let socket = UnixDatagram::unbound()?;
+                socket.set_nonblocking(true)?;
                 for _ in 0..15 {
-                    if socket.send_to(b"open", &path).is_ok() {
+                    if socket.send_to(b"open", &address).is_ok() {
                         return Ok(None);
                     }
                     std::thread::sleep(std::time::Duration::from_millis(20));
@@ -171,7 +203,7 @@ impl Instance {
             Err(std::fs::TryLockError::Error(e)) => return Err(e),
         }
         remove(&path)?;
-        let socket = UnixDatagram::bind(&path)?;
+        let socket = UnixDatagram::bind(&address)?;
         socket.set_nonblocking(true)?;
         Ok(Some(Self {
             _lock: lock,
@@ -202,8 +234,15 @@ pub struct Vault {
 fn session_key(id: &str, create: bool) -> Result<aead::LessSafeKey> {
     let service = SecretService::connect(EncryptionType::Dh)?;
     let attrs = HashMap::from([("application", "io.github.fxfd24.Orbit"), ("profile", id)]);
-    let items = service.search_items(attrs.clone())?;
-    if !items.locked.is_empty() || items.unlocked.len() > 1 {
+    let mut items = service.search_items(attrs.clone())?;
+    // Both releases use the same profile directory. Reuse an existing key
+    // under either identifier. Never replace, duplicate or guess between keys.
+    let preview = service.search_items(HashMap::from([
+        ("application", "io.github.fxfd24.Aylbit"),
+        ("profile", id),
+    ]))?;
+    items.unlocked.extend(preview.unlocked);
+    if !items.locked.is_empty() || !preview.locked.is_empty() || items.unlocked.len() > 1 {
         return Err("Хранилище закрыто или неоднозначно".into());
     }
     let mut raw = if let Some(item) = items.unlocked.first() {
@@ -221,7 +260,7 @@ fn session_key(id: &str, create: bool) -> Result<aead::LessSafeKey> {
             .fill(&mut bytes)
             .map_err(|_| "Нет источника случайных данных")?;
         collection.create_item(
-            "Orbit · данные профиля",
+            "Atleyra · данные профиля",
             attrs,
             &bytes,
             false,
@@ -326,7 +365,7 @@ impl Vault {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use orbit_core::{View, dialogue::Origin, skills::Step};
+    use atleyra_core::{View, dialogue::Origin, skills::Step};
     fn temp() -> (tempfile::TempDir, Paths) {
         let d = tempfile::tempdir().unwrap();
         let paths = Paths::at(d.path(), d.path(), d.path());
@@ -354,6 +393,16 @@ mod tests {
         assert!(Instance::claim(&p).unwrap().is_some());
     }
     #[test]
+    fn long_profile_still_accepts_reopen() {
+        let d = tempfile::tempdir().unwrap();
+        let p = Paths::at(&d.path().join("пример".repeat(12)), d.path(), d.path());
+        let a = Instance::claim(&p).unwrap().unwrap();
+        assert!(Instance::claim(&p).unwrap().is_none());
+        assert!(a.reopen());
+        drop(a);
+        assert!(!p.config.join("reopen.sock").exists());
+    }
+    #[test]
     fn autostart_does_not_replace_foreign_files() {
         let (_d, p) = temp();
         p.set_auto(true).unwrap();
@@ -365,6 +414,63 @@ mod tests {
         assert!(p.set_auto(true).is_err());
         assert!(p.set_auto(false).is_err());
         assert_eq!(fs::read_to_string(p.autostart).unwrap(), "custom");
+    }
+    #[test]
+    #[ignore = "only via tests/profile-compat.sh on a private D-Bus and temporary Secret Service"]
+    fn preview_key_compatibility() {
+        let home = std::env::var("ORBIT_TEST_HOME").unwrap();
+        assert_eq!(std::env::var("HOME").unwrap(), home);
+        assert!(
+            std::env::var("DBUS_SESSION_BUS_ADDRESS")
+                .unwrap()
+                .contains(&home)
+        );
+        let (_d, paths) = temp();
+        let mut history = Dialogues::default();
+        history.add("Орби", "Айлби", Origin::Model);
+        let mut book = Book::default();
+        for n in 0..3 {
+            book.observe(Step::Timer(25), n, true);
+        }
+        let mut vault = Vault::default();
+        vault.save_chats(&paths, &history).unwrap();
+        vault.save_skills(&paths, &book).unwrap();
+        let saved = fs::read(paths.data.join(CHATS)).unwrap();
+        let service = SecretService::connect(EncryptionType::Dh).unwrap();
+        let old = HashMap::from([
+            ("application", "io.github.fxfd24.Orbit"),
+            ("profile", paths.id.as_str()),
+        ]);
+        let preview = HashMap::from([
+            ("application", "io.github.fxfd24.Aylbit"),
+            ("profile", paths.id.as_str()),
+        ]);
+        let items = service.search_items(old.clone()).unwrap();
+        assert_eq!(items.unlocked.len(), 1);
+        items.unlocked[0].set_attributes(preview.clone()).unwrap();
+        let mut reopened = Vault::default();
+        let (chats, skills) = reopened.restore(&paths, true);
+        assert_eq!(chats.threads.len(), 1);
+        assert_eq!(skills.items().len(), 1);
+        assert!(
+            service
+                .search_items(old.clone())
+                .unwrap()
+                .unlocked
+                .is_empty()
+        );
+        assert_eq!(service.search_items(preview).unwrap().unlocked.len(), 1);
+        // A second identity must never silently select the wrong key or overwrite data.
+        service
+            .get_default_collection()
+            .unwrap()
+            .create_item("fixture", old, &[0; 32], false, "application/octet-stream")
+            .unwrap();
+        let mut ambiguous = Vault::default();
+        ambiguous.restore(&paths, true);
+        assert!(ambiguous.broken_chats && ambiguous.broken_skills);
+        assert!(ambiguous.save_chats(&paths, &Dialogues::default()).is_err());
+        assert_eq!(fs::read(paths.data.join(CHATS)).unwrap(), saved);
     }
     #[test]
     fn encrypted_roundtrip_and_refusal() {

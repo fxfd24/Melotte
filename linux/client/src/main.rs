@@ -1,7 +1,7 @@
 mod app;
 mod icons;
 
-use orbit_linux::{
+use atleyra_linux::{
     desktop::Result,
     install::Installer,
     profile::{Instance, Paths},
@@ -31,13 +31,13 @@ fn create_window<T>(kind: NativeKind, create: impl FnOnce() -> T) -> T {
     result
 }
 
-const HELP: &str = "Orbit для Linux
-  Orbit              Открыть чат
-  Orbit --tray       Запустить свёрнутым
-  Orbit --lite       Отключить большие модели и анимацию
-  Orbit --install    Установить для текущего пользователя
-  Orbit --uninstall  Удалить программу, оставив профиль
-  Orbit --version    Показать версию";
+const HELP: &str = "Atleyra для Linux · Melotte
+  Atleyra              Открыть чат
+  Atleyra --tray       Запустить свёрнутым
+  Atleyra --lite       Отключить большие модели и анимацию
+  Atleyra --install    Установить для текущего пользователя
+  Atleyra --uninstall  Удалить программу, оставив профиль
+  Atleyra --version    Показать версию";
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     let has = |key: &str| args.iter().any(|a| a == key);
@@ -45,7 +45,7 @@ fn main() -> Result<()> {
         // Bound to both the Linux target and this build's variant; checked in update::Release.
         std::hint::black_box(update::MARKER);
         println!(
-            "Orbit{} {} · Linux x86_64",
+            "Atleyra{} {} · Linux x86_64",
             if update::LITE { " Lite" } else { "" },
             update::VERSION
         );
@@ -72,30 +72,36 @@ fn main() -> Result<()> {
             println!("Установлен {}", installer.binary().display());
         } else {
             installer.uninstall()?;
-            println!("Orbit удалён. Профиль сохранён.");
+            println!("Atleyra удалена. Профиль сохранён.");
         }
         return Ok(());
     }
     if env::var_os("DISPLAY").is_none() {
-        return Err("Для Orbit нужен сеанс X11 или XWayland.".into());
+        return Err("Для Atleyra нужен сеанс X11 или XWayland.".into());
     }
     let Some(instance) = Instance::claim(&paths)? else {
         return Ok(());
     };
+    let compact = has("--tray");
     let mut builder = EventLoop::with_user_event();
     builder.with_x11();
     slint::BackendSelector::new()
         .backend_name("winit".into())
         .with_winit_event_loop_builder(builder)
-        .with_winit_window_attributes_hook(|a| {
+        .with_winit_window_attributes_hook(move |a| {
             let a = a
                 .with_transparent(true)
                 .with_resizable(false)
-                .with_name("Orbit", "orbit");
+                .with_name("Atleyra", "atleyra");
             match KIND.get() {
                 NativeKind::Pointer => a
                     .with_active(false)
                     .with_override_redirect(true)
+                    // Keep the new window away from the pointer until the
+                    // empty XShape input region is in place.
+                    .with_position(slint::winit_030::winit::dpi::PhysicalPosition::new(
+                        -16_384, -16_384,
+                    ))
                     .with_x11_window_type(vec![WindowType::Tooltip]),
                 NativeKind::Output => a
                     .with_resizable(true)
@@ -103,16 +109,11 @@ fn main() -> Result<()> {
                 NativeKind::Center => {
                     a.with_inner_size(slint::winit_030::winit::dpi::LogicalSize::new(890, 656))
                 }
-                NativeKind::Island => {
-                    a.with_inner_size(slint::winit_030::winit::dpi::LogicalSize::new(394, 604))
-                }
+                NativeKind::Island => a
+                    .with_active(!compact)
+                    .with_inner_size(slint::winit_030::winit::dpi::LogicalSize::new(394, 604)),
             }
         })
         .select()?;
-    app::run(
-        paths,
-        instance,
-        has("--tray"),
-        update::LITE || has("--lite"),
-    )
+    app::run(paths, instance, compact, update::LITE || has("--lite"))
 }

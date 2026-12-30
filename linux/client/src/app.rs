@@ -11,9 +11,7 @@ mod tasks;
 mod widgets;
 mod window;
 
-use dialogs::Pending;
-use events::{Dispatch, Place, Signal};
-use orbit_core::{
+use atleyra_core::{
     Chat, Settings, View,
     coach::{Effect, Environment, Menu, Section},
     commands::{Command, MediaCommand, Widget},
@@ -24,7 +22,7 @@ use orbit_core::{
     task::ReviewKeys,
     time::Counter,
 };
-use orbit_linux::{
+use atleyra_linux::{
     apps, brain, capture, catalog,
     desktop::{self, Desktop, Hotkey},
     flight,
@@ -39,6 +37,8 @@ use orbit_linux::{
     ui::*,
     update, voice, weather,
 };
+use dialogs::Pending;
+use events::{Dispatch, Place, Signal};
 use packages::{Job, Transfer, Worker};
 use slint::{
     ComponentHandle, Image, ModelRc, SharedString, Timer, TimerMode, VecModel,
@@ -70,7 +70,7 @@ enum Page {
 }
 
 struct App {
-    ui: Orbit,
+    ui: Atleyra,
     center: Option<Center>,
     output: Option<Output>,
     glass: Option<Glass>,
@@ -81,6 +81,7 @@ struct App {
     tick: Timer,
     start: Instant,
     last_second: u64,
+    done_until: u64,
     now: u64,
     paths: Paths,
     instance: Instance,
@@ -100,6 +101,7 @@ struct App {
     obscured: bool,
     system_motion: bool,
     grabbed: Option<i32>,
+    pressed_at: Option<(i32, i32)>,
     hover_at: Option<u64>,
     hover_lock: bool,
     hovering: bool,
@@ -124,6 +126,7 @@ struct App {
     token: i32,
     keys: ReviewKeys,
     flight: Option<flight::Flight>,
+    task_mood: Mood,
     task_goal: String,
     preview: Option<capture::Preview>,
     timer: Counter,
@@ -145,7 +148,6 @@ struct App {
     banner: Option<widgets::Banner>,
     notices: Option<notices::Notices>,
     weather: weather::Weather,
-    city_chat: bool,
     job: Option<Transfer>,
     releases: packages::Updates,
     section: Section,
@@ -173,7 +175,7 @@ impl App {
             settings.brain = "mini".into();
         }
         let auto = paths.auto();
-        let ui = Orbit::new()?;
+        let ui = Atleyra::new()?;
         let (dispatch, receiver) = Dispatch::new();
         let (send, work) = mpsc::channel();
         let page = if compact { Page::Compact } else { Page::Chat };
@@ -196,6 +198,7 @@ impl App {
             start: Instant::now(),
             now: 0,
             last_second: u64::MAX,
+            done_until: 0,
             paths,
             instance,
             vault,
@@ -214,6 +217,7 @@ impl App {
             obscured: false,
             system_motion: settings::motion(),
             grabbed: None,
+            pressed_at: None,
             hover_at: None,
             hover_lock: false,
             hovering: false,
@@ -238,6 +242,7 @@ impl App {
             token: 0,
             keys: ReviewKeys::default(),
             flight: None,
+            task_mood: Mood::Looking,
             task_goal: String::new(),
             preview: None,
             timer,
@@ -259,7 +264,6 @@ impl App {
             banner: None,
             notices: None,
             weather: weather::Weather::default(),
-            city_chat: false,
             job: None,
             releases: packages::Updates::default(),
             section: Section::Models,
@@ -289,6 +293,9 @@ impl App {
     fn animate(&self) -> bool {
         self.settings().motion && self.system_motion && !self.lite()
     }
+    fn orbi_motion(&self) -> bool {
+        self.animate() && self.settings().face
+    }
     fn key(&self) -> &str {
         let key = self.settings().brain.as_str();
         if self.lite() && catalog::neural(key) {
@@ -308,7 +315,10 @@ impl App {
         }
     }
     fn busy(&self) -> bool {
-        self.voice.is_some() || self.generation.is_some() || self.flight.is_some()
+        self.voice.is_some()
+            || self.generation.is_some()
+            || self.flight.is_some()
+            || self.weather.searching(weather::Search::Chat)
     }
     fn talk(&self) -> Talk<'_> {
         self.ui.global::<Talk>()
@@ -354,7 +364,7 @@ impl App {
     fn toast(&mut self, message: impl Into<SharedString>) {
         let s = message.into();
         if self.page == Page::Compact && self.center.is_none() {
-            self.banner("info", "Orbit", &s, 4800);
+            self.banner("info", "Atleyra", &s, 4800);
         } else {
             self.toast_until = self.now + 4900;
             self.host().set_toast(s);
@@ -363,9 +373,8 @@ impl App {
     fn ready(&mut self) {
         self.desktop.scale = self.ui.window().scale_factor();
         self.place(true);
-        if self.page != Page::Compact {
-            self.focus(true);
-        }
+        // Give the compact control keyboard focus without raising the window.
+        self.focus(self.page != Page::Compact);
         self.changed();
         if self.vault.broken_chats || self.vault.broken_skills {
             self.toast(
@@ -414,7 +423,7 @@ pub fn run(
     let weak = Rc::downgrade(&app);
     let _ready = slint::spawn_local(async move {
         if let Err(e) = ui.window().winit_window().await {
-            eprintln!("Orbit X11: {e}");
+            eprintln!("Atleyra X11: {e}");
             let _ = slint::quit_event_loop();
         } else if let Some(app) = weak.upgrade() {
             app.borrow_mut().ready();

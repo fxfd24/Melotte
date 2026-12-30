@@ -50,7 +50,7 @@ impl Drop for Indicator {
 
 pub fn rgba(size: u32) -> Option<Vec<u8>> {
     use resvg::{tiny_skia, usvg};
-    let svg = usvg::Tree::from_data(include_bytes!("orbi.svg"), &usvg::Options::default()).ok()?;
+    let svg = usvg::Tree::from_data(include_bytes!("aylbi.svg"), &usvg::Options::default()).ok()?;
     let mut surface = tiny_skia::Pixmap::new(size, size)?;
     let scale = size as f32 / svg.size().width();
     let transform = tiny_skia::Transform::from_scale(scale, scale)
@@ -93,10 +93,10 @@ impl Tray {
 }
 impl ksni::Tray for Tray {
     fn id(&self) -> String {
-        "orbit".into()
+        "atleyra".into()
     }
     fn title(&self) -> String {
-        "Orbit".into()
+        "Atleyra".into()
     }
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
         self.icons.clone()
@@ -114,7 +114,7 @@ impl ksni::Tray for Tray {
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
         use Event::*;
         vec![
-            self.item("Чат с Орби", Chat),
+            self.item("Чат с Айлби", Chat),
             self.item("Виджеты", Widgets),
             self.item("Защита эфира", Section(2)),
             self.item("Внешний вид", Section(3)),

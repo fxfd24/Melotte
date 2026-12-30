@@ -1,5 +1,5 @@
 //! The shelf holds paths in memory. Export advertises one URI with
-//! XdndActionCopy only. Orbit never renames or deletes the selected item.
+//! XdndActionCopy only. Atleyra never renames or deletes the selected item.
 use crate::desktop::Result;
 use std::{
     io,
@@ -56,7 +56,7 @@ pub fn choose() -> io::Result<Vec<PathBuf>> {
             "--file-selection",
             "--multiple",
             "--separator=\u{1f}",
-            "--title=Добавить на полку Orbit",
+            "--title=Добавить на полку Atleyra",
         ])
         .output()?;
     if !output.status.success() {
@@ -121,6 +121,24 @@ pub enum Outcome {
     Copied,
 }
 pub type Cancellation = Arc<AtomicBool>;
+// GTK can request the selection from a separate helper window. Only a
+// request from the selected destination's X11 client may receive the URI.
+fn same_client(conn: &RustConnection, target: u32, requestor: u32) -> bool {
+    use x11rb::protocol::res::{ClientIdMask, ClientIdSpec, ConnectionExt as _};
+    let owner = |id| {
+        let spec = ClientIdSpec {
+            client: id,
+            mask: ClientIdMask::CLIENT_XID,
+        };
+        let info = conn.res_query_client_ids(&[spec]).ok()?.reply().ok()?;
+        info.ids
+            .iter()
+            .find(|r| r.spec.mask.contains(ClientIdMask::CLIENT_XID))
+            .map(|r| r.spec.client)
+            .filter(|c| *c != NONE)
+    };
+    target == requestor || owner(target).is_some_and(|id| owner(requestor) == Some(id))
+}
 pub fn drag(path: PathBuf, own: u32, start: (i32, i32), stop: Cancellation) -> Result<Outcome> {
     let payload = format!("{}\r\n", uri(&path)?);
     let (conn, index) = x11rb::connect(None)?;
@@ -220,7 +238,9 @@ pub fn drag(path: PathBuf, own: u32, start: (i32, i32), stop: Cancellation) -> R
                         notify.property = property;
                     } else if target != NONE
                         && e.target == a.URI
-                        && (e.requestor == target || drop_at.is_some())
+                        && drop_at.is_some()
+                        && same_client(&conn, target, e.requestor)
+                        && !stop.load(Ordering::Acquire)
                         && uri(&path).is_ok()
                     {
                         conn.change_property8(

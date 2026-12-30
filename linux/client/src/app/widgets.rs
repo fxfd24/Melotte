@@ -1,6 +1,6 @@
 use super::*;
+use atleyra_core::{settings::Look, time};
 use chrono::Datelike;
-use orbit_core::{settings::Look, time};
 
 pub(super) struct Banner {
     pub icon: &'static str,
@@ -358,7 +358,7 @@ impl App {
                 self.alarm = true;
                 self.banner("timer", "Время вышло", "Нажми, чтобы закрыть", 0);
             } else {
-                self.toast("Время вышло. Таймер Orbit завершён.");
+                self.toast("Время вышло. Таймер Atleyra завершён.");
             }
         }
         if !self.alarm && self.banner.as_ref().is_some_and(|b| self.now >= b.until) {
@@ -423,6 +423,13 @@ impl App {
         self.update_counters();
     }
     pub(super) fn widget_command(&mut self, cmd: &str, n: i32) {
+        // A fast click may arrive before the next dwell timer tick.
+        if cmd == "quick"
+            && let Some((x, y, _)) = self.desktop.cursor()
+        {
+            self.quick.moved((x, y));
+            self.quick.cancel_hold();
+        }
         let watch = self.dash().get_watch();
         match cmd {
             "clock" => self.dash().set_watch(n == 1),

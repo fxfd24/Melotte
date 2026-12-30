@@ -1,11 +1,11 @@
 use super::*;
 
 const LINKS: [&str; 8] = [
-    "https://fxfd24.github.io/Orbit/",
-    "https://github.com/fxfd24/Orbit",
-    "https://github.com/fxfd24/Orbit/blob/main/SECURITY.md",
-    "https://github.com/fxfd24/Orbit/security/advisories/new",
-    "https://github.com/fxfd24/Orbit/blob/main/THIRD_PARTY.md",
+    "https://fxfd24.github.io/Melotte/",
+    "https://github.com/fxfd24/Melotte",
+    "https://github.com/fxfd24/Melotte/blob/main/SECURITY.md",
+    "https://github.com/fxfd24/Melotte/security/advisories/new",
+    "https://github.com/fxfd24/Melotte/blob/main/THIRD_PARTY.md",
     "https://open-meteo.com/",
     "https://www.geonames.org/",
     "https://obsproject.com/kb/window-capture-sources",
@@ -48,6 +48,9 @@ impl App {
             self.center = Some(c);
         }
         self.section = section;
+        if section != Section::Appearance {
+            self.weather.clear_search();
+        }
         self.desk().unwrap().set_section(section as i32);
         self.sync_settings();
         self.update_transfer();
@@ -65,6 +68,7 @@ impl App {
         if self.center.is_none() {
             return;
         }
+        self.weather.clear_search();
         self.dismiss();
         self.end_preview();
         self.releases.zoom = false;
@@ -141,7 +145,7 @@ impl App {
             }
             "remove-model" => {
                 if let Some(m) = catalog::ALL.get(i) {
-                    self.ask(Pending::DeleteModel(i),"Удалить модель?",&format!("Удалю файлы {} и незавершённую загрузку. Если эта модель выбрана, вернусь к Orbit Mini. Чаты останутся.",m.name),"Удалить");
+                    self.ask(Pending::DeleteModel(i), "Удалить модель?", &format!("Удалю файлы {} и незавершённую загрузку. Если эта модель выбрана, вернусь к Aylbi Mini. Чаты останутся.", m.name), "Удалить");
                 }
             }
             "ollama" => self.pick_brain(catalog::OLLAMA),
@@ -157,14 +161,16 @@ impl App {
             ),
             _ => {
                 if let Some(s) = self.skills.items().get(i).cloned() {
-                    match cmd{
-                    "skill-plan"=>self.review_skill(&s),
-                    "rename"=>self.input(Pending::Rename(i),"Переименовать навык","От 2 до 40 символов. Подойдут буквы, цифры, дефис, пробел и %.","Имя навыка",&s.name,"Сохранить"),
-                    "skill-toggle"=>{self.skills.toggle(i);self.save_skills();}
-                    "skill-delete"=>self.ask(Pending::ForgetSkill(i),"Удалить навык?",
-                        &format!("«{}» исчезнет из списка. Эту последовательность больше не буду предлагать.",s.name),"Удалить"),
-                    _=>{}
-                }
+                    match cmd {
+                        "skill-plan" => self.review_skill(&s),
+                        "rename" => self.input(Pending::Rename(i), "Переименовать навык", "От 2 до 40 символов. Подойдут буквы, цифры, дефис, пробел и %.", "Имя навыка", &s.name, "Сохранить"),
+                        "skill-toggle" => {
+                            self.skills.toggle(i);
+                            self.save_skills();
+                        }
+                        "skill-delete" => self.ask(Pending::ForgetSkill(i), "Удалить навык?", &format!("«{}» исчезнет из списка. Эту последовательность больше не буду предлагать.", s.name), "Удалить"),
+                        _ => {}
+                    }
                 }
             }
         }
@@ -177,17 +183,22 @@ impl App {
         self.volatile_skills = failed;
         self.skill_page();
     }
-    pub(super) fn observe(&mut self, step: Step) {
+    // Let the caller keep a learning/storage notice visible instead of
+    // replacing it immediately with a generic success message.
+    pub(super) fn observe(&mut self, step: Step) -> bool {
         if !self.settings().learn_skills || self.vault.broken_skills {
-            return;
+            return false;
         }
+        let volatile = self.volatile_skills;
         let learned = self.skills.observe(step, self.now, true);
         self.save_skills();
         if let Some(name) = learned {
             self.toast(format!(
                 "Новый навык «{name}». План можно проверить в разделе «Навыки»."
             ));
+            return true;
         }
+        !volatile && self.volatile_skills
     }
     pub(super) fn skill_page(&self) {
         let Some(d) = self.desk() else {
@@ -377,12 +388,11 @@ impl App {
         );
     }
     pub(super) fn pick_brain(&mut self, key: &str) {
-        match key{
-            "catalog"=>self.open_center(Section::Models),
-            catalog::OLLAMA if self.lite()=>self.open_center(Section::Performance),
-            catalog::OLLAMA=>self.ask(Pending::Ollama,"Подключить Ollama?",
-                "Проверю наличие qwen3.5:4b в локальной Ollama на 127.0.0.1:11434. Для ответов передам ей вопрос и контекст текущего чата. Ничего не скачаю.","Подключить"),
-            _=>self.select_brain(key),
+        match key {
+            "catalog" => self.open_center(Section::Models),
+            catalog::OLLAMA if self.lite() => self.open_center(Section::Performance),
+            catalog::OLLAMA => self.ask(Pending::Ollama, "Подключить Ollama?", "Проверю наличие qwen3.5:4b в локальной Ollama на 127.0.0.1:11434. Для ответов передам ей вопрос и контекст текущего чата. Ничего не скачаю.", "Подключить"),
+            _ => self.select_brain(key),
         }
     }
     pub(super) fn select_brain(&mut self, key: &str) {

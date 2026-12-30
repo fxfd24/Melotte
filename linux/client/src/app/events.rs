@@ -1,12 +1,44 @@
 use super::*;
 use slint::{
     CloseRequestResponse,
+    platform::WindowEvent as SlintEvent,
     winit_030::{
         EventResult,
         winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent},
+        winit::keyboard::{Key, KeyCode, ModifiersState, PhysicalKey},
     },
 };
 use std::{cell::Cell, rc::Weak};
+
+// Slint matches editing shortcuts by Latin text. On a Russian layout the
+// physical copy key produces Cyrillic "с". Keep ordinary input, alternative
+// Latin layouts, AltGr and system shortcuts on their normal path.
+fn editing_key(
+    modifiers: ModifiersState,
+    physical: PhysicalKey,
+    key: &Key,
+) -> Option<&'static str> {
+    if !matches!(key, Key::Character(c) if !c.is_ascii()) {
+        return None;
+    }
+    let PhysicalKey::Code(code) = physical else {
+        return None;
+    };
+    if modifiers == (ModifiersState::CONTROL | ModifiersState::SHIFT) && code == KeyCode::KeyZ {
+        return Some("z");
+    }
+    if modifiers != ModifiersState::CONTROL {
+        return None;
+    }
+    match code {
+        KeyCode::KeyA => Some("a"),
+        KeyCode::KeyC => Some("c"),
+        KeyCode::KeyV => Some("v"),
+        KeyCode::KeyX => Some("x"),
+        KeyCode::KeyZ => Some("z"),
+        _ => None,
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Place {
@@ -23,10 +55,11 @@ pub(super) enum Signal {
     Focus(Place, bool),
     Close(Place),
     Mapped(Place),
+    PointerReady(u32, Placement),
     Pointer(bool),
     Middle,
     Right,
-    Left,
+    Left(Option<(i32, i32)>),
     Wheel(i8, bool),
     Tools,
     Drop(PathBuf),
@@ -99,23 +132,54 @@ impl Dispatch {
             CloseRequestResponse::KeepWindowShown
         });
         let d = self.clone();
-        let mut ctrl = false;
-        w.on_winit_window_event(move |_, e| {
+        let mut modifiers = ModifiersState::empty();
+        let mut cursor = None;
+        let mut first_frame = place == Place::Island;
+        w.on_winit_window_event(move |window, e| {
             match e {
-                WindowEvent::ModifiersChanged(m) => ctrl = m.state().control_key(),
-                WindowEvent::KeyboardInput { event, .. }
-                    if ctrl
-                        && place == Place::Island
-                        && event.physical_key
-                            == slint::winit_030::winit::keyboard::KeyCode::Comma
-                        && event.state == ElementState::Pressed =>
-                {
-                    if !event.repeat {
-                        d.queue(Signal::Tools);
-                    }
-                    return EventResult::PreventDefault;
+                WindowEvent::RedrawRequested if first_frame => {
+                    // The initial X11 surface can still have the chat dimensions
+                    // when the first compact frame is swapped. A static island
+                    // (including Lite) has no animation to paint it again.
+                    first_frame = false;
+                    window.with_winit_window(|w| w.request_redraw());
                 }
-                WindowEvent::Focused(v) => d.queue(Signal::Focus(place, *v)),
+                WindowEvent::ModifiersChanged(m) => modifiers = m.state(),
+                WindowEvent::KeyboardInput {
+                    event,
+                    is_synthetic: false,
+                    ..
+                } => {
+                    if modifiers == ModifiersState::CONTROL
+                        && place == Place::Island
+                        && event.physical_key == KeyCode::Comma
+                        && event.state == ElementState::Pressed
+                    {
+                        if !event.repeat {
+                            d.queue(Signal::Tools);
+                        }
+                        return EventResult::PreventDefault;
+                    }
+                    if let Some(key) =
+                        editing_key(modifiers, event.physical_key, &event.logical_key)
+                    {
+                        let text = key.into();
+                        window.dispatch_event(match event.state {
+                            ElementState::Pressed if event.repeat => {
+                                SlintEvent::KeyPressRepeated { text }
+                            }
+                            ElementState::Pressed => SlintEvent::KeyPressed { text },
+                            ElementState::Released => SlintEvent::KeyReleased { text },
+                        });
+                        return EventResult::PreventDefault;
+                    }
+                }
+                WindowEvent::Focused(v) => {
+                    if !v {
+                        modifiers = ModifiersState::empty();
+                    }
+                    d.queue(Signal::Focus(place, *v));
+                }
                 WindowEvent::ScaleFactorChanged { scale_factor, .. } if place == Place::Island => {
                     d.queue(Signal::Dpi(*scale_factor as f32))
                 }
@@ -123,8 +187,13 @@ impl Dispatch {
                     d.queue(Signal::Pointer(true))
                 }
                 WindowEvent::CursorLeft { .. } if place == Place::Island => {
+                    cursor = None;
                     d.queue(Signal::Pointer(false))
                 }
+                WindowEvent::CursorMoved { position, .. } if place == Place::Island => {
+                    cursor = Some((position.x.round() as i32, position.y.round() as i32));
+                }
+                WindowEvent::Moved(_) | WindowEvent::Resized(_) => cursor = None,
                 WindowEvent::MouseInput {
                     button: MouseButton::Middle,
                     state: ElementState::Pressed,
@@ -139,16 +208,27 @@ impl Dispatch {
                     button: MouseButton::Left,
                     state: ElementState::Pressed,
                     ..
-                } if place == Place::Island => d.queue(Signal::Left),
+                } if place == Place::Island => {
+                    // Use the position from the event stream. A pointer query after
+                    // dispatch may already see the far end of a fast drag.
+                    let press = cursor.map(|(x, y)| {
+                        let origin = window.position();
+                        (origin.x + x, origin.y + y)
+                    });
+                    d.queue(Signal::Left(press));
+                }
                 WindowEvent::MouseWheel { delta, .. } if place == Place::Island => {
                     let n = match delta {
                         MouseScrollDelta::LineDelta(_, y) => *y,
                         MouseScrollDelta::PixelDelta(p) => p.y as f32,
                     };
                     if n != 0. {
-                        d.queue(Signal::Wheel(if n > 0. { 2 } else { -2 }, ctrl));
+                        d.queue(Signal::Wheel(
+                            if n > 0. { 2 } else { -2 },
+                            modifiers.control_key(),
+                        ));
                     }
-                    if ctrl {
+                    if modifiers.control_key() {
                         return EventResult::PreventDefault;
                     }
                 }
@@ -210,6 +290,7 @@ impl App {
             Signal::Close(Place::Output) => self.stop_preview(),
             Signal::Close(Place::Island) => self.exit(),
             Signal::Mapped(place) => self.mapped(place),
+            Signal::PointerReady(id, placement) => self.map_glass(id, placement),
             Signal::Dpi(scale) => {
                 self.desktop.scale = scale;
                 self.place(true);
@@ -218,10 +299,13 @@ impl App {
             Signal::Focus(place, on) => self.window_focus(place, on),
             Signal::Pointer(enter) => self.pointer(enter),
             Signal::Mask(x, y, u, v) if self.review.is_none() => self.mask((x, y), (u, v)),
-            Signal::Tools if self.review.is_none() && self.page == Page::Chat => {
+            Signal::Tools
+                if self.review.is_none() && self.flight.is_none() && self.page == Page::Chat =>
+            {
                 self.chat_command("tools", 0)
             }
-            Signal::Left => {
+            Signal::Left(press) => {
+                self.pressed_at = press;
                 self.hover_open = false;
                 self.blur_at = None;
             }
@@ -260,7 +344,7 @@ impl App {
                 let focused = self.focused[place as usize];
                 if down {
                     self.keys.press(review, focused, repeat);
-                } else if self.keys.release(review, focused) {
+                } else if self.keys.release(review, focused && !repeat) {
                     self.confirm(token, None);
                 }
             }
@@ -272,11 +356,22 @@ impl App {
                 } else if token == 0 {
                     match cmd.as_str() {
                         "submit" | "tip" => self.submit(&text, cmd == "tip"),
-                        "find-city" => self.search_city(&text),
+                        "find-city"
+                            if place == Place::Center && self.section == Section::Appearance =>
+                        {
+                            self.search_city(&text, weather::Search::Settings)
+                        }
                         "model-search" => self.model_page(true),
                         _ => {}
                     }
                 }
+            }
+            Signal::Act(Place::Island, 0, cmd, n)
+                if self.center.is_some()
+                    && self.review.is_none()
+                    && matches!(cmd.as_str(), "chat" | "grab" | "release" | "cancel-grab") =>
+            {
+                self.act(&cmd, n)
             }
             Signal::Act(place, token, cmd, n) if self.active(place) => {
                 if self.review.is_some() {
@@ -417,5 +512,34 @@ impl App {
             125
         };
         self.dispatch.schedule(&self.tick, delay);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn editing_shortcuts_leave_text_and_other_combinations_unchanged() {
+        let ctrl = ModifiersState::CONTROL;
+        let key =
+            |m, code, s: &str| editing_key(m, PhysicalKey::Code(code), &Key::Character(s.into()));
+        for (code, letter, mapped) in [
+            (KeyCode::KeyA, "ф", "a"),
+            (KeyCode::KeyC, "с", "c"),
+            (KeyCode::KeyX, "ч", "x"),
+            (KeyCode::KeyV, "м", "v"),
+            (KeyCode::KeyZ, "я", "z"),
+        ] {
+            assert_eq!(key(ctrl, code, letter), Some(mapped));
+            assert_eq!(key(ModifiersState::empty(), code, letter), None);
+            assert_eq!(key(ctrl | ModifiersState::ALT, code, letter), None);
+            assert_eq!(key(ctrl | ModifiersState::SUPER, code, letter), None);
+            assert_eq!(key(ctrl, code, "q"), None);
+        }
+        let shifted = ctrl | ModifiersState::SHIFT;
+        assert_eq!(key(shifted, KeyCode::KeyZ, "Я"), Some("z"));
+        assert_eq!(key(shifted, KeyCode::KeyV, "М"), None);
+        assert_eq!(key(ctrl, KeyCode::KeyD, "в"), None);
     }
 }

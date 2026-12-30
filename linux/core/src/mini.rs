@@ -59,6 +59,20 @@ pub fn clean(text: &str) -> String {
         .to_owned()
 }
 
+// Normalize the command copy for the shared, pre-trained OM01 vocabulary.
+// Never feed this back into messages, recipients, skill names or the UI.
+pub fn command(text: &str) -> String {
+    clean(text)
+        .split_whitespace()
+        .map(|w| match w {
+            "айлби" | "aylbi" | "orbi" => "орби",
+            "atleyra" | "атлейра" | "melotte" | "мелотт" => "orbit",
+            other => other,
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 pub fn ambiguous(text: &str) -> bool {
     static STOP: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"\b(не|нет|никогда|запрещаю|нельзя|кроме|потом|или|а затем|и)\b").unwrap()
@@ -74,7 +88,7 @@ pub fn predict(text: &str) -> &'static str {
     static DIGITS: LazyLock<Regex> = LazyLock::new(|| Regex::new("[0-9]+").unwrap());
     let mut features = BTreeMap::new();
     let (mut all, mut known) = (0, 0);
-    for token in DIGITS.replace_all(&clean(text), "0").split_whitespace() {
+    for token in DIGITS.replace_all(&command(text), "0").split_whitespace() {
         if let Some(&i) = MINI.words.get(token) {
             features.insert(i, 2);
         }

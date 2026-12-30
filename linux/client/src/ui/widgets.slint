@@ -1,5 +1,5 @@
 // Panel.cs and Extras.cs. All button commands originate in this file, never in media metadata.
-import {Host,Action,Drag,Label,Note,Icon,Orbi,Rail} from "base.slint";
+import {Host,Action,Drag,Label,Note,Icon,Aylbi,Rail} from "base.slint";
 
 export global Dash {
     in-out property <int> tab;
@@ -29,7 +29,7 @@ export component Cover inherits Rectangle {
         source:@image-url("night.svg");image-fit:contain;
     }
     if !root.example && Host.media.has-art: Image {width:100%;height:100%;source:Host.media.art;image-fit:cover;}
-    if !root.example && !Host.media.has-art: Orbi {alive:false;}
+    if !root.example && !Host.media.has-art: Aylbi {alive:false;}
 }
 export component Wave inherits Rectangle {
     in property <bool> example;
@@ -265,7 +265,7 @@ export component Panel inherits FocusScope {
         Label {x:174px;width:52px;font-size:13px;color:Host.accent;horizontal-alignment:right;text:Host.battery;}
         Action {x:235px;y:1px;width:34px;height:34px;icon:"pin";name:"Закрепить панель";current:Host.prefs.pin;command:"pin";}
         Action {x:272px;y:1px;width:34px;height:34px;icon:"gear";name:"Настройки";current:root.options;command:"options";}
-        Orbi {x:312px;y:-2px;width:52px;height:40px;}
+        Aylbi {x:312px;y:-2px;width:52px;height:40px;}
         Drag {x:312px;y:-2px;width:52px;height:40px;handle:4;}
     }
     if !root.options: Work {x:17px;y:56px;width:360px;height:260px;}

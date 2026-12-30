@@ -23,11 +23,24 @@ mod tests {
         }
     }
     #[test]
+    fn names_are_aliases_only_in_the_command_copy() {
+        for name in ["Айлби", "Aylbi", "Орби", "Orbi"] {
+            let input = format!("{name}, оставь только планету");
+            let mut chat = Chat::default();
+            chat.submit(&input);
+            assert_eq!(chat.menu, Menu::Design);
+            chat.submit(&format!("Только {name}"));
+            assert_eq!(chat.settings.view, View::Planet);
+        }
+        assert_eq!(mini::clean("Aylbi"), "aylbi");
+        assert_eq!(mini::command("Об Atleyra"), "об orbit");
+    }
+    #[test]
     fn compact_planet() {
         let mut chat = Chat::default();
         for (request, choice, view) in [
             ("Верни часы", "Часы и плеер", View::Clock),
-            ("Оставь только планету", "Только Орби", View::Planet),
+            ("Оставь только планету", "Только Айлби", View::Planet),
             ("Внешний вид", "верни часы", View::Clock),
         ] {
             let before = chat.settings.clone();

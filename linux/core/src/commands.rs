@@ -143,7 +143,7 @@ pub fn local(input: &str, neural: bool) -> Option<Command> {
     if mini::ambiguous(input) {
         return None;
     }
-    let clean = mini::clean(input);
+    let clean = mini::command(input);
     let s = clean.as_str();
     if s.is_empty() || (neural && (s.split_whitespace().count() > 6 || !clear(s))) {
         return None;
@@ -225,10 +225,10 @@ fn clear(s: &str) -> bool {
 }
 
 pub fn can_offer_task(text: &str) -> bool {
-    if text.chars().count() > 900 {
+    if text.encode_utf16().count() > 900 {
         return false;
     }
-    let clean = mini::clean(text);
+    let clean = mini::command(text);
     static OFFER: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"\b(можешь|сможешь|умеешь|поможешь|помоги|помочь|способен|сумеешь|получится)\b")
             .unwrap()
@@ -239,25 +239,23 @@ pub fn can_offer_task(text: &str) -> bool {
     static TARGET: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"\b(в|из|на|окн\w*|программ\w*|приложени\w*|файл\w*|таблиц\w*|документ\w*|данные|поле|форму|кнопк\w*|письм\w*|сообщени\w*)\b").unwrap()
     });
+    // Keep the offer scoped to the user's question, including the refusal
+    // vocabulary from ChatHandoff.cs. Whole words matter for "мне надо".
+    static DECLINE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"\b(не (?:надо|нужно|хочу|открывай|запускай)|только (?:объясни|расскажи|ответь)|без действий)\b")
+            .unwrap()
+    });
     OFFER.is_match(&clean)
         && ACTION.is_match(&clean)
         && TARGET.is_match(&clean)
-        && ![
-            "не надо",
-            "не нужно",
-            "не хочу",
-            "только объясни",
-            "без действий",
-        ]
-        .iter()
-        .any(|s| clean.contains(s))
+        && !DECLINE.is_match(&clean)
 }
 
 pub fn is_task(text: &str) -> bool {
     static TASK: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"^(?:орби )?(?:пожалуйста )?(?:открой|запусти|включи программу|переключись|сверни|разверни|восстанови окно|следующая вкладка|новая вкладка|предыдущая вкладка|отправь|напиши (?:в|через|[^ ]+ (?:в|через))|заполни|перейди в|найди (?:в|на пк)|нажми|вставь|напечатай)\b").unwrap()
     });
-    text.chars().count() <= 900 && TASK.is_match(&mini::clean(text))
+    text.chars().count() <= 900 && TASK.is_match(&mini::command(text))
 }
 
 #[cfg(test)]
@@ -299,8 +297,24 @@ mod tests {
     fn a_question_is_not_a_command() {
         assert_eq!(local("Можешь открыть окно в программе?", true), None);
         assert!(can_offer_task("Можешь открыть окно в программе?"));
-        assert!(!can_offer_task(
-            "Только объясни, можешь открыть окно в программе?"
+        assert!(can_offer_task(
+            "Мне надо заполнить поле в программе, поможешь?"
         ));
+        for refusal in [
+            "Только объясни",
+            "Только расскажи",
+            "Только ответь",
+            "Не надо",
+            "Не нужно",
+            "Не хочу",
+            "Не открывай",
+            "Не запускай",
+            "Без действий",
+        ] {
+            let question = format!("{refusal}, можешь открыть окно в программе?");
+            assert!(!can_offer_task(&question), "{question}");
+        }
+        let question = format!("Можешь открыть окно в программе? {}", "🌍".repeat(440));
+        assert!(!can_offer_task(&question));
     }
 }

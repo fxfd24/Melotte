@@ -1,7 +1,7 @@
 //! MPRIS over the user's session bus. No URL is opened, no audio is read.
 //! Commands never start an application and are bound to a live unique owner.
 use crate::system::{Sound, Volume};
-use orbit_core::commands::MediaCommand;
+use atleyra_core::commands::MediaCommand;
 use std::{
     collections::HashMap,
     io::Cursor,
@@ -230,7 +230,7 @@ fn inspect(c: &Connection, name: &str) -> Option<Track> {
 fn snapshot(c: &Connection, last: Option<&Track>) -> Option<Track> {
     let mut names: Vec<String> = bus(c).ok()?.call("ListNames", &()).ok()?;
     names.retain(|n| n.starts_with(PREFIX));
-    names.sort_by_key(|name| !last.is_some_and(|t| t.service == *name));
+    names.sort_by_key(|name| last.is_none_or(|t| t.service != *name));
     let mut selected = None;
     for name in names.iter().take(10) {
         if let Some(t) = inspect(c, name) {

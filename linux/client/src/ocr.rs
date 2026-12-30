@@ -1,32 +1,68 @@
 //! Tesseract 5 C API. The only input is the selected in-memory frame.
 //! Missing dictionaries, unsupported ABI and partial results all fail closed.
 use crate::transfer::{Cancel, Result};
-use libloading::Library;
-use orbit_core::{
+use atleyra_core::{
     layout::Area,
     shield::{self, EMPTY, Line},
 };
+use libloading::Library;
 use std::{
     ffi::{CStr, CString, c_char, c_int, c_void},
     path::Path,
     ptr,
+    sync::OnceLock,
 };
 
 type Handle = *mut c_void;
 pub const MISSING: &str = "Нужны libtesseract5, tesseract-ocr-rus и tesseract-ocr-eng.";
 const BAD: &str = "Распознавание текста не удалось.";
 const DATA: &str = "/usr/share/tesseract-ocr/5/tessdata";
+fn data_directory() -> String {
+    std::env::var("TESSDATA_PREFIX")
+        .ok()
+        .filter(|dir| Path::new(dir).is_absolute())
+        .unwrap_or_else(|| DATA.into())
+}
 pub fn installed() -> bool {
-    languages(Path::new(DATA))
+    languages(Path::new(&data_directory()))
 }
 fn languages(p: &Path) -> bool {
     ["rus.traineddata", "eng.traineddata"]
         .iter()
         .all(|n| p.join(n).is_file())
 }
+// A single global threshold misses light text in a selected row on an
+// otherwise white screen. Normalize only strips with a dominant dark fill.
+// The temporary luminance plane stays at the exact source resolution.
+fn text_plane(rgba: &[u8], width: usize) -> Vec<u8> {
+    let mut gray = Vec::with_capacity(rgba.len() / 4);
+    for row in rgba.chunks_exact(4 * width) {
+        for strip in row.chunks(4 * 96) {
+            let start = gray.len();
+            let mut shades = [0u8; 32];
+            for pixel in strip.chunks_exact(4) {
+                let [r, g, b] = [pixel[0], pixel[1], pixel[2]].map(u16::from);
+                let luminance = ((77 * r + 150 * g + 29 * b) >> 8) as u8;
+                gray.push(luminance);
+                shades[usize::from(luminance >> 3)] += 1;
+            }
+            let band = &mut gray[start..];
+            if let Some((index, &count)) = shades.iter().enumerate().max_by_key(|(_, n)| *n)
+                && index < 25
+                && usize::from(count) * 5 >= band.len() * 2
+            {
+                let bg = (index as u8) * 8 + 4;
+                for v in band {
+                    *v = 255 - v.abs_diff(bg).saturating_sub(7).saturating_mul(2);
+                }
+            }
+        }
+    }
+    gray
+}
 pub struct Engine {
     handle: Handle,
-    library: Library,
+    library: &'static Library,
     delete: unsafe extern "C" fn(Handle),
     clear: unsafe extern "C" fn(Handle),
 }
@@ -37,7 +73,7 @@ macro_rules! symbol {
 }
 impl Engine {
     pub fn new() -> Result<Self> {
-        Self::open(DATA)
+        Self::open(&data_directory())
     }
     pub(crate) fn open(dir: &str) -> Result<Self> {
         if !languages(Path::new(dir)) {
@@ -45,9 +81,16 @@ impl Engine {
         }
         let dir = CString::new(dir).map_err(|_| MISSING)?;
         // SAFETY: all symbols use the signatures in tesseract/capi.h v5.
-        // The API instance is confined to this thread and destroyed before dlclose.
+        // One API instance per engine. Keep the image loaded while native
+        // OpenMP workers may still be running after TessBaseAPIDelete.
+        static LIBRARY: OnceLock<Library> = OnceLock::new();
         unsafe {
-            let library = Library::new("libtesseract.so.5").map_err(|_| MISSING)?;
+            let library = if let Some(api) = LIBRARY.get() {
+                api
+            } else {
+                let api = Library::new("libtesseract.so.5").map_err(|_| MISSING)?;
+                LIBRARY.get_or_init(|| api)
+            };
             let create = symbol!(
                 library,
                 b"TessBaseAPICreate",
@@ -97,7 +140,7 @@ impl Engine {
         // SAFETY: rgba is exactly w * h * 4. Tesseract copies the image and
         // all borrowed pointers are consumed before we advance the iterator.
         unsafe {
-            let api = &self.library;
+            let api = self.library;
             let image = symbol!(
                 api,
                 b"TessBaseAPISetImage",
@@ -151,7 +194,10 @@ impl Engine {
                 unsafe extern "C" fn(Handle, c_int) -> *mut c_char
             );
             let free_text = symbol!(api, b"TessDeleteText", unsafe extern "C" fn(*const c_char));
-            image(self.handle, rgba.as_ptr(), w, h, 4, w * 4);
+            let mut plane = text_plane(rgba, w as usize);
+            cancel.check()?;
+            image(self.handle, plane.as_ptr(), w, h, 1, w);
+            plane.fill(0);
             resolution(self.handle, 144);
             if recognize(self.handle, ptr::null_mut()) != 0 {
                 (self.clear)(self.handle);
@@ -220,6 +266,19 @@ impl Drop for Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn highlighted_text_keeps_its_coordinates() {
+        let mut pixels = [255; 4 * 150 * 2];
+        for p in pixels[600..].chunks_exact_mut(4) {
+            p.copy_from_slice(&[233, 84, 32, 255]);
+        }
+        pixels[4 * 77..4 * 78].copy_from_slice(&[20, 20, 20, 255]);
+        pixels[4 * 227..4 * 228].fill(255);
+        let plane = text_plane(&pixels, 150);
+        assert_eq!(plane.len(), 300);
+        assert_eq!(&plane[76..79], &[255, 20, 255]);
+        assert_eq!(&plane[226..229], &[255, 7, 255]);
+    }
     #[test]
     fn no_fallback() {
         assert!(Engine::open("/missing-test-data").is_err());

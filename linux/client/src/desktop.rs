@@ -1,7 +1,7 @@
 //! Window placement, click-through geometry and three fixed shortcuts.
 //! No XRecord listener. The compact island only needs the work area and a
 //! fullscreen bit. Reading window contents belongs to a separately approved task.
-use orbit_core::layout::{Area, Layout, Placement, Surface};
+use atleyra_core::layout::{Area, Layout, Placement, Surface};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::{
     PhysicalPosition, PhysicalSize, Window, platform::WindowEvent, winit_030::WinitWindowAccessor,
@@ -12,6 +12,7 @@ use x11rb::{
         Event,
         randr::ConnectionExt as _,
         shape::{ConnectionExt as _, SK, SO},
+        xkb::{self, ConnectionExt as _},
         xproto::{
             AtomEnum, ClientMessageEvent, ClipOrdering, ConnectionExt as _, EventMask, GrabMode,
             KeyButMask, ModMask, Rectangle,
@@ -30,7 +31,7 @@ pub fn id(window: &Window) -> Result<u32> {
     })
 }
 
-pub fn wayland() -> bool {
+fn wayland() -> bool {
     std::env::var("XDG_SESSION_TYPE").is_ok_and(|s| s.eq_ignore_ascii_case("wayland"))
         || std::env::var_os("WAYLAND_DISPLAY").is_some_and(|s| !s.is_empty())
 }
@@ -82,6 +83,9 @@ impl Desktop {
             .reply()?
             .atom;
         let composited = conn.get_selection_owner(selection)?.reply()?.owner != 0;
+        // Desktop launchers and autostart may not pass either session
+        // variable. Keep the same access boundary on an XWayland server.
+        let xwayland = wayland() || conn.query_extension(b"XWAYLAND")?.reply()?.present;
         let mut d = Self {
             conn,
             root,
@@ -92,7 +96,7 @@ impl Desktop {
             shortcuts: Vec::new(),
             failed: Vec::new(),
             held: Vec::new(),
-            xwayland: wayland(),
+            xwayland,
             composited,
             task_escape: None,
             stop: false,
@@ -101,6 +105,9 @@ impl Desktop {
         Ok(d)
     }
     pub fn register(&mut self) {
+        // Distinguish a held shortcut from a second deliberate press. This is
+        // a per-connection setting, independent of the desktop repeat rate.
+        let _ = self.detect_repeats();
         for (command, key) in [
             (Hotkey::Open, b'o'),
             (Hotkey::Voice, b' '),
@@ -112,6 +119,22 @@ impl Desktop {
                 self.failed.push(command);
             }
         }
+    }
+    fn detect_repeats(&self) -> Result<()> {
+        if self.conn.xkb_use_extension(1, 0)?.reply()?.supported {
+            let flag = xkb::PerClientFlag::DETECTABLE_AUTO_REPEAT;
+            self.conn
+                .xkb_per_client_flags(
+                    xkb::ID::USE_CORE_KBD.into(),
+                    flag,
+                    flag,
+                    Default::default(),
+                    Default::default(),
+                    Default::default(),
+                )?
+                .reply()?;
+        }
+        Ok(())
     }
     fn grab(&self, key: u32, modifiers: ModMask) -> Result<u8> {
         let setup = self.conn.setup();
@@ -166,7 +189,7 @@ impl Desktop {
         }
         Ok(code)
     }
-    // Outside the Orbit window, Esc is only registered while an approved
+    // Outside the Atleyra window, Esc is only registered while an approved
     // task is live. Other keystrokes remain with the foreground application.
     pub fn escape(&mut self, enable: bool) -> bool {
         if enable {
@@ -226,11 +249,15 @@ impl Desktop {
         Ok(r.value32().map(|iter| iter.collect()).unwrap_or_default())
     }
     pub fn active(&self) -> Option<u32> {
+        self.active_id().filter(|v| *v != 0)
+    }
+    // Keep an explicit X11 None (0) distinct from a missing property or a
+    // failed read. A WM can briefly publish 0 when switching between clients.
+    pub(crate) fn active_id(&self) -> Option<u32> {
         self.numbers(self.root, "_NET_ACTIVE_WINDOW", AtomEnum::WINDOW, 1)
             .ok()?
             .first()
             .copied()
-            .filter(|v| *v != 0)
     }
     pub fn fullscreen(&self) -> bool {
         if self.xwayland {
@@ -350,7 +377,6 @@ impl Desktop {
         if w.size() != size {
             w.set_size(size);
         }
-        w.set_position(PhysicalPosition::new(bounds.left, bounds.top));
         let mask = if transparent {
             vec![]
         } else {
@@ -380,6 +406,7 @@ impl Desktop {
                 )?
                 .check()?;
         }
+        w.set_position(PhysicalPosition::new(bounds.left, bounds.top));
         Ok(())
     }
     pub fn cursor(&self) -> Option<(i32, i32, bool)> {
@@ -393,11 +420,12 @@ impl Desktop {
     pub fn dragging(&self) -> bool {
         self.drag.is_some()
     }
-    pub fn start(&mut self, layout: Layout, handle: i32) {
-        if let (Some((x, y, _)), Some(bounds)) = (self.cursor(), self.last) {
+    pub fn start(&mut self, layout: Layout, handle: i32, press: Option<(i32, i32)>) {
+        let start = press.or_else(|| self.cursor().map(|(x, y, _)| (x, y)));
+        if let (Some(start), Some(bounds)) = (start, self.last) {
             self.drag = Some(Gesture {
                 handle,
-                start: (x, y),
+                start,
                 saved: layout,
                 bounds,
                 moved: false,

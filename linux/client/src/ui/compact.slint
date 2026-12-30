@@ -1,4 +1,4 @@
-import {Host,Action,Drag,Label,Note,Icon,Orbi} from "base.slint";
+import {Host,Action,Drag,Label,Note,Icon,Aylbi} from "base.slint";
 import {Dash,Wave,Cover,Gauge} from "widgets.slint";
 
 export component Disc inherits Rectangle {
@@ -6,7 +6,7 @@ export component Disc inherits Rectangle {
     in property <int> cover: Host.prefs.cover;
     border-radius: self.width/2; background:#0b0e16;
     if root.cover==0: Cover {x:4px;y:4px;width:parent.width - 8px;height:self.width;border-radius:self.width/2;example:root.example;}
-    if root.cover==2: Orbi {x:2px;y:4px;width:parent.width - 4px;height:parent.height - 8px;alive:false;}
+    if root.cover==2: Aylbi {x:2px;y:4px;width:parent.width - 4px;height:parent.height - 8px;alive:false;}
     if root.cover==1: Rectangle {
         x:4px;y:4px;width:parent.width - 8px;height:self.width;
         border-radius:self.width/2;background:@linear-gradient(125deg,#232535,#677186,#0c1022,#293145,#101423);
@@ -42,7 +42,7 @@ component QuickStrip inherits Rectangle {
         Rectangle {x:53px;y:45px;width:88px*Dash.hold;height:2px;background:Host.accent;}
         Action {name:"Открыть плеер";command:"quick";arg:2;background:transparent;}
     }
-    Orbi {x:304px;y:8px;width:60px;height:44px;}
+    Aylbi {x:304px;y:8px;width:60px;height:44px;}
     Drag {x:304px;width:62px;handle:4;}
 }
 component Banner inherits Rectangle {
@@ -63,21 +63,21 @@ component Banner inherits Rectangle {
     }
 }
 export component Compact inherits FocusScope {
-    accessible-role:button;accessible-label:"Открыть чат с Орби";
+    accessible-role:button;accessible-label:"Открыть чат с Айлби";
     accessible-action-default=>{Host.act("chat",0);}
     key-pressed(e)=>{if e.text==Key.Return || e.text==" " {if !e.repeat {Host.act("chat",0);}return accept;}return reject;}
-    if Dash.kind==0: Orbi {x:4px;y:2px;width:60px;height:44px;}
+    if Dash.kind==0: Aylbi {x:4px;y:2px;width:60px;height:44px;}
     if Dash.kind==1: Rectangle {
         Wave {x:8px;y:11px;width:25px;height:20px;}
         Label {x:37px;width:parent.width - 94px;text:Dash.headline;horizontal-alignment:center;
             font-size:root.width>214px ? 14px : 16px;font-weight:600;
             color:Host.timers.started || Host.timers.watch-started ? Host.accent : #f6f8fd;}
-        Orbi {x:parent.width - 56px;y:3px;width:50px;height:36px;}
+        Aylbi {x:parent.width - 56px;y:3px;width:50px;height:36px;}
     }
     if Dash.kind==2: Rectangle {
         Label {x:8px;y:2px;width:93px;height:24px;text:Dash.degrees;font-size:17px;font-weight:600;horizontal-alignment:center;}
         Note {x:8px;y:26px;width:93px;height:18px;text:Dash.weather;font-size:12.5px;horizontal-alignment:center;}
-        Orbi {x:parent.width - 64px;y:2px;width:60px;height:44px;}
+        Aylbi {x:parent.width - 64px;y:2px;width:60px;height:44px;}
     }
     if Dash.kind==3: Disc {example:!Host.media.has-art;}
     if Dash.kind==4 || Dash.kind==5: Rectangle {
@@ -88,7 +88,7 @@ export component Compact inherits FocusScope {
             Label {y:4px;height:21px;font-weight:600;text:Host.media.title;}
             Note {y:25px;height:19px;text:Host.media.playing ? Host.media.artist : "На паузе";}
         }
-        Orbi {x:parent.width - 63px;y:4px;width:60px;height:44px;}
+        Aylbi {x:parent.width - 63px;y:4px;width:60px;height:44px;}
     }
     if (Dash.kind==3||Dash.kind==4) && !Host.media.playing: Rectangle {
         x:Dash.kind==4 ? 60px : 26px;y:Dash.kind==4 ? 16px : 26px;

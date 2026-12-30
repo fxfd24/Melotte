@@ -1,7 +1,7 @@
 //! Network I/O is explicit, off the UI thread, bounded and cancellable.
 //! Finishing a download never launches its contents.
 use super::*;
-use orbit_core::settings::City;
+use atleyra_core::settings::City;
 use transfer::Result;
 
 const SIX_HOURS: u64 = 6 * 60 * 60 * 1000;
@@ -39,6 +39,13 @@ pub(super) struct Transfer {
     progress: f32,
     worker: std::thread::JoinHandle<()>,
 }
+impl Transfer {
+    pub(super) fn entering_lite(&self) {
+        if matches!(self.job, Job::Model(..) | Job::Ollama) {
+            self.cancel.stop();
+        }
+    }
+}
 #[derive(Default)]
 pub(super) struct Updates {
     pub next: u64,
@@ -72,9 +79,9 @@ fn save_to(version: &str) -> Result<PathBuf> {
         .args([
             "--file-selection",
             "--save",
-            "--title=Сохранить переносную версию Orbit",
+            "--title=Сохранить переносную версию Atleyra",
             &format!(
-                "--filename=Orbit{}-{version}",
+                "--filename=Atleyra{}-{version}",
                 if update::LITE { "-Lite" } else { "" }
             ),
         ])
@@ -144,17 +151,20 @@ impl App {
                         if self.notices.is_none() {
                             self.chat.settings.notices = false;
                             self.toast(
-                                "Приём выключен. Включи расширение Orbit для GNOME 46 и повтори.",
+                                "Приём выключен. Включи расширение Atleyra для GNOME 46 и повтори.",
                             );
                         }
                         self.sync_settings();
                     }
                 }
                 Worker::Cities(id, result) => {
-                    self.weather.found(id, result);
+                    let Some(source) = self.weather.found(id, result) else {
+                        continue;
+                    };
                     self.update_weather();
-                    if self.city_chat && !self.weather.pending() {
-                        self.city_chat = false;
+                    if source == weather::Search::Chat {
+                        let cities = std::mem::take(&mut self.weather.choices);
+                        let message = std::mem::take(&mut self.weather.status);
                         self.status.clear();
                         self.sync_chat();
                         if self.page == Page::Chat
@@ -162,17 +172,12 @@ impl App {
                             && self.review.is_none()
                             && !self.busy()
                         {
-                            if self.weather.choices.is_empty() {
-                                self.toast(self.weather.status.clone());
+                            if cities.is_empty() {
+                                self.toast(message);
                             } else {
-                                let labels = self
-                                    .weather
-                                    .choices
-                                    .iter()
-                                    .map(|c| c.name.clone())
-                                    .collect();
+                                let labels = cities.iter().map(|c| c.name.clone()).collect();
                                 self.choose(
-                                    Pending::Cities(self.weather.choices.clone()),
+                                    Pending::Cities(cities),
                                     "Выбери город",
                                     "После выбора включу погоду на островке.",
                                     labels,
@@ -187,7 +192,10 @@ impl App {
                 }
                 Worker::Files(files) => {
                     self.picking_file = false;
-                    match files{Some(paths)=>self.add_files(paths),None=>self.toast("Не удалось открыть выбор файлов. Перетащи файлы на островок или установи zenity.")}
+                    match files {
+                        Some(paths) => self.add_files(paths),
+                        None => self.toast("Не удалось открыть выбор файлов. Перетащи файлы на островок или установи zenity."),
+                    }
                 }
                 Worker::FileDone(error) => {
                     self.dragging_file = None;
@@ -280,7 +288,7 @@ impl App {
     }
     pub(super) fn voice_dialog(&mut self) {
         if self.voice_ready() {
-            self.choose(Pending::VoiceSetup,"Голосовой ввод","Распознавание на этом ПК. По нажатию включу микрофон до 12 секунд и подставлю результат в поле без отправки.",vec!["Начать запись".into(),"Удалить голосовой пакет".into()]);
+            self.choose(Pending::VoiceSetup, "Голосовой ввод", "Распознавание на этом ПК. По нажатию включу микрофон до 12 секунд и подставлю результат в поле без отправки.", vec!["Начать запись".into(), "Удалить голосовой пакет".into()]);
         } else if self.job.is_some() {
             self.toast("Сначала заверши или останови текущую загрузку.");
         } else {
@@ -288,8 +296,7 @@ impl App {
                 .iter()
                 .map(|f| f.size - f.downloaded())
                 .sum();
-            self.ask(Pending::Download(Job::Voice),"Скачать голосовой пакет?",
-                &format!("Vosk для Linux с PyPI и русская модель с alphacephei.com. Осталось скачать около {}. После проверки файлов нажми микрофон ещё раз. Запись до 12 секунд, звук не сохраняется. Текст появится в поле без отправки.",system::bytes(size)),"Скачать");
+            self.ask(Pending::Download(Job::Voice), "Скачать голосовой пакет?", &format!("Vosk для Linux с PyPI и русская модель с alphacephei.com. Осталось скачать около {}. После проверки файлов нажми микрофон ещё раз. Запись до 12 секунд, звук не сохраняется. Текст появится в поле без отправки.", system::bytes(size)), "Скачать");
         }
     }
     pub(super) fn delete_voice(&mut self) {
@@ -494,13 +501,13 @@ impl App {
             (Job::Apply, Ok(Payload::Path(path))) => {
                 self.releases.status = "Новая версия сохранена".into();
                 let body = format!(
-                    "{}\n\nЗакрой текущий Orbit и запусти новую версию. Профиль сохранён.",
+                    "{}\n\nЗакрой текущую Atleyra и запусти новую версию. Профиль сохранён.",
                     path.display()
                 );
                 if self.review.is_none() && self.center.is_some() {
                     self.ask(Pending::Information, "Обновление сохранено", &body, "");
                 } else {
-                    self.toast("Обновление сохранено. Перезапусти Orbit.");
+                    self.toast("Обновление сохранено. Перезапусти Atleyra.");
                 }
             }
             (Job::Art(i), Ok(Payload::Images(raw))) if self.releases.number == i => {
@@ -538,16 +545,17 @@ impl App {
             return;
         }
         let r = &mut self.releases;
+        let index = r.news().card_index(r.number);
         if !r.available()
             && r.frames.is_empty()
-            && let Some(pic) = news_picture(update::COVER)
+            && let Some(pic) = news_picture(update::illustration(index))
         {
             r.frames.push(pic);
         }
         let display = r.frames.get(r.frame).cloned();
         let news = r.news();
-        let feature = &news.highlights[r.number];
-        let more = if r.number == 0 && !news.fixes.is_empty() {
+        let feature = &news.highlights[index];
+        let more = if index == 0 && !news.fixes.is_empty() {
             format!("{}\n\n• {}", feature.example, news.fixes.join("\n• "))
         } else {
             feature.example.clone()
@@ -565,18 +573,18 @@ impl App {
             available: r.available(),
             fetched: r.fetched,
             status: if r.status.is_empty() {
-                "Канал Linux пока не опубликован"
+                "Обновления ещё не проверяли"
             } else {
                 r.status.as_str()
             }
             .into(),
             channel: format!(
-                "Orbit {}   ·   Linux x64   ·   {}",
+                "Atleyra {}   ·   Linux x64   ·   {}",
                 update::VERSION,
                 if r.available() {
                     "Подписанный выпуск"
                 } else {
-                    "Обзор версии Windows"
+                    "Что нового в этой версии"
                 }
             )
             .into(),
@@ -595,39 +603,56 @@ impl App {
     }
     pub(super) fn release_command(&mut self, cmd: &str, n: i32) {
         let r = &mut self.releases;
-        match cmd{
-            "stop-download"=>if let Some(t)=&self.job{t.cancel.stop();},
-            "check"=>self.check_updates(true),
-            "auto-updates" if self.chat.settings.auto_updates=>self.chat.settings.auto_updates=false,
-            "auto-updates"=>self.ask(Pending::AutoUpdates,"Проверять обновления?",
-                "При запуске и затем раз в 6 часов обращусь к GitHub за подписанным описанием выпуска Linux. Загрузку и установку запускаешь ты.","Включить"),
-            "skip" if r.available()=>{
-                let version=r.news().version.clone();
-                self.chat.settings.skip_version=if self.chat.settings.skip_version==version{String::new()}else{version};
+        match cmd {
+            "stop-download" => {
+                if let Some(t) = &self.job {
+                    t.cancel.stop();
+                }
             }
-            "blog"=>{let url=format!("https://fxfd24.github.io/Orbit/blog/{}/",r.news().version);self.link(&url);}
-            "story"=>{
-                let count=r.news().highlights.len() as i32;
-                if count<2{return;}
-                r.number=(r.number as i32+n).rem_euclid(count) as usize;
-                r.frames.clear();r.frame=0;
+            "check" => self.check_updates(true),
+            "auto-updates" if self.chat.settings.auto_updates => self.chat.settings.auto_updates = false,
+            "auto-updates" => self.ask(Pending::AutoUpdates, "Проверять обновления?", "При запуске и затем раз в 6 часов обращусь к GitHub за подписанным описанием выпуска Linux. Загрузку и установку запускаешь ты.", "Включить"),
+            "skip" if r.available() => {
+                let version = r.news().version.clone();
+                self.chat.settings.skip_version = if self.chat.settings.skip_version == version {
+                    String::new()
+                } else {
+                    version
+                };
             }
-            "story-zoom" if r.frames.is_empty() && r.available()=>{
-                let i=r.number;
-                self.ask(Pending::Download(Job::Art(i)),"Загрузить иллюстрацию?","Скачаю архив выпуска с GitHub и проверю его по подписанному описанию. Можно читать текст без иллюстрации.","Скачать");
+            "blog" => {
+                let url = format!("https://fxfd24.github.io/Melotte/blog/{}/", r.news().version);
+                self.link(&url);
             }
-            "story-zoom"=>r.zoom=!r.zoom,
-            "story-pause"=>r.paused=!r.paused,
-            "update" if r.available()&&r.fetched=>{
-                let title=if installed(&self.paths){"Установить обновление?"}else{"Сохранить новую версию?"};
-                self.ask(Pending::ApplyUpdate,title,"Проверю пакет повторно. В установленной версии заменю программу в профиле. Для переносной копии выбери новое имя файла.","Продолжить");
+            "story" => {
+                let count = r.news().highlights.len() as i32;
+                if count < 2 {
+                    return;
+                }
+                r.number = (r.number as i32 + n).rem_euclid(count) as usize;
+                r.frames.clear();
+                r.frame = 0;
             }
-            "update" if r.available()=>{
-                let release=r.release.as_ref().unwrap();
-                let text=format!("Orbit {} · {}. Скачаю пакет Linux с GitHub. Для установки понадобится отдельное подтверждение.",release.notes.version,system::bytes(release.package().size));
-                self.ask(Pending::Download(Job::Update),"Скачать обновление?",&text,"Скачать");
+            "story-zoom" if r.frames.is_empty() && r.available() => {
+                let i = r.number;
+                self.ask(Pending::Download(Job::Art(i)), "Загрузить иллюстрацию?", "Скачаю архив выпуска с GitHub и проверю его по подписанному описанию. Можно читать текст без иллюстрации.", "Скачать");
             }
-            _=>{}
+            "story-zoom" => r.zoom = !r.zoom,
+            "story-pause" => r.paused = !r.paused,
+            "update" if r.available() && r.fetched => {
+                let title = if installed(&self.paths) {
+                    "Установить обновление?"
+                } else {
+                    "Сохранить новую версию?"
+                };
+                self.ask(Pending::ApplyUpdate, title, "Проверю пакет повторно. В установленной версии заменю программу в профиле. Для переносной копии выбери новое имя файла.", "Продолжить");
+            }
+            "update" if r.available() => {
+                let release = r.release.as_ref().unwrap();
+                let text = format!("Atleyra {} · {}. Скачаю пакет Linux с GitHub. Для установки понадобится отдельное подтверждение.", release.notes.version, system::bytes(release.package().size));
+                self.ask(Pending::Download(Job::Update), "Скачать обновление?", &text, "Скачать");
+            }
+            _ => {}
         }
         self.update_news();
     }

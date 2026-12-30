@@ -1,6 +1,6 @@
 //! Only the entered city goes to geocoding. The weather request contains city
-//! coordinates rounded to two decimals. The caller cancels stale generations.
-use orbit_core::{Settings, View, settings::City};
+//! coordinates rounded to two decimals. A lookup can overlap a periodic update.
+use atleyra_core::{Settings, View, settings::City};
 use serde::Deserialize;
 use std::time::Duration;
 
@@ -9,6 +9,13 @@ pub struct Forecast {
     pub degrees: String,
     pub sky: &'static str,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Search {
+    Chat,
+    Settings,
+}
+
 #[derive(Default)]
 pub struct Weather {
     pub choices: Vec<City>,
@@ -16,36 +23,59 @@ pub struct Weather {
     pub status: String,
     last: Option<(City, u64)>,
     generation: u64,
-    pending: bool,
+    lookup: Option<(u64, Search)>,
+    forecast: Option<u64>,
 }
 impl Weather {
-    pub fn pending(&self) -> bool {
-        self.pending
+    pub fn searching(&self, source: Search) -> bool {
+        self.lookup.is_some_and(|(_, origin)| origin == source)
+    }
+    pub fn updating(&self) -> bool {
+        self.forecast.is_some()
+    }
+    pub fn hint(&self) -> String {
+        if !self.status.is_empty() {
+            self.status.clone()
+        } else if self.updating() {
+            "Обновляю погоду…".into()
+        } else if let Some(f) = &self.current {
+            if f.sky.is_empty() {
+                f.degrees.clone()
+            } else {
+                format!("{}  ·  {}", f.degrees, f.sky)
+            }
+        } else if self.last.is_some() {
+            "Нет данных о погоде. Повторю через полчаса.".into()
+        } else {
+            String::new()
+        }
     }
     pub fn reset(&mut self) {
         *self = Self {
-            generation: self.generation + 1,
+            generation: self.generation,
             ..Self::default()
         };
     }
-    pub fn search(&mut self, query: &str) -> Option<(u64, String)> {
-        self.generation += 1;
+    pub fn clear_search(&mut self) {
+        self.lookup = None;
         self.choices.clear();
+        self.status.clear();
+    }
+    pub fn search(&mut self, query: &str, source: Search) -> Option<(u64, String)> {
+        self.clear_search();
         let q = query.trim();
         if !City::valid_query(q) {
-            self.pending = false;
             self.status = "Введи название города от 2 до 62 букв.".into();
             return None;
         }
-        self.pending = true;
+        self.generation += 1;
+        self.lookup = Some((self.generation, source));
         self.status = "Ищу город в Open-Meteo…".into();
         Some((self.generation, q.into()))
     }
-    pub fn found(&mut self, g: u64, result: Option<Vec<City>>) {
-        if g != self.generation {
-            return;
-        }
-        self.pending = false;
+    pub fn found(&mut self, g: u64, result: Option<Vec<City>>) -> Option<Search> {
+        let (_, source) = self.lookup.filter(|(id, _)| *id == g)?;
+        self.lookup = None;
         self.status = match result {
             Some(list) if list.is_empty() => "Город не найден. Уточни название.",
             Some(list) => {
@@ -55,42 +85,39 @@ impl Weather {
             None => "Нет связи с Open-Meteo. Остальные функции работают.",
         }
         .into();
+        Some(source)
+    }
+    // Both the chat and the settings window only save the selection.
+    // The settings observer and the periodic timer share one request gate.
+    pub fn select(&mut self, settings: &mut Settings, city: City) {
+        self.clear_search();
+        settings.city = Some(city);
+        settings.view = View::Weather;
     }
     pub fn due(&mut self, s: &Settings, now: u64) -> Option<(u64, City)> {
-        if s.view != View::Weather {
-            if self.last.take().is_some() {
-                self.current = None;
-                self.generation += 1;
-                self.pending = false;
-            }
+        if s.view != View::Weather || s.city.is_none() {
+            self.last = None;
+            self.current = None;
+            self.forecast = None;
             return None;
         }
         let c = s.city.as_ref()?;
-        if self.pending
-            || self
-                .last
-                .as_ref()
-                .is_some_and(|(prev, t)| c == prev && now.saturating_sub(*t) < 1_800_000)
-        {
+        if self.last.as_ref().is_some_and(|(prev, t)| {
+            c == prev && (self.updating() || now.saturating_sub(*t) < 1_800_000)
+        }) {
             return None;
         }
         self.generation += 1;
-        self.pending = true;
+        self.forecast = Some(self.generation);
         self.last = Some((c.clone(), now));
         self.current = None;
-        self.status = "Обновляю погоду…".into();
         Some((self.generation, c.clone()))
     }
     pub fn finish(&mut self, g: u64, result: Option<Forecast>) {
-        if g != self.generation {
-            return;
+        if self.forecast == Some(g) {
+            self.forecast = None;
+            self.current = result;
         }
-        self.pending = false;
-        self.status = result
-            .as_ref()
-            .map(|r| format!("{}  ·  {}", r.degrees, r.sky))
-            .unwrap_or_else(|| "Нет данных о погоде. Повторю через полчаса.".into());
-        self.current = result;
     }
 }
 fn read(url: &str) -> Option<Vec<u8>> {
@@ -98,7 +125,7 @@ fn read(url: &str) -> Option<Vec<u8>> {
         .max_redirects(0)
         .timeout_global(Some(Duration::from_secs(15)))
         .https_only(true)
-        .user_agent(concat!("Orbit/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Atleyra/", env!("CARGO_PKG_VERSION")))
         .build();
     let mut res = ureq::Agent::new_with_config(config).get(url).call().ok()?;
     if !res.status().is_success() {
@@ -190,11 +217,65 @@ fn reading(bytes: &[u8]) -> Option<Forecast> {
 mod tests {
     use super::*;
     #[test]
+    fn selecting_a_city_starts_only_one_forecast() {
+        let city = City::new("Город", 44.12, 35.12).unwrap();
+        for source in [Search::Chat, Search::Settings] {
+            let mut w = Weather::default();
+            let mut settings = Settings::default();
+            let (id, _) = w.search(&city.name, source).unwrap();
+            assert_eq!(w.found(id, Some(vec![city.clone()])), Some(source));
+            assert!(w.due(&settings, 0).is_none());
+            w.select(&mut settings, w.choices[0].clone());
+            assert!(w.choices.is_empty());
+            assert!(!w.updating());
+            let (request, selected) = w.due(&settings, 1).unwrap();
+            assert_eq!(selected, city);
+            assert!(w.due(&settings, 1).is_none());
+            w.finish(request, None);
+            w.select(&mut settings, city.clone());
+            assert!(w.due(&settings, 2).is_none());
+            assert!(w.due(&settings, 1_800_001).is_some());
+        }
+    }
+
+    #[test]
+    fn cancelled_lookup_cannot_replace_the_next_search_or_forecast() {
+        let city = City::new("Город", 44.12, 35.12).unwrap();
+        let mut w = Weather::default();
+        let mut settings = Settings::default();
+        w.select(&mut settings, city.clone());
+        let (update, _) = w.due(&settings, 0).unwrap();
+        let (cancelled, _) = w.search("Казань", Search::Chat).unwrap();
+        assert!(w.searching(Search::Chat));
+        w.clear_search();
+        assert!(!w.searching(Search::Chat));
+        let (next, _) = w.search("Город", Search::Settings).unwrap();
+        assert_eq!(w.found(cancelled, Some(vec![city.clone()])), None);
+        assert!(w.choices.is_empty() && w.searching(Search::Settings));
+        let forecast = Forecast {
+            degrees: "4°".into(),
+            sky: "Ясно",
+        };
+        w.finish(update, Some(forecast.clone()));
+        assert_eq!(w.current, Some(forecast));
+        assert!(w.hint().starts_with("Ищу город"));
+        assert_eq!(w.found(next, Some(vec![city])), Some(Search::Settings));
+        assert_eq!(w.found(next, None), None);
+        assert_eq!(w.choices.len(), 1);
+        w.clear_search();
+        assert_eq!(w.hint(), "4°  ·  Ясно");
+        assert!(w.due(&settings, 10).is_none());
+    }
+
+    #[test]
     fn opt_in_and_forget() {
         let mut w = Weather::default();
         let mut s = Settings::default();
         assert!(w.due(&s, 0).is_none());
-        assert!(w.search("https://example.test/").is_none());
+        assert!(
+            w.search("https://example.test/", Search::Settings)
+                .is_none()
+        );
         let list=cities(br#"{"results":[{"name":"Lab","latitude":180,"longitude":40},{"name":"City","admin1":"City","country":"Test","latitude":30.236,"longitude":10}]}"#).unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].latitude, 30.24);

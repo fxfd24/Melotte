@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-70 -50 140 100" width="140" height="100">
-  <!-- Orbit Mini, ready pose. Geometry and palette from src/Orbi.cs. -->
+  <!-- Aylbi Mini, ready pose. Geometry and palette from src/Orbi.cs. -->
   <defs>
     <radialGradient id="sphere" cx=".29" cy=".13" r=".82">
       <stop stop-color="#f4ffff"/><stop offset=".2" stop-color="#94f7fd"/>

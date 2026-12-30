@@ -1,4 +1,4 @@
-import {Host,Label,Note,Icon,Action,Edit,Rail,Orbi} from "base.slint";
+import {Host,Label,Note,Icon,Action,Edit,Rail,Aylbi} from "base.slint";
 import {Desk,Heading,Body,Well} from "state.slint";
 import {Wave,Cover} from "widgets.slint";
 import {Disc} from "compact.slint";
@@ -18,7 +18,7 @@ component Look inherits Action {
 export component Appearance inherits Rectangle {
     Note {y:0px;x:4px;height:20px;text:"Выбери вид свёрнутого островка. Нажатие на любой из них открывает чат.";font-size:14px;}
     for item[i] in [
-        {title:"Только Орби",hint:"Без часов и текста",value:0},
+        {title:"Только Айлби",hint:"Без часов и текста",value:0},
         {title:"Погода",hint:"Город выбираешь ты",value:2},
         {title:"Классика",hint:"Часы, таймер и трек",value:1}
     ]: Look {
@@ -39,16 +39,16 @@ export component Appearance inherits Rectangle {
             Icon {x:0px;width:20px;glyph:"pulse";ink:Host.accent;}
             Label {x:24px;width:62px;text:"15:47";font-size:16px;font-weight:600;horizontal-alignment:center;}
         }
-        Orbi {x:i==0 ? 74px : i==1 ? 110px : 126px;y:i==2 ? 22px : 18px;width:i==2 ? 50px : 60px;height:i==2 ? 36px : 44px;alive:false;}
+        Aylbi {x:i==0 ? 74px : i==1 ? 110px : 126px;y:i==2 ? 22px : 18px;width:i==2 ? 50px : 60px;height:i==2 ? 36px : 44px;alive:false;}
         Note {x:6px;y:98px;width:196px;height:20px;text:item.hint;horizontal-alignment:center;}
     }
     Well {
         y:171px;height:55px;
-        Orbi {x:12px;y:6px;width:60px;height:44px;}
-        Label {x:85px;y:6px;width:355px;height:21px;text:"Движение Орби";font-weight:600;}
+        Aylbi {x:12px;y:6px;width:60px;height:44px;}
+        Label {x:85px;y:6px;width:355px;height:21px;text:"Движение Айлби";font-weight:600;}
         Note {x:85px;y:28px;width:385px;height:19px;
             text:Host.prefs.lite ? "В Lite анимации отключены." : !Host.prefs.system-motion ? "Анимации отключены в системе." :
-                !Host.prefs.motion ? "Анимации отключены в настройках." : Host.prefs.face ? "Моргает и следит глазами за мышью." : "Орби остаётся неподвижным.";}
+                !Host.prefs.motion ? "Анимации отключены в настройках." : Host.prefs.face ? "Моргает и следит глазами за мышью." : "Айлби остаётся неподвижным.";}
         Action {x:492px;y:9px;width:135px;height:37px;label:Host.prefs.face ? "Включено" : "Выключено";primary:Host.prefs.face;solid:true;command:"face";radius:12px;}
     }
     Well {
@@ -107,13 +107,13 @@ export component MusicPage inherits Rectangle {
                 Label {y:0px;height:16px;font-weight:600;text:"Полюс";font-size:12px;}
                 Note {y:16px;height:14px;text:"Пример";font-size:10px;}
             }
-            Orbi {x:87px;y:4px;width:46px;height:33px;alive:false;}
+            Aylbi {x:87px;y:4px;width:46px;height:33px;alive:false;}
         }
-        if i==3: Orbi {x:47px;y:26px;width:60px;height:44px;alive:false;}
+        if i==3: Aylbi {x:47px;y:26px;width:60px;height:44px;alive:false;}
     }
     Well {
         y:169px;height:285px;
-        MusicOption {y:12px;title:"Внутри круга";choices:["Обложка","Винил","Орби"];chosen:Host.prefs.cover;cmd:"cover";available:Host.prefs.look==0;}
+        MusicOption {y:12px;title:"Внутри круга";choices:["Обложка","Винил","Айлби"];chosen:Host.prefs.cover;cmd:"cover";available:Host.prefs.look==0;}
         MusicOption {y:57px;title:"Название в начале";choices:["2 с","4 с","6 с","Выкл."];chosen:Host.prefs.track ? Host.prefs.duration : 3;cmd:"duration";available:Host.prefs.look!=2;}
         MusicOption {y:102px;title:"Кнопки при наведении";choices:["Показывать","Скрыть"];chosen:Host.prefs.quick ? 0 : 1;cmd:"music-quick";}
         MusicOption {y:147px;title:"Раскрыть плеер";choices:["0,5 с","0,9 с","1,5 с","По клику"];chosen:Host.prefs.dwell;cmd:"dwell";available:Host.prefs.quick;}
@@ -124,18 +124,18 @@ export component MusicPage inherits Rectangle {
         y:466px;height:87px;
         Icon {x:18px;y:17px;width:22px;height:22px;glyph:"pointer";ink:Host.accent;}
         Body {x:53px;y:13px;width:570px;height:68px;font-size:14.5px;
-            text:!Host.prefs.quick ? "Компактное управление выключено. Щелчок по Орби откроет чат. Плеер доступен через «Виджеты»." :
+            text:!Host.prefs.quick ? "Компактное управление выключено. Щелчок по Айлби откроет чат. Плеер доступен через «Виджеты»." :
                 "Наведи мышь для паузы и смены трека. "+(Host.prefs.dwell==3 ? "Нажми на обложку для полного плеера." :
                 "Задержись над обложкой на "+["0,5 с","0,9 с","1,5 с",""][Host.prefs.dwell]+" для полного плеера.")+" Щелчок по планете откроет чат.";}
     }
 }
 export component PerformancePage inherits Rectangle {
     Note {y:0px;x:4px;height:20px;font-size:14px;
-        text:Host.prefs.forced-lite ? "В этой сборке включён Lite. Для смены режима запусти обычный Orbit." :
-            "Сейчас работает "+(Host.prefs.lite ? "Orbit Lite" : "обычный Orbit")+". Изменения применяются сразу.";}
+        text:Host.prefs.forced-lite ? "В этой сборке включён Lite. Для смены режима запусти обычный Atleyra." :
+            "Сейчас работает "+(Host.prefs.lite ? "Atleyra Lite" : "обычный Atleyra")+". Изменения применяются сразу.";}
     for item[i] in [
         {name:"Автоматически",icon:"pulse",info:"Включать Lite, если доступно меньше 6 ГБ оперативной памяти или у процессора не больше двух логических ядер."},
-        {name:"Lite",icon:"bolt",info:"Статичный Орби, меньше обновлений экрана. Встроенный помощник и команды Linux работают без загрузок."},
+        {name:"Lite",icon:"bolt",info:"Статичный Айлби, меньше обновлений экрана. Встроенный помощник и команды Linux работают без загрузок."},
         {name:"Обычный",icon:"spark",info:"Плавные переходы, индикатор звука и доступ к каталогу локальных моделей для чата и работы с приложениями."}
     ]: Well {
         property <bool> chosen: Host.prefs.forced-lite ? i==1 : Host.prefs.performance==i;

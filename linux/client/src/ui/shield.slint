@@ -8,7 +8,7 @@ component Instructions inherits Rectangle {
         Icon {x:19px;y:19px;width:27px;height:27px;glyph:"shield";ink:Host.accent;}
         Heading {x:60px;y:16px;width:549px;height:31px;text:"Сначала проверь кадр";font-size:19.5px;}
         Body {x:21px;y:58px;width:600px;height:101px;font-size:15px;
-            text:Desk.shield.available ? "Орби распознаёт текст в одном окне с помощью Tesseract на этом компьютере. Я закрою найденные строки и покажу результат. Выдели мышью области, которые нужно скрыть всегда. Потом откроем отдельное окно для OBS." :
+            text:Desk.shield.available ? "Айлби распознаёт текст в одном окне с помощью Tesseract на этом компьютере. Я закрою найденные строки и покажу результат. Выдели мышью области, которые нужно скрыть всегда. Потом откроем отдельное окно для OBS." :
                 Host.xwayland ? "Для захвата отдельного окна войди в сеанс Ubuntu на Xorg. В Wayland доступен учебный пример с вымышленными данными." :
                     Desk.shield.message+" Можно попробовать учебный пример с вымышленными данными.";}
         Action {x:20px;y:167px;width:231px;height:43px;primary:true;label:"Выбрать окно";active:Desk.shield.available;command:"shield-choose";}
@@ -18,7 +18,7 @@ component Instructions inherits Rectangle {
         y:279px;height:265px;
         Heading {x:21px;y:16px;width:588px;height:25px;text:"Что важно для эфира";}
         Body {x:21px;y:55px;width:595px;height:149px;font-size:14.5px;
-            text:"Распознавание может пропустить мелкий текст, изображения или коды. Проверь каждую область. При прокрутке маски остаются на месте.\n\nВ OBS выбери только «Orbit — Эфир» и точное совпадение заголовка. При захвате всего монитора зрители увидят исходное окно. Если источник пропадёт или проверка не пройдёт, Орби скроет кадр.";}
+            text:"Распознавание может пропустить мелкий текст, изображения или коды. Проверь каждую область. При прокрутке маски остаются на месте.\n\nВ OBS выбери только «Orbit — Эфир» и точное совпадение заголовка. При захвате всего монитора зрители увидят исходное окно. Если источник пропадёт или проверка не пройдёт, Айлби скроет кадр.";}
         Action {x:21px;y:213px;width:225px;height:36px;label:"Инструкция OBS ↗";solid:true;command:"link";arg:7;radius:12px;}
         Note {x:261px;y:213px;width:358px;height:36px;text:Host.shield-hotkey ? "Скрыть кадр   ·   Ctrl + Alt + H" : "Горячая клавиша недоступна";horizontal-alignment:right;}
     }
@@ -86,15 +86,19 @@ export component Output inherits Window {
 }
 export component Glass inherits Window {
     default-font-family:"Liberation Sans";
-    title:"Orbit — Указатель";no-frame:true;background:transparent;always-on-top:true;
+    title:"Atleyra — Указатель";no-frame:true;background:transparent;always-on-top:true;
     preferred-width:300px;preferred-height:200px;
     in property <length> point-x;
     in property <length> point-y;
+    in property <length> start-x;
+    in property <length> start-y;
     in property <length> box-w;
     in property <length> box-h;
     in property <color> ink:#72e6eb;
     in property <bool> show-target;
     in property <bool> motion;
+    property <bool> arrived;
+    Timer {interval:16ms;running:root.show-target && root.motion && !root.arrived;triggered=>{root.arrived=true;}}
     for i in 5: Rectangle {
         x:i*2px;y:i*2px;width:parent.width - 4px*i;height:parent.height - 4px*i;
         border-width:2px;border-color:root.ink.with-alpha(0.52/(i+1));border-radius:8px;
@@ -104,7 +108,9 @@ export component Glass inherits Window {
         border-radius:8px;border-color:root.ink;border-width:2px;
     }
     if root.show-target: Rectangle {
-        x:root.point-x + root.box-w/2 - self.width/2;y:root.point-y + root.box-h/2 - self.height/2;
+        property <bool> at-target: root.arrived || !root.motion;
+        x:(self.at-target ? root.point-x + root.box-w/2 : clamp(root.start-x,19px,parent.width - 19px)) - self.width/2;
+        y:(self.at-target ? root.point-y + root.box-h/2 : clamp(root.start-y,19px,parent.height - 19px)) - self.height/2;
         width:38px;height:38px;border-radius:19px;border-width:3px;border-color:root.ink;background:root.ink.with-alpha(0.12);
         animate x, y {duration:root.motion ? 230ms : 0ms;easing:ease-in-out;}
         Rectangle {x:16px;y:16px;width:6px;height:6px;border-radius:3px;background:root.ink;}

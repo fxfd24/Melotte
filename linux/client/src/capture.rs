@@ -5,7 +5,7 @@ use crate::{
     target::{Guard, Target},
     transfer::{Cancel, Result},
 };
-use orbit_core::{
+use atleyra_core::{
     layout::Area,
     shield::{self, Frame, LOST, Line, Masks, Session},
 };
@@ -65,7 +65,7 @@ pub(crate) fn example() -> Result<(Vec<u8>, Vec<Line>)> {
     }
     let mut lines = vec![];
     for (label, x, y, size, ink) in [
-        ("Orbit Studio", 104, 29, 25, white),
+        ("Atleyra Studio", 104, 29, 25, white),
         ("Account preview", 46, 113, 42, dark),
         ("Profile", 82, 215, 22, [86, 100, 130, 255]),
         ("Email     roman@example.com", 82, 265, 28, dark),
@@ -102,7 +102,10 @@ pub(crate) fn example() -> Result<(Vec<u8>, Vec<Line>)> {
     Ok((image.into_raw(), lines))
 }
 
-fn pixels(target: &Target, cancel: &Cancel) -> Result<Vec<u8>> {
+// Retain the automatic XComposite redirect while the preview is running.
+// Re-redirecting an obscured client for each frame can race its Expose repaint
+// and produce intermittent blank pixmaps on X servers without a compositor.
+fn redirect(target: &Target) -> Result<Guard> {
     let b = target.bounds;
     if !shield::dimensions(b.width, b.height, false) {
         return Err(LOST);
@@ -137,6 +140,15 @@ fn pixels(target: &Target, cancel: &Cancel) -> Result<Vec<u8>> {
         .map_err(|_| CAPTURE)?
         .check()
         .map_err(|_| CAPTURE)?;
+    guard.validate()?;
+    Ok(guard)
+}
+fn pixels(guard: &mut Guard, cancel: &Cancel) -> Result<Vec<u8>> {
+    cancel.check()?;
+    guard.validate()?;
+    let target = &guard.target;
+    let b = target.bounds;
+    let conn = &guard.desktop.conn;
     let pixmap = conn.generate_id().map_err(|_| CAPTURE)?;
     conn.composite_name_window_pixmap(target.id, pixmap)
         .map_err(|_| CAPTURE)?
@@ -193,37 +205,38 @@ pub(crate) fn read_window(
     engine: &mut ocr::Engine,
     cancel: &Cancel,
 ) -> Result<Vec<Line>> {
-    let mut guard = Guard::new(target)?;
-    let mut data = pixels(target, cancel)?;
+    cancel.check()?;
+    let mut guard = redirect(target)?;
+    let mut data = pixels(&mut guard, cancel)?;
     let result = engine.lines(&data, target.bounds.width, target.bounds.height, cancel);
     data.fill(0);
     guard.validate()?;
     result
 }
 fn process(
-    source: &Source,
+    target: &Target,
     masks: &Masks,
+    stream: &mut Option<Guard>,
     engine: &mut Option<ocr::Engine>,
     cancel: &Cancel,
 ) -> Result<Frame> {
-    let (w, h) = source.size();
-    let (data, lines) = match source {
-        Source::Example => example()?,
-        Source::Window(target) => {
-            if engine.is_none() {
-                *engine = Some(ocr::Engine::new()?);
-            }
-            cancel.check()?;
-            let data = pixels(target, cancel)?;
-            let lines = engine
-                .as_mut()
-                .ok_or(ocr::MISSING)?
-                .lines(&data, w, h, cancel)?;
-            (data, lines)
-        }
-    };
     cancel.check()?;
-    let frame = masks.render(data, &lines, w, h)?;
+    if stream.is_none() {
+        *stream = Some(redirect(target)?);
+    }
+    if engine.is_none() {
+        *engine = Some(ocr::Engine::new()?);
+    }
+    let guard = stream.as_mut().ok_or(LOST)?;
+    let data = pixels(guard, cancel)?;
+    let b = target.bounds;
+    let lines = engine
+        .as_mut()
+        .ok_or(ocr::MISSING)?
+        .lines(&data, b.width, b.height, cancel)?;
+    cancel.check()?;
+    guard.validate()?;
+    let frame = masks.render(data, &lines, b.width, b.height)?;
     cancel.check()?;
     Ok(frame)
 }
@@ -238,7 +251,7 @@ pub struct Preview {
     pub source: Source,
     pub state: Session,
     guard: Option<Guard>,
-    send: mpsc::Sender<Work>,
+    send: mpsc::Sender<Option<Work>>,
     recv: mpsc::Receiver<Reply>,
     cancel: Option<Cancel>,
     next: u64,
@@ -259,13 +272,20 @@ impl Preview {
                 Some(Guard::new(target)?)
             }
         };
-        let (send, requests) = mpsc::channel::<Work>();
+        let (send, requests) = mpsc::channel::<Option<Work>>();
         let (result, recv) = mpsc::channel::<Reply>();
         let selected = source.clone();
         std::thread::spawn(move || {
             let mut engine = None;
             let mut demo = None;
-            while let Ok(job) = requests.recv() {
+            let mut stream = None;
+            while let Ok(request) = requests.recv() {
+                let Some(job) = request else {
+                    // Pause closes the connection and releases the redirect.
+                    stream = None;
+                    engine = None;
+                    continue;
+                };
                 let image = match &selected {
                     Source::Example => {
                         if demo.is_none() {
@@ -275,7 +295,9 @@ impl Preview {
                             job.masks.render(data.clone(), lines, 960, 540)
                         })
                     }
-                    Source::Window(_) => process(&selected, &job.masks, &mut engine, &job.cancel),
+                    Source::Window(target) => {
+                        process(target, &job.masks, &mut stream, &mut engine, &job.cancel)
+                    }
                 };
                 if result.send((job.token, job.start, image)).is_err() {
                     break;
@@ -304,6 +326,7 @@ impl Preview {
     }
     pub fn pause(&mut self, lost: bool) {
         self.invalidate();
+        let _ = self.send.send(None);
         self.state.pause(lost);
     }
     pub fn current(&self, now: u64) -> Option<&Frame> {
@@ -340,6 +363,9 @@ impl Preview {
                     return true;
                 }
                 if self.state.receive(g, start, now, result) {
+                    if self.state.lost {
+                        let _ = self.send.send(None);
+                    }
                     changed = true;
                     self.next = now
                         + if self.current(now).is_none() {
@@ -367,7 +393,7 @@ impl Preview {
                 masks: self.state.masks.clone(),
                 cancel: cancel.clone(),
             };
-            if self.send.send(work).is_err() {
+            if self.send.send(Some(work)).is_err() {
                 self.pause(true);
                 return true;
             }
@@ -388,13 +414,8 @@ mod tests {
     use super::*;
     #[test]
     fn example_is_masked_before_preview() {
-        let frame = process(
-            &Source::Example,
-            &Masks::default(),
-            &mut None,
-            &Cancel::default(),
-        )
-        .unwrap();
+        let (data, lines) = example().unwrap();
+        let frame = Masks::default().render(data, &lines, 960, 540).unwrap();
         assert_eq!(frame.count, 6);
         let p = (960 * 281 + 300) * 4;
         assert_eq!(&frame.pixels()[p..p + 4], &[12, 17, 26, 255]);

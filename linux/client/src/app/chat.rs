@@ -1,6 +1,7 @@
 use super::*;
-use orbit_core::{coach::Answer, commands, dialogue::MAX_TEXT, markup, task};
-use slint::{Model, private_unstable_api::re_exports::StyledText};
+use atleyra_core::{coach::Answer, commands, dialogue::MAX_TEXT, markup, task};
+use i_slint_core::styled_text::{StyledText, get_raw_text};
+use slint::Model;
 
 pub(super) struct Generation {
     question: String,
@@ -20,7 +21,7 @@ impl Suggestion {
                 format!("{} · {}", m.name, system::bytes(m.size()))
             }
             Self::Page(p) => p.title().into(),
-            Self::Setup => "Настроить Orbit".into(),
+            Self::Setup => "Настроить Atleyra".into(),
         }
     }
 }
@@ -59,7 +60,10 @@ fn formatted(row: &markup::Row) -> Option<StyledText> {
         }
         trusted.push_str(&text);
     }
-    StyledText::parse(&trusted).ok()
+    let styled = StyledText::parse(&trusted).ok()?;
+    // Punctuation and nested emphasis may change meaning when markdown is
+    // parsed twice. Preserve the exact words even if styling has to be dropped.
+    (get_raw_text(&styled) == row.text).then_some(styled)
 }
 fn message(s: &str, identifier: i32, user: bool, rich: bool) -> MessageView {
     let mut paragraphs = Vec::new();
@@ -84,7 +88,7 @@ fn message(s: &str, identifier: i32, user: bool, rich: bool) -> MessageView {
     }
     MessageView {
         user,
-        caption: if user { "Вы" } else { "Орби" }.into(),
+        caption: if user { "Вы" } else { "Айлби" }.into(),
         identifier,
         copyable: identifier >= 0,
         paragraphs: rows(paragraphs),
@@ -155,7 +159,7 @@ impl App {
     }
     pub(super) fn begin_chat(&mut self) {
         if !self.busy() && self.talk().get_draft().is_empty() {
-            self.chat.open(self.animate());
+            self.chat.open(self.orbi_motion());
             if self.chat.tour.is_some() {
                 self.touring = Some(self.now + 4200);
             }
@@ -166,8 +170,12 @@ impl App {
         let recording = self.voice.is_some();
         let status = if recording {
             "Диктовка"
-        } else if self.generation.is_some() {
-            "Думаю…"
+        } else if let Some(g) = &self.generation {
+            if g.partial.is_empty() {
+                "Думаю…"
+            } else {
+                "Пишу…"
+            }
         } else if self.flight.is_some() {
             "Работаю…"
         } else if t.get_actions() {
@@ -201,9 +209,30 @@ impl App {
             }
             .into(),
         );
-        self.ui.global::<Host>().set_thinking(self.busy());
+        let mood = if recording {
+            Mood::Listening
+        } else if let Some(g) = &self.generation {
+            if g.partial.is_empty() {
+                Mood::Planning
+            } else {
+                Mood::Writing
+            }
+        } else if self.flight.is_some() {
+            self.task_mood
+        } else if self.chat.tour.is_some() {
+            Mood::Looking
+        } else if self.now < self.done_until {
+            Mood::Done
+        } else {
+            Mood::Ready
+        };
+        self.ui.global::<Host>().set_mood(mood);
     }
     pub(super) fn tour_tick(&mut self) {
+        if self.done_until != 0 && self.now >= self.done_until {
+            self.done_until = 0;
+            self.sync_chat();
+        }
         if self
             .handoff
             .as_ref()
@@ -213,7 +242,7 @@ impl App {
         }
         if self.touring.is_some_and(|t| self.now >= t)
             && self.chat.tour.is_some()
-            && self.animate()
+            && self.orbi_motion()
             && !self.talk().get_paused()
         {
             self.chat_command("next", 0);
@@ -347,7 +376,7 @@ impl App {
                         Suggestion::Page(page) => self.open_center(page),
                         Suggestion::Setup => {
                             let a = self.chat.show(Menu::Setup, self.env());
-                            self.consume("Настроить Orbit", a);
+                            self.consume("Настроить Atleyra", a);
                         }
                         Suggestion::Model(index, q) => self.request_model(index, Some(q)),
                     }
@@ -359,17 +388,32 @@ impl App {
                 return;
             }
             "handoff" => {
-                if let Some((q, until)) = self.handoff.clone()
-                    && self.now < until
+                let Some((question, until)) = self.handoff.as_ref() else {
+                    return;
+                };
+                if self.now >= *until
+                    || self.page != Page::Chat
+                    || self.talk().get_history()
+                    || self.talk().get_actions()
+                    || self
+                        .dialogues
+                        .current()
+                        .turns
+                        .last()
+                        .is_none_or(|last| last.question != *question)
                 {
-                    let draft = self.talk().get_draft();
-                    if !draft.is_empty() && draft.as_str() != q {
-                        self.toast("В поле уже есть текст. Сохрани его перед переносом вопроса.");
-                        return;
-                    }
+                    self.reset_handoff();
+                    return;
+                }
+                let draft = self.talk().get_draft();
+                if !draft.is_empty() && draft.as_str() != question {
+                    self.status =
+                        "В поле уже есть текст. Сохрани его перед переносом вопроса.".into();
+                } else {
+                    let original = question.clone();
                     self.reset_handoff();
                     self.talk().set_actions(true);
-                    self.draft(&q);
+                    self.draft(&original);
                     self.status = "Проверь задачу. Enter начнёт выбор программы.".into();
                 }
             }
@@ -411,14 +455,21 @@ impl App {
             self.request_task(q);
             return;
         }
-        if self.chat.choices.is_empty()
+        if !tip
+            && self.chat.choices.is_empty()
             && let Some(skill) = self.skills.lookup(q).cloned()
         {
             self.review_skill(&skill);
             return;
         }
-        self.draft("");
         let result = self.chat.answer(q, self.env());
+        // A suggestion is independent of the text being edited. For a typed
+        // action, keep the exact draft until the user accepts the review.
+        let reviewed = matches!(&result.effect, Effect::Review(c)
+            if !matches!(c, Command::Time | Command::Widget(_)));
+        if !tip && !reviewed {
+            self.draft("");
+        }
         self.consume(q, result);
     }
     fn consume(&mut self, q: &str, answer: Answer) {
@@ -480,10 +531,7 @@ impl App {
                 text = format!("Сейчас {}.", self.ui.global::<Host>().get_time())
             }
             Effect::Review(Command::Widget(w)) => self.widget(w),
-            Effect::Review(cmd) => {
-                self.draft(q);
-                self.review_command(cmd);
-            }
+            Effect::Review(cmd) => self.review_command(cmd),
             Effect::ModelReply => {
                 self.reply(q);
                 return;
@@ -493,7 +541,7 @@ impl App {
                 self.request_task(q);
             }
             Effect::OfferAction => {
-                text="Чтобы работать в программе, перенеси запрос в «Действия». Проверь выбранное окно и задачу. Ничего не запустится без подтверждения.".into();
+                text = "Чтобы работать в программе, перенеси запрос в «Действия». Проверь выбранное окно и задачу. Ничего не запустится без подтверждения.".into();
                 self.offer(q);
             }
             Effect::SuggestModel => text = self.recommend(q),
@@ -514,7 +562,7 @@ impl App {
     fn recommend(&mut self, q: &str) -> String {
         if self.lite() {
             self.suggestions = vec![Suggestion::Page(Section::Performance), Suggestion::Setup];
-            return "В Lite я настраиваю Orbit и понимаю короткие команды. Для свободного разговора нужна обычная версия и локальная модель.".into();
+            return "В Lite я настраиваю Atleyra и понимаю короткие команды. Для свободного разговора нужна обычная версия и локальная модель.".into();
         }
         self.hardware.refresh(&self.packages);
         let h = &self.hardware;
@@ -523,7 +571,7 @@ impl App {
             .iter()
             .enumerate()
             .find(|(_, m)| fits(m) && m.state(&self.packages, h).ready);
-        let mut answer="Для свободного разговора нужна локальная модель. Можешь подобрать её в каталоге или настроить Orbit.".to_string();
+        let mut answer = "Для свободного разговора нужна локальная модель. Можешь подобрать её в каталоге или настроить Atleyra.".to_string();
         if let Some((i, m)) = installed {
             self.suggestions.push(Suggestion::Model(i, q.to_string()));
             answer = format!(
@@ -669,6 +717,7 @@ impl App {
                                 if commands::can_offer_task(&g.question) {
                                     self.offer(&g.question);
                                 }
+                                self.done_until = self.now + 1500;
                                 self.dialogues.add(&g.question, &answer, Origin::Model);
                             }
                             Err(e) => {
@@ -687,6 +736,9 @@ impl App {
         }
     }
     pub(super) fn abort_work(&mut self) {
+        if self.weather.searching(weather::Search::Chat) {
+            self.weather.clear_search();
+        }
         self.desktop.escape(false);
         if let Some(v) = self.voice.take() {
             v.abort();
@@ -694,6 +746,10 @@ impl App {
         }
         if let Some(f) = self.flight.take() {
             f.stop();
+            if self.talk().get_draft().is_empty() {
+                self.draft(&self.task_goal.clone());
+            }
+            self.place(false);
         }
         if self.brain.busy() {
             self.brain.stop();
@@ -736,5 +792,18 @@ mod tests {
         assert!(m.paragraphs.row_count() >= 3);
         assert!(!m.paragraphs.iter().any(|p| p.text.contains("https://")));
         assert!(m.paragraphs.iter().any(|p| p.rich));
+    }
+    #[test]
+    fn styled_list_keeps_every_word() {
+        let m = message(
+            "## Цвет неба\n\n- **Свет** рассеивается в воздухе.\n- Синий виден лучше.",
+            1,
+            false,
+            true,
+        );
+        assert_eq!(m.paragraphs.row_count(), 3);
+        let p = m.paragraphs.row_data(1).unwrap();
+        assert!(p.rich);
+        assert_eq!(get_raw_text(&p.formatted), "• Свет рассеивается в воздухе.");
     }
 }

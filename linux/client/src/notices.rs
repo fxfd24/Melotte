@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const ID: &str = "orbit-notices@fxfd24.github.io";
+const ID: &str = "atleyra-notices@fxfd24.github.io";
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct Payload {
@@ -70,7 +70,7 @@ impl Notices {
             .map(PathBuf::from)
             .filter(|p| p.is_absolute())
             .ok_or(io::ErrorKind::NotFound)?;
-        Self::bind(&dir.join("orbit"), private)
+        Self::bind(&dir.join("atleyra"), private)
     }
     fn bind(dir: &Path, private: bool) -> io::Result<Self> {
         profile::ensure_dir(dir)?;
@@ -104,7 +104,7 @@ impl Notices {
         let count = self.socket.recv(&mut data).ok()?;
         let p: Payload = serde_json::from_slice(data.get(..count)?).ok()?;
         let app = tidy(&p.app, 100);
-        if app.is_empty() || app.eq_ignore_ascii_case("orbit") {
+        if app.is_empty() || app.eq_ignore_ascii_case("atleyra") {
             return None;
         }
         if self.private {
@@ -160,7 +160,7 @@ fn install_in(dir: &Path) -> io::Result<()> {
 #[test]
 fn private_by_default() {
     let root = tempfile::tempdir().unwrap();
-    let dir = root.path().join("orbit");
+    let dir = root.path().join("atleyra");
     let sender = UnixDatagram::unbound().unwrap();
     let socket = Notices::bind(&dir, true).unwrap();
     let data = br#"{"app":"Demo","title":"Secret","body":"Private"}"#;

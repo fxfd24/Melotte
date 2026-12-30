@@ -4,7 +4,7 @@ use crate::{
     target::{FOCUS, Guard, Target},
     transfer::{self, Cancel, Result},
 };
-use orbit_core::{
+use atleyra_core::{
     skills::Utility,
     task::{self, Shortcut},
 };
@@ -95,6 +95,7 @@ fn desktop(path: &Path) -> Option<App> {
         || !id
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+        || id.starts_with("io.github.fxfd24.Atleyra")
         || id.starts_with("io.github.fxfd24.Orbit")
     {
         return None;
@@ -255,16 +256,16 @@ pub fn resolve(paths: &profile::Paths, name: &str) -> Result<App> {
 }
 
 pub fn activate(guard: &mut Guard, allowed: &[u32], cancel: &Cancel) -> Result<()> {
-    guard.active(allowed)?;
+    let active = guard.active(allowed)?;
     cancel.check()?;
-    let start = Instant::now();
-    if guard.desktop.active() != Some(guard.target.id) {
-        guard.desktop.activate(guard.target.id).map_err(|_| FOCUS)?;
+    if active == guard.target.id {
+        return Ok(());
     }
+    let start = Instant::now();
+    guard.desktop.activate(guard.target.id).map_err(|_| FOCUS)?;
     while start.elapsed() < Duration::from_millis(1200) {
         cancel.check()?;
-        guard.active(allowed)?;
-        if guard.desktop.active() == Some(guard.target.id) {
+        if guard.activation_ready(allowed)? {
             return Ok(());
         }
         std::thread::sleep(Duration::from_millis(25));
@@ -332,16 +333,18 @@ fn navigate(guard: &mut Guard, key: &Shortcut, cancel: &Cancel) -> Result<()> {
         state: mods,
         same_screen: true,
     };
-    if d.active() != Some(target) {
-        return Err(FOCUS);
-    }
+    // A zero event mask addresses just the owner of the verified XID.
+    // Modern GTK clients often select XI2, not the core KeyPress mask.
+    // Do not broadcast shortcuts to other clients or retry a missed key.
+    guard.active(&[])?;
     cancel.check()?;
-    conn.send_event(false, target, EventMask::KEY_PRESS, event)
+    let conn = &guard.desktop.conn;
+    conn.send_event(false, target, EventMask::NO_EVENT, event)
         .map_err(|_| DENIED)?
         .check()
         .map_err(|_| DENIED)?;
     event.response_type = KEY_RELEASE_EVENT;
-    conn.send_event(false, target, EventMask::KEY_RELEASE, event)
+    conn.send_event(false, target, EventMask::NO_EVENT, event)
         .map_err(|_| DENIED)?
         .check()
         .map_err(|_| DENIED)?;

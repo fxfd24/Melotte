@@ -1,4 +1,4 @@
-import {Host,Label,Note,Icon,Action,Orbi,Rail} from "base.slint";
+import {Host,Label,Note,Icon,Action,Aylbi,Rail} from "base.slint";
 import {Desk,Heading,Body,Well} from "state.slint";
 import {Download} from "library.slint";
 
@@ -20,7 +20,7 @@ export component Updates inherits Rectangle {
             Action {x:419px;y:18px;width:202px;height:41px;label:Desk.news.available ? (Desk.news.fetched ? (Desk.news.installed ? "Установить" : "Сохранить как…") : "Скачать") : "Проверить";
                 command:Desk.news.available ? "update" : "check";primary:true;active:!Host.downloading;radius:13px;}
         }
-        Heading {x:3px;y:126px;width:516px;height:32px;text:"Orbit "+Desk.news.version+"  /  "+Desk.news.title;font-size:18px;}
+        Heading {x:3px;y:126px;width:516px;height:32px;text:"Atleyra "+Desk.news.version+"  /  "+Desk.news.title;font-size:18px;}
         Note {x:520px;y:126px;width:118px;height:32px;text:Desk.news.date;horizontal-alignment:right;}
         Illustration {x:0px;y:169px;width:301px;height:225px;}
         info := Flickable {
@@ -55,12 +55,12 @@ export component Updates inherits Rectangle {
     }
 }
 export component About inherits Rectangle {
-    Note {y:0px;x:4px;height:20px;text:"© 2026 fxfd24   ·   Orbit "+Host.prefs.release+"   ·   Linux x64";font-size:14px;}
+    Note {y:0px;x:4px;height:20px;text:"Melotte   ·   Atleyra "+Host.prefs.release+"   ·   Linux x64   ·   @JohnSili";font-size:14px;}
     Well {
         y:36px;height:149px;
-        Orbi {x:14px;y:20px;width:65px;height:47px;}
-        Heading {x:92px;y:13px;width:526px;height:28px;text:"Орби на твоём компьютере";}
-        Body {x:92px;y:45px;width:521px;height:49px;text:"Orbit Mini встроена в приложение. Модели для свободного чата и распознавания речи загружаются по твоему выбору.";}
+        Aylbi {x:14px;y:20px;width:65px;height:47px;}
+        Heading {x:92px;y:13px;width:526px;height:28px;text:"Айлби на твоём компьютере";}
+        Body {x:92px;y:45px;width:521px;height:49px;text:"Aylbi Mini встроена в приложение. Модели для свободного чата и распознавания речи загружаются по твоему выбору.";}
         Action {x:92px;y:96px;width:189px;height:36px;label:"Сайт и блог";primary:true;command:"link";arg:0;radius:12px;}
         Action {x:293px;y:96px;width:171px;height:36px;label:"Проект на GitHub";solid:true;command:"link";arg:1;radius:12px;}
     }
