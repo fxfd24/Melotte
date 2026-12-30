@@ -28,7 +28,8 @@ namespace Orbit {
             var choose=new AgentPlan(task,new string[0],apps,null).Options.Single();
             Assert(choose.App==app && choose.Review(task,null) && ApprovalNote(choose,task).Contains("один раз"),
                 "The current window is only a suggestion. A new task must be reviewed");
-            foreach(var same in new[]{"Включи музыку в этой вкладке","Поставь на паузу на текущей странице","Play music in this tab"}) {
+            foreach(var same in new[]{"Включи музыку в этой вкладке","Поставь на паузу на текущей странице","Play music in this tab",
+                "Пожалуйста, включи музыку в этом окне","Please, play music in this tab"}) {
                 var intent=PlaybackGoal.Read(same);
                 Assert(intent!=null && intent.UseForeground && intent.Destination(app)=="" &&
                     new AgentPlan(same,new string[0],apps,null).Options.Single().App==app,"Name of the current tab is not a new destination");
@@ -157,6 +158,58 @@ namespace Orbit {
             var ready=new AgentPlan(visit,new[]{route.Trace},apps,scene,nav).Options.Single();
             Assert(ready.Item==play && !ready.Review(visit,nav),"Act on the requested page after navigation");
             CheckChangingControls(app);
+            CheckTaskCompletion(app);
+        }
+        void CheckTaskCompletion(DeskApp app) {
+            var apps=new[]{app};
+            var prefs=TransportControl("preferences","Настройки");
+            var news=TransportControl("news","Новости");
+            var archive=TransportControl("old","Archive");
+            var first=new Scene {App=app,Title="Старт"};
+            first.Controls.AddRange(new[]{prefs,news,archive});
+            var next=new Scene {App=app,Title="Настройки — Браузер"};
+            next.Controls.Add(TransportControl("extra","Изменить"));next.Controls.Add(news);
+            const string visit="Открой настройки, затем раздел Новости";
+            var permit=new WindowPermit(app,visit,false);
+            permit.Record(new DeskAction {Op=Operation.Click,View=first,Item=prefs});
+            Assert(permit.OpenedDestination(next)==null && !permit.CheckSection(next),
+                "An intermediate section cannot complete a compound task");
+            permit.Record(new DeskAction {Op=Operation.Click,View=next,Item=news});
+            var final=new Scene {App=app,Title="Новости — Браузер"};
+            final.Controls.Add(TransportControl("share","Поделиться"));
+            Assert(new AgentPlan(visit,new string[0],apps,final,permit).Options.Single().Op==Operation.Done,
+                "Stop after reaching the final named section");
+            final.Truncated=true;
+            Assert(permit.OpenedDestination(final)==null,"Never certify an incomplete page");
+            const string translate="Открой раздел архива";
+            var translation=new WindowPermit(app,translate,false);
+            translation.Record(new DeskAction {Op=Operation.Click,View=first,Item=archive});
+            final.Title="Archive";final.Truncated=false;
+            var check=new AgentPlan(translate,new string[0],apps,final,translation);
+            Assert(check.NeedsModel && check.Options.Count==2 && check.Options.All(x=>x.Op==Operation.Done || x.Op==Operation.Ask),
+                "Verify a translated name without access to unrelated buttons");
+            const string add="Создай заметку и введи «Мой текст!»";
+            var writing=new WindowPermit(app,add,false);
+            var blank=new ControlView {Key="note",Kind="edit",Name="Заметка",Edit=true,Enabled=true,Value=""};
+            writing.Record(new DeskAction {Op=Operation.Click,View=first,Item=prefs});
+            final.Controls.Add(blank);
+            var type=new AgentPlan(add,new string[0],apps,final,writing).Options.Single();
+            Assert(type.Op==Operation.Type && type.Argument=="Мой текст!" && type.Item==blank && type.Review(add,writing),
+                "Offer the exact quoted text for review in the new field");
+            writing.Record(type);blank.Value=type.Argument;
+            Assert(new AgentPlan(add,new[]{type.Trace},apps,final,writing).Options.Single().Op==Operation.Done,
+                "A prior conjunction cannot cause another click after verified writing");
+            const string occupied="Введи «Луна» в поле названия";
+            var keep=new WindowPermit(app,occupied,false);
+            Assert(new AgentPlan(occupied,new string[0],apps,final,keep).Options.Single().Op==Operation.Ask &&
+                !new TaskText("Введи «Луна» в поле названия и сохрани").FinalTyping,
+                "Handle the quoted text before a field reference without overwriting the field");
+            var same=TransportControl("one","Планы");same.DataRow=same.Selectable=true;
+            var other=TransportControl("two","Планы");other.DataRow=other.Selectable=true;
+            var duplicates=new Scene{App=app,Title="Выбор"};duplicates.Controls.AddRange(new[]{same,other});
+            const string choose="Выбери папку «Планы»";
+            Assert(new AgentPlan(choose,new string[0],apps,duplicates,new WindowPermit(app,choose,false)).Options.Single().Op==Operation.Ask,
+                "A duplicate row name requires clarification");
         }
         void CheckNegativeTasks(DeskApp app) {
             var page=new Scene {App=app,Title="Каталог"};

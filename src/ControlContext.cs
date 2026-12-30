@@ -8,7 +8,8 @@ namespace Orbit {
     // previous grants are stored in the chat. Only compare UI metadata.
     sealed partial class WindowPermit {
         HashSet<string> before;
-        string lastClick,lastPage,lastSearchKey,lastQuery;
+        string lastClick,lastPage,lastSearchKey,lastQuery,lastLabel;
+        bool lastRow;
         static string Identity(ControlView c) {
             return String.Join("\n",c.Key,c.Kind,c.Name,c.Enabled.ToString(),c.Selected.ToString());
         }
@@ -16,6 +17,8 @@ namespace Orbit {
             if(step.View==null) return;
             before=new HashSet<string>(step.View.Controls.Select(Identity),StringComparer.Ordinal);
             lastClick=step.Op==Operation.Click?Identity(step.Item):null;
+            lastLabel=lastClick==null?null:step.Item.Name;
+            lastRow=lastClick!=null && step.Item.Record;
             lastSearchKey=step.Op==Operation.Type && step.Item.Search?step.Item.Key:null;
             lastQuery=lastSearchKey!=null?step.Argument:null;
             lastPage=step.View.Title;
@@ -29,6 +32,34 @@ namespace Orbit {
         internal bool OwnSearch(ControlView c) {
             return lastSearchKey!=null && lastSearchKey==c.Key && c.Search && c.Enabled && !c.Visual &&
                 !String.IsNullOrEmpty(lastQuery) && lastQuery==c.Value;
+        }
+        string OpenedTitle(Scene page) {
+            if(lastClick==null || page.Title==lastPage || page.Truncated || page.Visual ||
+                Text.Send || Text.ExplicitEnter || Text.Payload!="" || Text.Negated || !TaskText.SafeName(lastLabel)) return null;
+            var first=Regex.Split(page.Title??"",@"\s+[|—–-]\s+")[0].Trim();
+            return TaskText.Same(first,lastLabel)?first:null;
+        }
+        // A section in another language may match the goal semantically.
+        // Judge the title without giving the model the new toolbar to press.
+        internal bool CheckSection(Scene page) {
+            return !lastRow && OpenedTitle(page)!=null &&
+                Regex.IsMatch(Mini.Clean(Text.Instruction),
+                    @"^(?:(?:в|in) [\p{L}\d]+ )?(?:открой (?:раздел|вкладку|страницу)|open (?:the )?(?:section|tab|page)) [\p{L}\d]+$");
+        }
+        // Only navigation can finish on a changed title. The observation
+        // proves which screen opened, never that a separate edit succeeded.
+        internal string OpenedDestination(Scene page) {
+            var first=OpenedTitle(page);
+            if(first==null) return null;
+            string goal=Mini.Clean(Text.Instruction);
+            if(!Regex.IsMatch(goal,@"\b(открой|перейди|зайди|open|go to)\b")) return null;
+            var parts=Regex.Split(goal,@"\s+(?:затем|далее|и|then|and)\s+");
+            string final=" "+parts.Last();
+            bool navigation=Regex.IsMatch(final,@"\b(?:открой|перейди|зайди|раздел|вкладку|open|go to)\b");
+            if(navigation && final.EndsWith(" "+Mini.Clean(lastLabel),StringComparison.Ordinal) ||
+                lastRow && Text.Named(lastLabel) && Regex.IsMatch(final,@"^ открой (?:его|ее|эту \p{L}+|этот \p{L}+)$"))
+                return first;
+            return null;
         }
     }
 

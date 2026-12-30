@@ -41,7 +41,10 @@ namespace Orbit {
         }
         public static PlaybackGoal Read(string task) {
             if(String.IsNullOrWhiteSpace(task) || task.Length>180 || Regex.IsMatch(task,@"[^\p{L}\d «»„“”""',.!?\-]")) return null;
-            var clean=Mini.Clean(Regex.Replace(task,@",\s*(?=включи|запусти|play\b)", " и ",RegexOptions.IgnoreCase));
+            // Only a comma after a navigation command can join two actions.
+            // In "Пожалуйста, включи музыку" it is just punctuation.
+            var clean=Mini.Clean(Regex.IsMatch(task,@"\b(?:открой|перейди|зайди|open|visit)\s",RegexOptions.IgnoreCase)?
+                Regex.Replace(task,@",\s*(?=включи|запусти|play\b)", " и ",RegexOptions.IgnoreCase):task);
             var m=Transport.Match(clean);
             if(!m.Success || m.Groups["where"].Captures.Count>1) return null;
             string page=m.Groups["page"].Value,place=m.Groups["where"].Value;

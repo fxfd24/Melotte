@@ -173,6 +173,12 @@ OPEN selects an app. CLICK selects a matching visible item. [new] means a contro
             var text=new StringBuilder();
             text.AppendLine("Задача: "+Short(goal,1050));
             if(past.Count>0) text.AppendLine("Already performed (do not repeat):\n"+String.Join("\n",past.Skip(Math.Max(0,past.Count-7)).Select(s=>Short(s,130))));
+            if(view!=null && permit!=null && permit.Playback==null && permit.CheckSection(view)) {
+                text.AppendLine("The selected section is now open. Title: "+Short(view.Title,135));
+                text.AppendLine("DONE if the title means the requested section, even in another language. Otherwise ASK. Do nothing else.");
+                Add("DONE",Operation.Done);Add("ASK",Operation.Ask);
+                Prompt=text.ToString();return;
+            }
             if(view==null) {
                 text.AppendLine("Выбери программу, которая нужна для задачи. OPEN запускает или активирует её.");
                 if(intent.ExactDraft) {
@@ -286,6 +292,8 @@ OPEN selects an app. CLICK selects a matching visible item. [new] means a contro
             // The model chooses a field. Never ask it to reproduce an exact quote or fix a typo.
             if(match.Op==Operation.Type && intent.ExactDraft)
                 arg=match.Item.Search?intent.Recipient:intent.Payload;
+            else if(match.Op==Operation.Type && !match.Item.Search && intent.FinalTyping && intent.Payload!="")
+                arg=intent.Payload;
             if(arg.Length>900 || Regex.IsMatch(arg,@"[\p{Cc}\p{Cf}\u2028\u2029]")) return null;
             if(match.Op==Operation.Type || match.Op==Operation.Ask || match.Op==Operation.Done) {
                 if(arg.Length==0) return null;

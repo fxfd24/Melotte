@@ -39,6 +39,8 @@ namespace Orbit {
                 return Decision(Operation.Ask,"Оставил окно без изменений. Что проверить на экране?");
             }
             if(playback==null && !view.Visual && !intent.Negated && (permit==null || !permit.HasDraft)) {
+                var opened=permit==null?null:permit.OpenedDestination(view);
+                if(opened!=null) return Decision(Operation.Done,"Открыто «"+opened+"».");
                 // A disabled requested target is not an invitation to try
                 // another command. Never treat it as evidence of success.
                 var unavailable=view.Controls.FirstOrDefault(c=>!c.Enabled && !c.Visual && (c.Clickable || c.Edit) &&
@@ -55,7 +57,8 @@ namespace Orbit {
                 }
             }
             if(permit!=null && permit.HasDraft && !intent.Send && !intent.ExplicitEnter &&
-                !Regex.IsMatch(Mini.Clean(intent.Instruction),@"\b(затем|потом|далее|нажми|сохрани|и|then|click|save|and)\b")) {
+                (intent.FinalTyping && permit.Draft==intent.Payload ||
+                 !Regex.IsMatch(Mini.Clean(intent.Instruction),@"\b(затем|потом|далее|нажми|сохрани|и|then|click|save|and)\b"))) {
                 if(permit.CheckedDraft(view)==null)
                     return Decision(Operation.Stop,"Не смог сверить введённый текст. Проверь поле в приложении.");
                 return Decision(Operation.Done,"Проверил текст в поле. Enter не нажимал.");
@@ -65,6 +68,12 @@ namespace Orbit {
                 var editors=view.Controls.Where(c=>c.Edit && !c.Visual && c.Enabled).ToArray();
                 if(editors.Length==1 && editors[0].Value!="")
                     return Decision(Operation.Ask,"В поле уже есть текст. Оставил его как есть. Где нужно написать?");
+                // If the previous step opened one new editor and this task
+                // ends in an exact quotation, offer that field, not a toolbar
+                // command. The ordinary field review is still mandatory.
+                if(editors.Length==1 && intent.FinalTyping && !intent.Negated && permit!=null &&
+                    !permit.HasDraft && permit.Appeared(editors[0]) && editors[0].Value=="")
+                    return Decision(Operation.Type,intent.Payload,editors[0]);
             }
             if(playback!=null && permit!=null) {
                 var button=PlaybackGoal.Controls(view);
@@ -121,7 +130,7 @@ namespace Orbit {
                 if(matching.Length==1 && !TaskText.SubmitButton(matching[0]) && !past.Contains("Нажать «"+label+"»"))
                     return Decision(Operation.Click,"",matching[0]);
             }
-            if(!intent.Negated && view.Controls.Where(c=>c.Enabled && c.Clickable && !c.Record && !c.Edit &&
+            if(!intent.Negated && view.Controls.Where(c=>c.Enabled && c.Clickable && !c.Edit &&
                 !c.Visual && intent.Named(c.Name)).GroupBy(c=>c.Name,StringComparer.OrdinalIgnoreCase).Any(g=>g.Count()>1))
                 return Decision(Operation.Ask,"В этом окне несколько элементов с одним названием. Уточни, какой нужен.");
             return null;

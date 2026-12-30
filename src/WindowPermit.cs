@@ -15,6 +15,7 @@ namespace Orbit {
         public readonly string Request,Instruction,Recipient="",Payload="";
         public readonly bool Send,Negated,ExplicitEnter,ReadOnly,Refusal;
         public readonly string SearchQuote="";
+        public readonly bool FinalTyping;
         public bool ExactDraft {get{return !Negated && Recipient.Length>0 && Payload.Length>0;}}
         static string Quoted(Match match) {
             for(int i=1;i<match.Groups.Count;i++) if(match.Groups[i].Success) return match.Groups[i].Value;
@@ -45,6 +46,23 @@ namespace Orbit {
                 @"\b(чат(?:е|а)?|переписку с|контакт|chat(?: with)?|contact)\s*$",RegexOptions.IgnoreCase)) {
                 var named=Quoted(matches[0]);
                 if(SafeName(named)) Recipient=named;
+            }
+            // The quoted text can come before a field name as well as after it.
+            // Never treat trailing instructions, a recipient or a second quote as data.
+            if(matches.Count==1 && !Send && !Negated && !ExplicitEnter && !ReadOnly) {
+                var quote=matches[0];
+                string lead=Mini.Clean(Request.Substring(0,quote.Index));
+                string tail=Request.Substring(quote.Index+quote.Length).Trim();
+                bool typing=Regex.IsMatch(lead,@"\b(?:введи|вставь|напечатай|набери|type|enter)$");
+                if(typing && Regex.IsMatch(tail,@"^(?:в поле|into (?:the )?field) [\p{L}\d -]{1,72}[.!]?$",RegexOptions.IgnoreCase) &&
+                    !Regex.IsMatch(tail,@"\b(?:и|затем|далее|нажми|удали|сохрани|and|then|click|save)\b",RegexOptions.IgnoreCase)) {
+                    string exact=Quoted(quote);
+                    if(exact.Length>0 && exact.Length<=900 && exact.Trim()==exact && !Regex.IsMatch(exact,@"[\p{Cc}\p{Cf}\u2028\u2029]")) {
+                        Instruction=syntax.Trim();Payload=exact;FinalTyping=true;
+                    }
+                    return;
+                }
+                FinalTyping=typing && Regex.IsMatch(tail,@"^[.!?]?$");
             }
             if(matches.Count==0 || matches.Count>2 || !(send.IsMatch(syntax) || compose.IsMatch(syntax))) return;
             var last=matches[matches.Count-1];
