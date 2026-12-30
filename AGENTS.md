@@ -35,7 +35,7 @@
 
 | Область | Где смотреть и чем проверять |
 | --- | --- |
-| Айлби и окна | `src/ChatLogic.cs`, `src/ChatAnswers.cs`, `src/ChatHandoff.cs`, `src/AgentPlan.cs`, `src/WindowPermit.cs`, `src/Flight.cs`, `src/AgentWindows.cs`, `src/AgentOverlay.cs`, `src/ReviewKeys.cs` и `src/WindowChecks.cs`. Проверь неоднозначность, смену окна, точную цитату, повтор Enter и «Стоп». Интерактивный `-WindowLab` оставь изолированному Windows CI |
+| Айлби и окна | `src/ChatLogic.cs`, `src/ChatAnswers.cs`, `src/ChatHandoff.cs`, `src/AgentPlan.cs`, `src/ControlContext.cs`, `src/ObserveTask.cs`, `src/PlaybackGoal.cs`, `src/PlaybackChecks.cs`, `src/WindowPermit.cs`, `src/Flight.cs`, `src/AgentWindows.cs`, `src/AgentOverlay.cs`, `src/ReviewKeys.cs` и `src/WindowChecks.cs`. Проверь неоднозначность, смену окна, точную цитату, повтор Enter и «Стоп». Интерактивный `-WindowLab` оставь изолированному Windows CI |
 | Интерфейс | `src/WindowMap.cs`, `src/ChatLayout.cs`, `src/Orbi.cs`, `src/RingPointer.cs`, `src/Tour.cs` и `src/ReplyMarkup.cs`. Проверь перетаскивание, фокус, длинные ответы, статичный режим и отмену в `src/LayoutChecks.cs`, `src/InteractionChecks.cs` и `src/ReplyChecks.cs`. Генераторы галереи перезаписывают иллюстрации |
 | Защита эфира | `src/ShieldCapture.cs`, `src/Shield.cs`, `src/OrbitChecks.cs`. Проверь маски на синтетическом кадре, потерю источника и отказ OCR |
 | Музыка | `src/QuickMusic.cs`, `src/PlayerPage.cs`. Проверь название при смене трека, отмену удержания, паузу и временное скрытие подсказки |
@@ -43,6 +43,8 @@
 | Установка и обновления | После базовой сборки выполни `.\installer\build.ps1 -Check` и `.\tools\Roundtrip.ps1`. Порядок выпуска в [RELEASING.md](RELEASING.md) |
 | Сайт и статьи | `node --check site/static/site.js` и `python -X utf8 site/build.py`, затем `python -X utf8 site/test_team.py` и `python -X utf8 site/test_presets.py`. Статья, карточки и описание выпуска берутся из `releases/<версия>.json` |
 | Правила для агентов | `python -X utf8 tools/guides.py`. Источник правил находится в корне Melotte. Для работы над приложением достаточно этих файлов |
+
+Для сравнения моделей действий на вымышленных данных см. [методику Windows](docs/aylbi-windows-25.md). Запусти `.\build.ps1 -MeasureModel Qwen3.5-4B` с уже установленной моделью. Отдельно добавь `-Challenge` для дополнительных решений и `-Walk` для целых задач. Различай результат выбора шага, проверку в изолированном браузере и работу с конкретным сайтом.
 
 ## Проверка изменений
 
