@@ -23,6 +23,7 @@ export struct Dialog {
     title:string, body:string, confirm:string, cancel:string, options:[string],
     field:string, hint:string, busy:bool, critical:bool, token:int,
 }
+export enum Mood { ready, listening, looking, planning, writing, acting, waiting, review, done }
 export global Host {
     in-out property <Preferences> prefs;
     in-out property <TrackView> media;
@@ -39,7 +40,10 @@ export global Host {
     in-out property <float> beat;
     in-out property <bool> moving;
     in-out property <bool> animate;
-    in-out property <bool> thinking;
+    in-out property <Mood> mood;
+    in-out property <bool> neural;
+    in-out property <float> phase;
+    out property <bool> orbi-motion: self.animate && self.prefs.face;
     in-out property <bool> xwayland;
     in-out property <bool> centre;
     in-out property <bool> tray;
@@ -120,14 +124,17 @@ export component Action inherits Rectangle {
         changed has-focus => { if !self.has-focus {self.armed=false;} }
         key-pressed(e) => {
             if e.text == Key.Return || e.text == " " {
-                if !e.repeat { self.armed=true; }
+                if !e.repeat { self.armed=!(e.modifiers.control || e.modifiers.shift || e.modifiers.alt || e.modifiers.meta); }
                 return accept;
             }
             return reject;
         }
         key-released(e) => {
             if e.text == Key.Return || e.text == " " {
-                if self.armed { self.armed=false; root.activate(); }
+                if self.armed {
+                    self.armed=false;
+                    if !(e.modifiers.control || e.modifiers.shift || e.modifiers.alt || e.modifiers.meta) { root.activate(); }
+                }
                 return accept;
             }
             return reject;
@@ -140,29 +147,69 @@ export component Action inherits Rectangle {
 }
 export component Aylbi inherits Rectangle {
     in property <bool> alive: true;
-    in property <bool> busy: Host.thinking;
+    in property <bool> travelling;
+    property <Mood> mood: !alive ? Mood.ready : Host.modal ? Mood.review : Host.mood;
+    property <bool> reviewing: mood==Mood.review || mood==Mood.waiting;
+    property <bool> planning: mood==Mood.planning;
+    property <bool> acting: mood==Mood.acting;
+    property <float> phase: alive ? Host.phase : 0;
+    property <float> dx: !alive ? 0 : planning ? -0.62 + 0.23*sin(phase*135deg) :
+        mood==Mood.writing ? Host.look-x*0.22+0.62*sin(phase*184deg) : Host.look-x;
+    property <float> dy: !alive ? 0 : planning ? -0.61 : mood==Mood.writing ? 0.57+0.08*cos(phase*235deg) : Host.look-y;
     property <length> side: min(self.width / 1.4,self.height);
-    accessible-role: image; accessible-label: busy ? "Айлби думает" : "Айлби";
+    property <length> u: side/100;
+    property <angle> tilt: 2.4deg*sin(phase*46deg)+dx*1.6deg;
+    accessible-role: image; accessible-label: planning ? "Айлби думает" : "Айлби";
     body := Rectangle {
         width: root.side * 1.4; height: root.side;
         x: (parent.width - self.width)/2;
         y: (parent.height - self.height)/2 + (root.alive ? Host.lift * min(2px,root.side * 0.018) : 0px);
-        Image {width:100%;height:100%; source: @image-url("body.svg"); image-fit: contain; }
+        if root.mood==Mood.listening: Rectangle {
+            x:15*root.u;y:-5*root.u;width:110*root.u;height:self.width;border-radius:self.width/2;
+            border-color:#83f5d6.with-alpha(0.7+0.3*sin(root.phase*185deg));border-width:1.9*root.u;
+        }
+        if !root.travelling: Image {width:100%;height:100%;source:@image-url("ring-back.svg");transform-rotation:root.tilt;}
+        Image {width:100%;height:100%;source:Host.neural ? @image-url("universe.svg") : @image-url("mini.svg");}
+        Image {width:100%;height:100%;source:@image-url("body.svg");}
         for offset in [-14, 7]: Rectangle {
-            property <length> unit: body.height/100;
-            x: body.width / 2 + offset * self.unit - self.width/2 + (root.alive ? Host.look-x * 3 * self.unit : 0px);
-            y: 0.43 * body.height - self.height/2 + (root.alive ? Host.look-y * 2 * self.unit : 0px);
-            width: self.unit * 6.6;
-            height: max(1px, self.unit * (root.busy ? 7 : 12) * (root.alive ? Host.blink : 1));
+            x: body.width / 2 + offset * root.u - self.width/2 + root.dx * 3 * root.u;
+            y: 0.43 * body.height - self.height/2 + root.dy * 2 * root.u;
+            width: root.u * (root.reviewing ? 10 : root.acting ? 8 : 6.6);
+            height: max(1px, root.u * (root.planning ? (offset<0 ? 10 : 7) : root.acting ? 7 : root.mood==Mood.listening ? 14 : 12) * (root.alive ? Host.blink : 1));
             Rectangle {
                 x: -parent.width; y: -parent.height/2; width: parent.width*3; height: parent.height*2;
                 background: @radial-gradient(circle,#62ffffaa 0%, #62ffff00 70%);
             }
-            Rectangle {
+            if root.reviewing || root.acting: Rectangle {
+                x:0px;y:-4*root.u;width:parent.width;height:max(1px,root.u*2);border-radius:self.height/2;
+                background:root.reviewing ? #ffdb96 : #85f4ff;
+                transform-rotation:(offset<0 ? 1 : -1)*(root.reviewing ? -13deg : 24deg);
+            }
+            if root.mood==Mood.done: Path {
+                x:-2*root.u;y:1*root.u;width:10*root.u;height:8*root.u;
+                stroke:#affffb;stroke-width:max(1px,root.u*3);commands:"M0 6 Q5 -3 10 6";
+            }
+            if root.mood!=Mood.done: Rectangle {
                 border-radius: min(self.width,self.height)/2;
                 background: @linear-gradient(100deg,#74ddff,#faffff,#5ff6ff);
             }
         }
+        if root.planning: Rectangle {
+            for i in 3: Rectangle {
+                x:(60 + i*5)*root.u;y:49*root.u;
+                width:root.u*(3.25 + cos(root.phase*344deg - i*86deg));height:self.width;
+                border-radius:self.width/2;background:#cdffff;
+            }
+        }
+        if root.reviewing || root.mood==Mood.listening: Rectangle {
+            x:63*root.u;y:48*root.u;width:6*root.u;height:self.width;border-radius:self.width/2;
+            border-width:max(1px,2*root.u);border-color:root.reviewing ? #ffe2ad : #a8fffc;
+        }
+        if !root.planning && !root.reviewing && root.mood!=Mood.listening: Path {
+            x:62.5*root.u;y:50*root.u;width:7*root.u;height:3.5*root.u;
+            stroke:#cdffff;stroke-width:max(1px,root.u*2);commands:"M0 0 Q3.5 6 7 0";
+        }
+        if !root.travelling: Image {width:100%;height:100%;source:@image-url("ring-front.svg");transform-rotation:root.tilt;}
     }
 }
 export component Drag inherits TouchArea {
@@ -216,29 +263,41 @@ export component Confirm inherits FocusScope {
     enabled: Host.modal;
     private property <int> token: Host.dialog.token;
     changed token => { scroll.viewport-y=0px; }
+    out property <length> review-height: clamp(150px + content.preferred-height,200px,604px);
     capture-key-pressed(e) => {
         if e.text == Key.Escape {if !e.repeat {Host.act("cancel",0);}return accept;}
-        if e.text == Key.Return && scope.has-focus && !e.modifiers.shift && Host.dialog.hint == "" {
-            Host.enter(true,e.repeat);return accept;
+        if e.text == Key.PageDown || e.text == Key.PageUp {
+            scroll.viewport-y=clamp(scroll.viewport-y+(e.text == Key.PageUp ? 1 : -1)*(scroll.height - 16px),scroll.height - scroll.viewport-height,0px);
+            return accept;
+        }
+        if e.text == Key.Return && scope.has-focus && Host.dialog.hint == "" {
+            Host.enter(true,e.repeat || e.modifiers.control || e.modifiers.shift || e.modifiers.alt || e.modifiers.meta);return accept;
+        }
+        if e.text == Key.Return && Host.dialog.hint != "" && (e.repeat || e.modifiers.control || e.modifiers.shift || e.modifiers.alt || e.modifiers.meta) {
+            return accept;
         }
         return reject;
     }
     capture-key-released(e) => {
-        if e.text == Key.Return && scope.has-focus && Host.dialog.hint == "" {Host.enter(false,e.repeat);return accept;}
+        if e.text == Key.Return && scope.has-focus && Host.dialog.hint == "" {
+            Host.enter(false,e.modifiers.control || e.modifiers.shift || e.modifiers.alt || e.modifiers.meta);return accept;
+        }
         return reject;
     }
     public function take-focus() {if Host.dialog.hint != "" {field.take-focus();}else{scope.focus();}}
     scope := FocusScope { focus-on-tab-navigation: false; }
-    Rectangle {background: #030712be; border-radius: 24px; TouchArea {} }
+    Rectangle {background: Host.dialog.critical ? transparent : #030712be; border-radius: 24px; TouchArea {} }
     card := Rectangle {
-        width: min(parent.width - 24px,Host.centre ? 526px : 496px);
-        height: min(parent.height - 30px, max(202px, 123px + content.preferred-height + (Host.dialog.hint == "" ? 0px : 54px)));
+        width: Host.dialog.critical ? 394px : min(parent.width - 24px,Host.centre ? 526px : 496px);
+        height: Host.dialog.critical ? parent.height : min(parent.height - 30px, max(202px, 123px + content.preferred-height + (Host.dialog.hint == "" ? 0px : 54px)));
         x: (parent.width - self.width)/2; y: (parent.height - self.height)/2;
-        border-width: 1px; border-color: #465474; border-radius: 21px; background: #181d26;
-        Label { x: 18px; y: 14px; width: parent.width - 32px; height: 29px; text: Host.dialog.title; font-size: 18px; font-weight: 600; }
+        border-width: 1px; border-color: #465474; border-radius: Host.dialog.critical ? 33px : 21px;
+        background: Host.dialog.critical ? #090a0e : #181d26;
+        if Host.dialog.critical: Aylbi {x:9px;y:10px;width:57px;height:42px;}
+        Label { x: Host.dialog.critical ? 70px : 18px; y: 15px; width: parent.width - self.x - 14px; height: 29px; text: Host.dialog.title; font-size: 18px; font-weight: 600; }
         scroll := Flickable {
-            x: 18px; y: 51px; width: parent.width - 36px;
-            height: max(52px,parent.height - 118px - (Host.dialog.hint == "" ? 0px : 54px));
+            x: 18px; y: Host.dialog.critical ? 60px : 51px; width: parent.width - 36px;
+            height: max(50px,parent.height - (Host.dialog.critical ? 143px : 118px) - (Host.dialog.hint == "" ? 0px : 54px));
             viewport-width: self.width; viewport-height: max(self.height,content.preferred-height);
             content := VerticalLayout {
                 spacing: 7px; width: scroll.width - 6px; height: self.preferred-height;
@@ -249,6 +308,9 @@ export component Confirm inherits FocusScope {
             }
         }
         Rail {x: parent.width - 16px; y: scroll.y; height: scroll.height; total: scroll.viewport-height; offset <=> scroll.viewport-y;}
+        if Host.dialog.critical && Host.dialog.confirm != "": Note {
+            x:18px;y:parent.height - 80px;height:20px;width:parent.width - 36px;text:"Esc — отмена     ·     Enter — подтвердить";horizontal-alignment:right;
+        }
         field := Edit {
             x: 18px; y: parent.height - 109px; width: parent.width - 36px; height: 41px;
             visible: Host.dialog.hint != ""; hint: Host.dialog.hint; value: Host.dialog.field;

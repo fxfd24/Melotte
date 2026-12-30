@@ -13,23 +13,58 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace Orbit {
-    enum Section {Models,Skills,Updates,Appearance,Performance,Shield,Player,About}
+    enum Section {Models,Skills,Updates,Appearance,Performance,Shield,Player,About,Home,General,Weather,Chat}
     partial class Island {
         Center center;
+        Page settingsOrigin;
+        bool returnCompact,returnHistory;
+        int savedSelection,savedLength;
+        bool InSettings {get{return expanded && page==Page.Options && center!=null;}}
         void OpenCenter(Section choice) {
-            if (checking) return;
-            EndTour();ClearBanner();ClosePanel();
-            if(center==null) {
-                center=new Center(this);
-                center.Closed+=delegate {center=null;};
+            if(flight!=null) return;
+            EndTour();CloseChatMenu(false);ClearBanner();HideToast();
+            if(!checking) {
+                if(!IsVisible) {hidden=fullScreen=false;if(hideItem!=null) hideItem.Text="Скрыть островок";Show();}
+                Activate();
             }
-            center.Page(choice);
-            if(!center.IsVisible) center.Show();
-            if(center.WindowState==WindowState.Minimized) center.WindowState=WindowState.Normal;
-            center.Activate();
+            if(InSettings) {center.Page(choice);return;}
+            returnCompact=!expanded;
+            settingsOrigin=page;returnHistory=IsChat && historyOpen;
+            savedSelection=phraseBox.SelectionStart;savedLength=phraseBox.SelectionLength;
+            center=new Center(this);
+            center.Attach(dashboard);
+            center.Page(choice,false);
+            OpenPanel(Page.Options);
+            center.FocusHeader();
+        }
+        void SettingsBack() {
+            if(!InSettings || center.Back()) return;
+            if(returnCompact) {ClosePanel();return;}
+            if(settingsOrigin==Page.Agent) {SettingsChat();if(returnHistory) ShowHistory(true);}
+            else OpenPanel(settingsOrigin);
+        }
+        void SettingsChat() {
+            bool resume=settingsOrigin==Page.Agent && !returnCompact;
+            OpenPanel(Page.Agent);EditCommand();ChatPaint(false);
+            if(resume) phraseBox.Select(Math.Min(savedSelection,phraseBox.Text.Length),savedLength);
+            if(!checking) Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(delegate {
+                if(IsChat && !historyOpen) phraseBox.Focus();
+            }));
+        }
+        void LeaveSettings() {
+            var old=center;center=null;
+            if(old!=null) old.Close();
+        }
+        void SettingsNotice(string message,string title) {
+            if(checking) return;
+            dialog=true;
+            try {MessageBox.Show(this,message,title);}
+            finally {dialog=false;}
         }
         void SelectBrain(string key,bool stay=false) {
-            StopReply();EndTour();DismissHandoff();
+            StopReply();EndTour();
+            if(BrainKey!=key) ClearChoices();
+            else DismissHandoff();
             if(ai!=null) ai.Cancel();
             if(writing!=null) writing.Cancel();
             if(brain!=null) brain.Stop();
@@ -39,69 +74,113 @@ namespace Orbit {
             Book.BreakChain();
             AssistantStatus(null);
         }
-        sealed partial class Center : Window {
+        // One visual tree and one HWND. Resize the island for dense sections only.
+        sealed partial class Center {
             readonly Island host;
-            internal readonly Canvas shell=UI.Box(null,0,0,890,656);
-            readonly Canvas body;
-            readonly Button[] navigation=new Button[Enum.GetValues(typeof(Section)).Length];
-            readonly Brush bg=Artwork.Ink("#0D1016"),card=Artwork.Ink("#181D26"),line=Artwork.Ink("#252D39");
-            readonly Brush green=Artwork.Ink("#82EBBD"),amber=Artwork.Ink("#FFC28E"),cyan=UI.Colors[0],violet=UI.Colors[1];
-            readonly Border bodyFrame;
+            internal readonly Canvas shell=UI.Box(null,0,0,Wide,AssistantTall);
+            readonly Canvas body,head;
+            readonly TextBlock title;
+            readonly Button back,home,fold,pinButton;
+            readonly Orbi badge;
+            readonly System.Collections.Generic.Stack<Section> trail=new System.Collections.Generic.Stack<Section>();
+            readonly Brush bg=Artwork.Ink("#0D1016"),card=Artwork.Ink("#181B24"),line=Artwork.Ink("#282C38");
+            readonly Brush green=Artwork.Ink("#82EBBD"),amber=Artwork.Ink("#FFC28E"),violet=UI.Colors[1];
+            Brush cyan {get{return host.Accent;}}
             Section active;
-            bool gone;
+            bool gone,opened;
+            internal bool IsVisible {get{return !gone && host.center==this && host.InSettings && host.IsVisible;}}
+            internal Section Current {get{return active;}}
             internal Center(Island island) {
                 host=island;
-                Title="Atleyra   ·   Центр управления";
-                Icon=Artwork.Logo(64,true);
-                FontFamily=new FontFamily("Segoe UI");
-                WindowStyle=WindowStyle.None;
-                ResizeMode=ResizeMode.NoResize;
-                WindowStartupLocation=WindowStartupLocation.CenterScreen;
-                AllowsTransparency=true;Background=Brushes.Transparent;
-                var area=SystemParameters.WorkArea;
-                double ratio=Math.Min(1,Math.Min((area.Width-16)/890,(area.Height-18)/656));
-                Width=890*ratio;Height=656*ratio;
-                Content=new Viewbox {Child=shell,Stretch=Stretch.Uniform};
-                TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);
-                TextOptions.SetTextRenderingMode(this,TextRenderingMode.Grayscale);
-                UI.Panel(shell,0,0,890,656,23,Artwork.Ink("#11151D"));
-                var frame=UI.Panel(shell,0,0,890,656,23,UI.Clear);
-                frame.BorderThickness=new Thickness(1);frame.BorderBrush=Artwork.Ink("#3B4353");
-                bodyFrame=UI.Panel(shell,198,7,685,642,19,bg);
-                var drag=UI.Panel(shell,1,1,794,56,22,UI.Clear);
-                drag.MouseLeftButtonDown+=delegate {try{DragMove();}catch(InvalidOperationException){}};
-                UI.Picture(shell,host.logo,22,18,38,10);
-                UI.Text(shell,"Atleyra",66,20,110,23,UI.White,true);
-                UI.Symbol(shell,799,19,32,"minus","Свернуть",delegate{WindowState=WindowState.Minimized;},UI.Grey);
-                UI.Symbol(shell,837,19,32,"close","Закрыть",Close,UI.Grey);
-                UI.Text(shell,"Айлби",24,82,150,13,UI.Grey,true);
-                AddNav(Section.Models,"Модели","pulse",107);
-                AddNav(Section.Skills,"Навыки","spark",155);
-                AddNav(Section.Shield,"Защита эфира","shield",203);
-                UI.Text(shell,"Островок",24,274,151,13,UI.Grey,true);
-                AddNav(Section.Appearance,"Внешний вид","grid",299);
-                AddNav(Section.Player,"Музыка","music",347);
-                AddNav(Section.Performance,"Режим работы","bolt",395);
-                AddNav(Section.Updates,"Обновления","drop",443);
-                AddNav(Section.About,"Об Atleyra","info",489);
-                UI.Panel(shell,21,535,156,1,0,line);
-                var open=UI.Button(shell,15,555,167,42,"Чат с Айлби","Вернуться к ассистенту",delegate{
-                    if(!host.checking) {host.EndPreview();Hide();host.OpenAssistant(false);}
-                },line,13);
-                open.FontSize=14;
-                modeLabel=UI.Text(shell,host.ModeLabel,23,607,155,13,UI.Dim,true);
-                body=UI.Box(shell,217,63,648,567);
-                PreviewKeyDown+=delegate(object s,KeyEventArgs e) {
-                    if(NewsKey(e.Key)) e.Handled=true;
-                    else if(e.Key==Key.Escape) {Close();e.Handled=true;}
-                };
-                Closed+=delegate {gone=true;StopNews();CancelCitySearch();host.EndPreview();};
+                head=UI.Box(shell,11,9,Wide-22,46);head.Background=UI.Clear;
+                host.DragHandle(head,false);
+                back=UI.Symbol(head,0,3,39,"back","Назад",host.SettingsBack,UI.White);
+                title=UI.Text(head,"",47,8,180,20,UI.White,true);
+                home=UI.Symbol(head,0,3,39,"grid","Все настройки",delegate{Page(Section.Home);},UI.Grey);
+                pinButton=UI.Symbol(head,0,3,39,"pin","Закрепить",delegate{
+                    host.pinned=!host.pinned;host.UpdatePin();Header();
+                },UI.Grey);
+                fold=UI.Symbol(head,0,3,39,"up","Свернуть островок",host.ClosePanel,UI.Grey);
+                var face=UI.Box(null,0,0,54,46);face.IsHitTestVisible=false;
+                badge=UI.Put(face,new Orbi(true),-1,2);
+                badge.RenderTransform=new ScaleTransform(.94,.94);
+                chat=UI.Button(head,0,0,54,46,face,"Открыть чат с Айлби",host.SettingsChat);
+                body=UI.Box(shell,17,65,360,516);
+                KeyboardNavigation.SetTabNavigation(shell,KeyboardNavigationMode.Cycle);
+                shell.IsVisibleChanged+=delegate {if(shell.IsVisible && host.IsActive) FocusHeader();};
             }
-            void AddNav(Section target,string title,string icon,int y) {
-                var cell=UI.Box(null,0,0,169,44);cell.IsHitTestVisible=false;
-                UI.Put(cell,UI.Icon(icon,21,cyan),13,12);
-                UI.Text(cell,title,44,11,120,15,UI.White,true);
-                navigation[(int)target]=UI.Button(shell,14,y,169,44,cell,title,delegate{Page(target);},UI.Clear,14);
+            readonly Button chat;
+            internal void Attach(Canvas parent) {
+                var old=shell.Parent as Canvas;
+                if(old==parent) return;
+                if(old!=null) old.Children.Remove(shell);
+                UI.Put(parent,shell,0,0);
+                Header();
+            }
+            internal void Close() {
+                if(gone) return;
+                gone=true;StopNews();CancelCitySearch();
+                if(host.center==null) host.screenButton=host.dockButton=null;
+                badge.Set(false,Orbi.Mood.Ready,false);
+                var parent=shell.Parent as Canvas;
+                if(parent!=null) parent.Children.Remove(shell);
+                body.Children.Clear();
+                host.EndPreview();
+            }
+            internal void FocusHeader() {
+                if(host.checking || !IsVisible) return;
+                if(back.IsVisible) back.Focus();else if(home.IsVisible) home.Focus();else pinButton.Focus();
+            }
+            internal bool HandleKey(Key key) {
+                if(NewsKey(key)) return true;
+                if(key!=Key.Escape) return false;
+                host.SettingsBack();return true;
+            }
+            internal bool Back() {
+                if(DismissHistory() || NewsKey(Key.Escape)) return true;
+                if(trail.Count==0) return false;
+                Page(trail.Pop(),false);FocusHeader();return true;
+            }
+            // The very same chat button lives in the header or in the selected preview.
+            bool PreviewAvatar {
+                get {return active==Section.Appearance || active==Section.Player &&
+                    (host.prefs.MusicLook!=0 || host.prefs.CoverStyle==2);}
+            }
+            void PlaceAvatar(Canvas parent,double x,double y) {
+                var old=chat.Parent as Canvas;
+                if(old!=parent) {
+                    if(old!=null) old.Children.Remove(chat);
+                    UI.Put(parent,chat,x,y);
+                } else {Canvas.SetLeft(chat,x);Canvas.SetTop(chat,y);}
+            }
+            internal void Header() {
+                double w=head.Width=shell.Width-22;
+                if(PreviewAvatar) w+=53;
+                else PlaceAvatar(head,w-53,0);
+                Canvas.SetLeft(fold,w-94);
+                Canvas.SetLeft(pinButton,w-135);
+                bool direct=active!=Section.Home && trail.Count==0;
+                bool fromCompact=host.returnCompact && trail.Count==0;
+                UI.Show(back,!fromCompact);
+                UI.Show(home,direct);
+                Canvas.SetLeft(home,fromCompact?0:w-176);
+                double start=fromCompact && !direct?9:47;
+                Canvas.SetLeft(title,start);
+                title.Width=w-(direct && !fromCompact?181:140)-start;
+                UI.Name(back,trail.Count>0?"Назад":
+                    host.settingsOrigin==Orbit.Page.Agent?"Вернуться в чат":"Вернуться к виджетам");
+                UI.Name(pinButton,host.pinned?"Открепить островок":"Закрепить островок");
+                pinButton.Content=UI.Icon("pin",18,host.pinned?cyan:UI.Grey);
+                pinButton.Background=host.pinned?UI.Soft:UI.Clear;
+                fold.Content=UI.Icon(host.prefs.Bottom?"down":"up",18,UI.Grey);
+                badge.Set(Model.Neural(host.BrainKey),Orbi.Mood.Ready,PreviewAvatar && host.FaceMotion);
+            }
+            internal double Fit(WindowMap map) {
+                return Math.Min(1,Math.Min(map.LimitW/shell.Width,map.LimitH/shell.Height));
+            }
+            internal void FitTo(WindowMap map) {
+                double ratio=Fit(map);
+                shell.RenderTransform=ratio>=1?Transform.Identity:new ScaleTransform(ratio,ratio);
             }
             Button Btn(Canvas c,double x,double y,double w,string text,Action action,bool primary=false,Brush ink=null,double h=36) {
                 var b=UI.Button(c,x,y,w,h,text,text,action,primary?cyan:line,12);
@@ -129,41 +208,65 @@ namespace Orbit {
                 return scroll;
             }
             void Heading(string text,string subtitle) {
-                UI.Text(body,text,3,-40,565,25,UI.White,true);
-                UI.Text(body,subtitle,4,3,635,14,UI.Grey);
+                title.Text=text;
+                if(!String.IsNullOrEmpty(subtitle)) UI.Text(body,subtitle,3,2,body.Width-6,14,UI.Grey);
             }
             internal void Page(Section choice,bool animate=true) {
                 if(gone) return;
+                bool changed=!opened || choice!=active;
+                if(choice==Section.Home) trail.Clear();
+                else if(opened && changed && animate) {
+                    if(trail.Contains(choice)) {while(trail.Pop()!=choice) {}}
+                    else trail.Push(active);
+                }
+                opened=true;
                 StopNews();
                 if(choice!=Section.Updates) {zoomStory=false;newsPaused=false;}
-                if(active==Section.Appearance && choice!=active) CancelCitySearch();
+                if(choice!=Section.Chat) {confirmHistory=false;storageError=null;}
+                forecast=degree=timeSample=null;
+                if(active==Section.Weather && choice!=active) CancelCitySearch();
                 active=choice;
                 if(choice!=Section.Shield) {host.EndPreview();protectedView=null;previewOwner=null;}
                 body.Children.Clear();
-                for(int i=0;i<navigation.Length;i++) navigation[i].Background=(int)choice==i?Artwork.Ink("#25303D"):UI.Clear;
-                if(choice==Section.Models) ModelPage();
-                if(choice==Section.Skills) SkillsPage();
-                if(choice==Section.Updates) UpdatesPage();
-                if(choice==Section.Appearance) AppearancePage();
-                if(choice==Section.Performance) PerformancePage();
-                if(choice==Section.Shield) ShieldPage();
-                if(choice==Section.Player) PlayerPage();
-                if(choice==Section.About) AboutPage();
+                bool wide=choice==Section.Models || choice==Section.Skills || choice==Section.Updates || choice==Section.Shield;
+                body.Width=wide?640:360;
+                body.Height=wide?570:522;
+                shell.Width=body.Width+34;shell.Height=body.Height+82;
+                Header();
+                switch(choice) {
+                    case Section.Home: HomePage();break;
+                    case Section.Chat: ChatPage();break;
+                    case Section.General:
+                        Heading("Основные",null);host.MakeOptions();
+                        UI.Put(body,host.options,0,0);break;
+                    case Section.Models: ModelPage();break;
+                    case Section.Skills: SkillsPage();break;
+                    case Section.Updates: UpdatesPage();break;
+                    case Section.Appearance: AppearancePage();break;
+                    case Section.Weather: WeatherPage();break;
+                    case Section.Performance: PerformancePage();break;
+                    case Section.Shield: ShieldPage();break;
+                    case Section.Player: PlayerPage();break;
+                    case Section.About: AboutPage();break;
+                }
+                if(host.center==this && host.InSettings) {
+                    host.Retarget();
+                    if(changed) FocusHeader();
+                }
+                body.BeginAnimation(OpacityProperty,null);
+                body.RenderTransform=Transform.Identity;
                 if(animate && host.Motion && !host.checking) {
                     var shift=new TranslateTransform();
                     body.RenderTransform=shift;
-                    shift.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(7,0,TimeSpan.FromMilliseconds(225)) {
+                    shift.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(5,0,TimeSpan.FromMilliseconds(185)) {
                         EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
-                    body.BeginAnimation(OpacityProperty,new DoubleAnimation(.25,1,TimeSpan.FromMilliseconds(185)));
+                    body.BeginAnimation(OpacityProperty,new DoubleAnimation(.35,1,TimeSpan.FromMilliseconds(160)));
                 }
             }
-            bool Confirm(string question,string title) {
-                return !host.checking && MessageBox.Show(this,question,title,MessageBoxButton.YesNo,MessageBoxImage.Question,
-                    MessageBoxResult.No)==MessageBoxResult.Yes;
-            }
+            bool Confirm(string question,string title) {return host.AskUser(question,title);}
             void Link(string url) {
                 try {Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}
-                catch(Exception){MessageBox.Show(this,"Открой ссылку в браузере.\n"+url,"Atleyra");}
+                catch(Exception){host.SettingsNotice("Открой ссылку в браузере.\n"+url,"Atleyra");}
             }
         }
     }

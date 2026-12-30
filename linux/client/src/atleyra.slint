@@ -7,8 +7,8 @@ import {Panel,Dash} from "ui/widgets.slint";
 import {Compact} from "ui/compact.slint";
 import {ChatPanel} from "ui/chat.slint";
 import {Talk,MessageView,Paragraph} from "ui/conversation.slint";
-import {Host,Preferences,TrackView,TimerView,RowInfo,Dialog,Confirm,Label,Action,Aylbi,Drag,Icon,Toast} from "ui/base.slint";
-export {Dash,Talk,MessageView,Paragraph,Host,Preferences,TrackView,TimerView,RowInfo,Dialog}
+import {Mood,Host,Preferences,TrackView,TimerView,RowInfo,Dialog,Confirm,Label,Action,Aylbi,Drag,Icon,Toast} from "ui/base.slint";
+export {Dash,Talk,MessageView,Paragraph,Mood,Host,Preferences,TrackView,TimerView,RowInfo,Dialog}
 
 export component Atleyra inherits Window {
     default-font-family:"Liberation Sans";
@@ -16,15 +16,27 @@ export component Atleyra inherits Window {
     icon:@image-url("aylbi.svg");
     preferred-width:394px;preferred-height:604px;
     in property <int> page;
+    // Some compositors enforce a minimum native size. Keep the visible
+    // surface aligned with the XShape input mask at the top left.
+    in property <length> surface-width: root.width;
+    in property <length> surface-height: root.height;
+    out property <float> review-height: review.review-height / 1px;
+    private property <bool> working: Talk.goal!="";
     public function focus-ui() {
         if Host.modal {review.take-focus();}
+        else if working {task.focus();}
         else if page==1 {chat.take-focus();}
         else if page==0 {compact.focus();}
         else {panel.take-focus();}
     }
     public function bottom(){chat.bottom();}
+    public pure function reading-position()->float{return chat.reading-position();}
+    public function restore-position(mark:float){chat.restore-position(mark);}
     public pure function following()->bool{return chat.following();}
     Rectangle {
+        x:0px;y:0px;
+        width:root.surface-width;
+        height:root.surface-height;
         background:#090a0e;border-color:#393c44;border-width:1px;
         border-radius:root.page==0 ? self.height/2 : 33px;
         keymap := FocusScope {
@@ -34,7 +46,15 @@ export component Atleyra inherits Window {
                 return reject;
             }
             compact := Compact {visible:root.page==0;enabled:root.page==0;}
-            chat := ChatPanel {visible:root.page==1;enabled:root.page==1;}
+            chat := ChatPanel {visible:root.page==1 && !root.working && !Host.dialog.critical;enabled:self.visible;}
+            task := FocusScope {
+                visible:root.working && !Host.modal;enabled:self.visible;
+                Aylbi {x:9px;y:11px;width:56px;height:41px;}
+                Label {x:70px;y:13px;width:302px;height:31px;text:Talk.goal;font-weight:600;font-size:16px;}
+                Drag {x:5px;y:4px;width:382px;height:48px;}
+                Label {x:20px;y:56px;width:242px;height:64px;wrap:word-wrap;text:Talk.detail;font-size:14px;color:#bdc7da;}
+                Action {x:272px;y:65px;width:101px;height:45px;label:"Стоп";command:"stop";primary:true;}
+            }
             panel := Panel {visible:root.page>1;enabled:root.page>1;options:root.page==3;}
         }
         review := Confirm {visible:Host.modal;}

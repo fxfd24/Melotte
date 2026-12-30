@@ -1,4 +1,4 @@
-param([switch]$Check, [switch]$TestWindow, [switch]$Gallery, [switch]$WindowLab, [Alias("IncludeArchive")][switch]$FullGallery)
+param([switch]$Check, [switch]$TestWindow, [switch]$Gallery, [switch]$WindowLab, [Alias("IncludeArchive")][switch]$FullGallery, [string]$ReplayModel)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $framework = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319'
@@ -31,9 +31,17 @@ if ($LASTEXITCODE) {throw 'Icon generation failed'}
 $refs += 'Foundation','Storage','Media','UI','ApplicationModel','Data','System','Graphics','Globalization' | ForEach-Object { "/r:$meta\Windows.$_.winmd" }
 & .\tools\News.ps1 -Version $version -Preview:($Gallery -or $TestWindow)
 $refs += @('/win32manifest:build\app.manifest','/resource:models\orbit-mini.bin,Orbit.Mini',
-    '/resource:build\Atleyra-News.zip,Orbit.Art',
+    '/resource:build\Atleyra-News.zip,Orbit.Art','/resource:shared\chat-sky.png,Orbit.ChatSky',
     '/resource:models\catalog.json,Orbit.Catalog','/resource:models\runtimes.json,Orbit.Runtimes',
     "/resource:releases\$version.json,Orbit.Notes",'/resource:src\update-public.xml,Orbit.UpdateKey')
+if ($ReplayModel) {
+    if ($Check -or $WindowLab -or $TestWindow -or $Gallery -or $FullGallery) {throw 'Use -ReplayModel on its own.'}
+    & $compiler @refs /main:Orbit.ActionReplay /out:build\ActionReplay.exe build\Version.g.cs src\*.cs tools\ActionReplay.cs
+    if ($LASTEXITCODE) {throw 'Replay compilation failed'}
+    & .\build\ActionReplay.exe $ReplayModel
+    if ($LASTEXITCODE) {throw 'Model replay failed'}
+    return
+}
 if ($WindowLab) {
     if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') {throw 'Use only in Windows CI.'}
     & $compiler @refs /main:Orbit.WindowLab /out:build\WindowLab.exe build\Version.g.cs src\*.cs tools\WindowLab.cs tools\IslandLab.cs
@@ -92,7 +100,7 @@ if ($Check) {
     $proc = Start-Process -FilePath '.\build\Atleyra-Lite.exe' -ArgumentList '--check' -WindowStyle Hidden -PassThru -Wait
     if ($proc.ExitCode -ne 0) {throw 'Lite checks failed. See build\check.log'}
     Copy-Item build\check.log build\lite-check.log -Force
-    Copy-Item build\Performance.png build\lite-mode.png -Force
+    Copy-Item build\raw-Performance.png build\lite-mode.png -Force
     Get-Content build\lite-check.log -Encoding UTF8
     $proc = Start-Process -FilePath '.\build\Atleyra.exe' -ArgumentList '--check' -WindowStyle Hidden -PassThru -Wait
     if ($proc.ExitCode -ne 0) {throw 'Checks failed. See build\check.log'}

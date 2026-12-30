@@ -67,7 +67,8 @@ pub enum Cover {
     #[default]
     Art,
     Vinyl,
-    #[serde(alias = "Orbi")]
+    // Keep the shared profile readable if the user reopens the Orbit build.
+    #[serde(rename = "Orbi", alias = "Aylbi")]
     Aylbi,
 }
 
@@ -212,6 +213,21 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn both_planet_names_roundtrip_without_discarding_older_settings() {
+        for name in ["Orbi", "Aylbi"] {
+            let json = format!(
+                r#"{{"music":{{"cover":"{name}"}},"met_orbi":true,"view":"Clock","learn_skills":false}}"#
+            );
+            let prefs = Settings::decode(json.as_bytes());
+            assert_eq!(prefs.music.cover, Cover::Aylbi);
+            assert!(prefs.met_orbi && !prefs.learn_skills);
+            assert_eq!(prefs.view, View::Clock);
+            assert_eq!(Settings::decode(&prefs.encode()), prefs);
+            let value: serde_json::Value = serde_json::from_slice(&prefs.encode()).unwrap();
+            assert_eq!(value["music"]["cover"], "Orbi");
+        }
+    }
     #[test]
     fn upgrades_preserve_refusals() {
         let prefs=Settings::decode(br#"{"view":"Clock","met_orbi":true,"motion":false,"learn_skills":false,"scale":700,"minutes":0}"#);

@@ -2,9 +2,32 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace Orbit {
     partial class Island {
+        void CheckPointerArtwork() {
+            const int size=144;
+            var target=new Point(20,20);
+            var pointer=new RingPointer(Brushes.Cyan){Width=72,Height=72};
+            var surface=new Canvas{Width=72,Height=72};
+            surface.Children.Add(pointer);
+            pointer.Frame(null,target,target,1);
+            surface.Measure(new Size(72,72));
+            surface.Arrange(new Rect(0,0,72,72));
+            var bitmap=new RenderTargetBitmap(size,size,192,192,PixelFormats.Pbgra32);
+            bitmap.Render(surface);
+            var pixels=new byte[size*size*4];
+            bitmap.CopyPixels(pixels,size*4,0);
+            Func<int,int,int,int> sample=(x,y,c)=>pixels[((20+y)*2*size+(20+x)*2)*4+c];
+            Assert(!pointer.IsHitTestVisible && !pointer.Focusable && pointer.Tip==target &&
+                sample(0,0,2)>220 && sample(0,0,3)>240,"White tip at the exact target");
+            Assert(sample(9,9,3)>240 && sample(9,9,2)<45 && sample(9,9,0)>sample(9,9,2),
+                "Opaque violet core readable on light and dark surfaces");
+            Assert(sample(-3,-2,3)>8 && sample(-3,-2,0)>sample(-3,-2,2) && sample(24,24,3)<10,
+                "Soft glow and open tail without a second pointer");
+        }
         void CheckConversation() {
             string key=prefs.Brain;
             const string request="Можешь помочь в Excel и заполнить данные по описанию?";
@@ -41,8 +64,50 @@ namespace Orbit {
             Assert(touring && flight==null && choices.Count==0 && !actionMode,"Explicit tour is local");
             phraseBox.Text="Другой вопрос";Assert(!touring && !tourTimer.IsEnabled,"Typing ends a requested tour");
             NewChat();
+            const string sample="Найди чат с Нико и отправь ей «Таймер на 10 минут»";
+            foreach(var local in new[]{"mini","rules"}) {
+                prefs.Brain=local;
+                NewChat();Request(sample);
+                Assert(!actionMode && flight==null && !touring && localAction==null && !InSettings &&
+                    choices.All(c=>c.Label!="Команды Windows" && c.Label!="Подготовить задачу"),
+                    "Short local commands never attempt a multi-step message");
+                if(forcedLite) {
+                    Assert(choices.Count==0 && ChatBook.Current.Messages.Last().Text.Contains("Lite"),"Explain the Lite boundary");
+                } else {
+                    var route=choices.Single();
+                    phraseBox.Text="свежий текст";Choose(route);
+                    Assert(!InSettings && phraseBox.Text=="свежий текст","Model suggestion keeps a newer draft");
+                    phraseBox.Clear();Choose(route);
+                    Assert(InSettings && phraseBox.Text==sample && !actionMode && ai==null,"Model choice stays inside the island");
+                    SettingsBack();
+                    Assert(!InSettings && IsChat && phraseBox.Text==sample && flight==null,"Offer can be cancelled with draft intact");
+                }
+            }
             if(!Lite) {
                 prefs.Brain="Qwen3.5-4B";
+                NewChat();Request(sample);
+                var stale=choices.First();
+                phraseBox.Text="другой вопрос";
+                OpenCenter(Section.Models);ClickSetting("Aylbi Mini");Choose(stale);
+                Assert(IsChat && !actionMode && phraseBox.Text=="другой вопрос" && choices.Count==0 && flight==null,
+                    "Changing model in the island cancels previous action offers");
+                prefs.Brain="Qwen3.5-4B";
+                foreach(var goal in new[]{
+                    "Надо открыть мр на моём ПК, найти чат с Нико и отправить ей смайлик ❤️",
+                    "Надо открыть мр, найти чат «Роман Север» и отправить ему «Покажи обзор Атлейры»",
+                    "Отправь «Таймер на 10 минут» в чат «Роман» через Meridian"
+                }) {
+                    NewChat();Request(goal);
+                    Assert(choices.Count==2 && choices[0].Label=="Подготовить задачу" && !touring &&
+                        !actionMode && flight==null && ChatBook.Current.Messages.First().Text==goal,
+                        "Addressed messages bypass local commands and setup");
+                    Choose(choices[0]);
+                    Assert(actionMode && phraseBox.Text==goal && flight==null && ai==null,
+                        "Action handoff preserves the entire request");
+                    SendChat();
+                    Assert(!touring && localAction==null && description==null && flight==null,
+                        "Quoted text cannot start local actions");
+                }
                 foreach(string text in questions) {
                     NewChat();Request(text);
                     var current=ChatBook.Current;
@@ -83,7 +148,52 @@ namespace Orbit {
             }
             prefs.Brain=key;NewChat();
         }
+        static int ChatFaces(DependencyObject node,bool visibleOnly=false) {
+            var part=node as UIElement;
+            if(visibleOnly && part!=null && (part.Visibility!=Visibility.Visible || part.Opacity<=0)) return 0;
+            int count=node is Orbi?1:0;
+            foreach(object item in LogicalTreeHelper.GetChildren(node)) {
+                var child=item as DependencyObject;
+                if(child!=null) count+=ChatFaces(child,visibleOnly);
+            }
+            return count;
+        }
+        // WPF check windows stay off-screen. Inspect what the island will actually draw,
+        // including both opacity layers when the spring reverses mid-flight.
+        void CheckFaceTransition() {
+            double saved=openness.Value;
+            try {
+                for(int i=0;i<=100;i++) {
+                    openness.Value=i/100.0;
+                    LayoutSurface();
+                    int seen=ChatFaces(surface,true);
+                    Assert(seen<=1,"Two Aylbis during transition at "+i+"%, "+page);
+                    if(i==100 || i==0 && !hasBanner && !alarm && (!recordVisible || prefs.MusicLook!=0 || prefs.CoverStyle==2))
+                        Assert(seen==1,"Missing Aylbi at rest in "+page);
+                }
+            } finally {openness.Value=saved;LayoutSurface();}
+        }
+        void CheckTourPath() {
+            double left=Canvas.GetLeft(tourGuide),top=Canvas.GetTop(tourGuide);
+            double inset=Math.Min(1,commandPage.Width/360);
+            var content=new Rect(left+14*inset,top+9*inset,332*inset,(GuideHeight-19)*inset);
+            for(int i=0;i<tourSteps.Length;i++) {
+                var from=i==0?PlanetCenter:tourSteps[i-1].Tip;
+                for(int j=0;j<=90;j++) {
+                    var pin=TourPath(from,tourSteps[i].Tip,j/90.0);
+                    double side=31*TourPointerSize(pin);
+                    var pointer=new Rect(pin.X-1,pin.Y-1,side,side);
+                    Assert(!content.IntersectsWith(pointer),"Pointer clears guide text and controls at step "+i);
+                    Assert(pointer.Left>=-17 && pointer.Right<=commandPage.Width+17,"Pointer inside chat at step "+i);
+                }
+            }
+        }
         void CheckRing() {
+            CheckFaceTransition();
+            Assert(ChatFaces(commandPage)==1 && ChatFaces(chatHead)==1 &&
+                ChatFaces(reviewPage)==1 && reviewBadge.Parent!=null,"One Aylbi per panel, in the header");
+            Assert(welcomeSky.Source==reviewSky.Source && !welcomeSky.IsHitTestVisible &&
+                !reviewSky.IsHitTestVisible && heroButton.Focusable,"Shared static sky and keyboard tour");
             using(var reply=new System.Threading.CancellationTokenSource()) {
                 chatGeneration=reply;AssistantStatus(null);
                 Assert(headerPlanet.Expression==Orbi.Mood.Planning && topNote.Text=="Думаю…","Waiting for first token");
@@ -92,7 +202,7 @@ namespace Orbit {
                     headerPlanet.Departure==0 && !touring && !actionMode,"Model stream has a distinct face and keeps the ring");
                 chatGeneration=null;replyStarted=false;AssistantStatus(null);
             }
-            StartTour(false);
+            heroButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(!tourPointer.IsHitTestVisible && !actionCue.IsHitTestVisible && touring && headerPlanet.Expression==Orbi.Mood.Looking,
                 "Passive pointer and facial cue");
             if(CursorMotion) {
@@ -100,6 +210,8 @@ namespace Orbit {
                 Assert((tourPointer.Tip-PlanetCenter).Length<1 && tourPointer.Shape==0,"Ring starts at Aylbi's face");
                 TourFrame(.48);Snapshot("ring-half");
                 Assert(headerPlanet.Departure==1 && tourPointer.Shape>0 && tourPointer.Shape<1,"Contour is transforming");
+                TourFrame(.67);Snapshot("pointer-down");
+                TourFrame(StepSeconds*4+.32);Snapshot("pointer-up");
                 TourFrame(1.38);
                 Assert(tourPointer.Tip==tourSteps[0].Tip && tourPointer.Shape==1 && headerPlanet.FocusPoint.HasValue,
                     "Arrow and gaze arrive at input");
@@ -108,9 +220,9 @@ namespace Orbit {
             } else Assert(!tourTimer.IsEnabled && headerPlanet.Departure==0 && tourPointer.Shape==1,"Static tour");
             EndTour();
             Assert(!touring && !tourTimer.IsEnabled && headerPlanet.Departure==0 && !headerPlanet.FocusPoint.HasValue &&
-                !planet.FocusPoint.HasValue && tourPointer.Opacity==0,"Tour cleanup");
+                tourPointer.Opacity==0,"Tour cleanup");
             bool before=prefs.AnimateOrbi;prefs.AnimateOrbi=false;
-            StartTour(false);TourFrame(1.65);
+            StartTour(false);TourFrame(1.65);Snapshot("aylbi-pointer");
             Assert(!actionCue.HasAnimatedProperties && !tourTimer.IsEnabled && headerPlanet.Departure==0 &&
                 !headerPlanet.FocusPoint.HasValue && tourPointer.Shape==1,"Manual tour without motion");
             EndTour();prefs.AnimateOrbi=before;
@@ -130,25 +242,42 @@ namespace Orbit {
             Assert(tourPointer.Opacity==0 && actionMode && flight==null && !touring && headerPlanet.Departure==0 &&
                 Canvas.GetLeft(actionCue)==Canvas.GetLeft(actionToggle)-2 && actionCue.Width==actionToggle.Width+4,
                 "Preparing a task highlights only the button and cannot start desktop control");
-            ToggleActions();Assert(tourPointer.Opacity==0 && !planet.FocusPoint.HasValue && !actionCue.HasAnimatedProperties && headerPlanet.Departure==0,"Cancel cue");
+            ToggleActions();Assert(tourPointer.Opacity==0 && !headerPlanet.FocusPoint.HasValue && !actionCue.HasAnimatedProperties && headerPlanet.Departure==0,"Cancel cue");
             var run=flight=new Flight{Step=2};
             foreach(var state in new[]{Orbi.Mood.Looking,Orbi.Mood.Planning,Orbi.Mood.Acting,Orbi.Mood.Waiting}) {
                 Busy(run,"Проверяю пример…",state);
+                Assert(progressCaption.Text.StartsWith("Шаг 2") && !progressCaption.Text.Contains("из "+AgentPlan.Limit),
+                    "A safety ceiling is not a predicted number of steps");
                 Assert(workPlanet.Expression==state && Observing && progressState.Text.Length>0 && workStop.IsEnabled &&
                     working.Visibility==Visibility.Visible && panelHead.Visibility!=Visibility.Visible &&
                     workPointer.Opacity==1 && !workPointer.IsHitTestVisible,"Task expression and stop control");
-                Snapshot("task-"+state);
+                CheckFaceTransition();Snapshot("task-"+state);
             }
             CompactFlight(false);
-            Review("Шаг 2","Проверка","Проверь действие","Разрешить",Orbi.Mood.Review);
+            const string goal="Отправь «Буду в 18:00» в чат «Роман» через Meridian";
+            var app=new DeskApp {Name="Meridian Desktop",Window=new IntPtr(430),Pid=11,Started=1000};
+            var permit=run.Permit=new WindowPermit(app,goal,false);
+            var view=new Scene {App=app,Title="Роман @ Пример"};
+            var editor=new ControlView {Key="editor",Kind="edit",Name="Сообщение",Value="",Edit=true,Enabled=true};
+            view.Controls.Add(editor);
+            var write=new DeskAction {Op=Operation.Type,Item=editor,View=view,Argument=permit.Text.Payload};
+            permit.CheckStep(write,goal);permit.Record(write);editor.Value=write.Argument;
+            var submit=new DeskAction {Op=Operation.Enter,View=view,Item=editor};
+            permit.CheckStep(submit,goal);
+            Review("Отправить сообщение?",ApprovalBody(submit,goal,"","",permit),
+                ApprovalNote(submit,goal,permit),"Отправить",Orbi.Mood.Review);
+            Assert(draftBox.Text.Contains(view.Title) && draftBox.Text.Contains("Буду в 18:00") &&
+                draftBox.IsReadOnly && preview.Text.Contains("один раз") && !permit.Submitted,
+                "The real draft and account must be readable before submission");
             Assert(!Observing && reviewBadge.Expression==Orbi.Mood.Review && reviewStatus.Text=="Жду подтверждения" &&
                 !workPlanet.Running && !progressTimer.IsEnabled && workPlanet.Departure==0,"Review restores the ring");
-            Snapshot("task-review");
+            CheckFaceTransition();Snapshot("task-review");
             Busy(run,"Проверяю результат…");
             workStop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert(run.Stop.IsCancellationRequested && flight==null && !progressTimer.IsEnabled && IsChat &&
+            Assert(run.Stop.IsCancellationRequested && flight==null && !permit.Submitted && !progressTimer.IsEnabled && IsChat &&
                 !touring && !workPlanet.Running,"Stop cancels task and motion");
             run.Stop.Dispose();NewChat();
+            CheckPointerArtwork();
         }
     }
 }

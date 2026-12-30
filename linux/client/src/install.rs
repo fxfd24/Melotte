@@ -21,6 +21,7 @@ struct Receipt {
 }
 pub struct Installer {
     folder: PathBuf,
+    previous_binary: PathBuf,
     files: [PathBuf; 5],
     lite: bool,
 }
@@ -42,6 +43,11 @@ impl Installer {
         ];
         Self {
             folder,
+            previous_binary: paths
+                .data_home
+                .join("orbit/app")
+                .join(variant)
+                .join(if lite { "Orbit-Lite" } else { "Orbit" }),
             files,
             lite,
         }
@@ -128,9 +134,7 @@ impl Installer {
     }
     fn auto_points_to(&self, path: &Path) -> bool {
         profile::read_bounded(&self.files[4], 8192)
-            .ok()
-            .zip(profile::autostart_file(path).ok())
-            .is_some_and(|(file, ours)| file == ours)
+            .is_ok_and(|file| profile::matches_autostart(&file, path))
     }
     pub fn install(&self, source: &Path) -> io::Result<()> {
         self.apply(source, None)
@@ -138,7 +142,8 @@ impl Installer {
     fn apply(&self, source: &Path, fail_at: Option<usize>) -> io::Result<()> {
         let _lock = self.lock()?;
         self.check()?;
-        let auto = source != self.binary() && self.auto_points_to(source);
+        let auto = (source != self.binary() && self.auto_points_to(source))
+            || self.auto_points_to(&self.previous_binary);
         let exec = profile::desktop_exec(self.binary())?;
         let name = if self.lite { "Atleyra Lite" } else { "Atleyra" };
         let icon = self.files[1]
@@ -244,6 +249,37 @@ pub(crate) fn replace(source: &Path, dest: &Path, executable: bool) -> io::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn migrate_only_the_same_edition_and_exact_autostart() {
+        let folder = tempfile::tempdir().unwrap();
+        let paths = Paths::at(folder.path(), folder.path(), folder.path());
+        let portable = folder.path().join("Atleyra");
+        fs::write(&portable, b"example").unwrap();
+        let app = Installer::new(&paths, false);
+        let lite = Installer::new(&paths, true);
+        let old = String::from_utf8(profile::autostart_file(&app.previous_binary).unwrap())
+            .unwrap()
+            .replace("Name=Atleyra", "Name=Orbit");
+        profile::atomic(&paths.autostart, old.as_bytes()).unwrap();
+        lite.install(&portable).unwrap();
+        assert_eq!(fs::read_to_string(&paths.autostart).unwrap(), old);
+        assert!(app.apply(&portable, Some(4)).is_err());
+        assert_eq!(fs::read_to_string(&paths.autostart).unwrap(), old);
+        app.install(&portable).unwrap();
+        assert!(app.auto_points_to(app.binary()));
+        let preview = fs::read_to_string(&paths.autostart)
+            .unwrap()
+            .replace("X-Orbit-", "X-Aylbit-");
+        fs::write(&paths.autostart, &preview).unwrap();
+        assert!(paths.auto() && app.auto_points_to(app.binary()));
+        app.uninstall().unwrap();
+        assert!(!paths.autostart.exists());
+        let edited = format!("{old}# custom\n");
+        fs::write(&paths.autostart, &edited).unwrap();
+        app.install(&portable).unwrap();
+        app.uninstall().unwrap();
+        assert_eq!(fs::read_to_string(&paths.autostart).unwrap(), edited);
+    }
     #[test]
     fn setup_rollback_reinstall_remove() {
         let folder = tempfile::tempdir().unwrap();

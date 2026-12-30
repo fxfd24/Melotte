@@ -44,8 +44,16 @@ jobs:
       - name: Build and verify both distributable Linux editions
         if: matrix.target == 'package'
         run: |
+          set -eu
           bash tests/package.sh
           python3 ../tools/verify_linux.py target/packages "$(cat ../VERSION)"
+      - name: Open both packed islands on private X11 displays and check refusal, restart and Cyrillic editing
+        if: matrix.target == 'package'
+        run: |
+          set -eu
+          for bin in Atleyra-Linux-x86_64 Atleyra-Linux-Lite-x86_64; do
+            ORBIT_BIN="$PWD/target/packages/$bin" timeout 90s tests/isolated.sh bash tests/packaged-chat.sh
+          done
       - name: Upload packages for publisher verification
         if: matrix.target == 'package'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -58,6 +66,8 @@ jobs:
         run: |
           set -eu
           cargo test --locked --workspace --no-fail-fast
+          cargo test --locked -p atleyra-linux --lib -- --ignored --exact update::tests::signed_manifest_roundtrip
+          cargo test --locked --workspace --features lite --no-fail-fast
           cargo build --locked -p atleyra-linux --features lite
           ./target/debug/atleyra-linux --version
           cargo build --locked
@@ -73,7 +83,7 @@ jobs:
         run: timeout 180s tests/access-lab.sh
       - name: Compact startup and idle sample in Xvfb
         if: matrix.target == 'test' && !cancelled()
-        run: timeout 60s tests/isolated.sh /usr/bin/python3 tests/idle.py
+        run: timeout 60s /usr/bin/python3 tests/idle.py
       - name: Clippy
         if: matrix.target == 'test' && !cancelled()
         run: cargo clippy --locked --workspace --all-targets -- -D warnings

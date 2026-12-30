@@ -61,8 +61,8 @@ namespace Orbit {
         bool IsChat {
             get {return expanded && page==Page.Agent && !Observing && commandPage!=null && commandPage.Visibility==Visibility.Visible;}
         }
-        double PageWidth {get {return IsChat?map.ChatW:Wide;}}
-        double PageHeight {get {return page==Page.Options?OptionsTall:page!=Page.Agent?Tall:Observing?136:IsChat?map.ChatH:reviewPage!=null?reviewPage.Height:AssistantTall;}}
+        double PageWidth {get {return InSettings?Math.Ceiling(center.shell.Width*center.Fit(map)):IsChat?map.ChatW:Wide;}}
+        double PageHeight {get {return InSettings?Math.Ceiling(center.shell.Height*center.Fit(map)):page!=Page.Agent?Tall:Observing?136:IsChat?map.ChatH:reviewPage!=null?reviewPage.Height:AssistantTall;}}
         Rect WorkRect(Forms.Screen display) {
             var a=display.WorkingArea;
             return new Rect(a.Left/dpi,a.Top/dpi,a.Width/dpi,a.Height/dpi);
@@ -73,7 +73,7 @@ namespace Orbit {
                 using(var ctx=Drawing.Graphics.FromHwnd(IntPtr.Zero)) dpi=ctx.DpiX/96.0;
                 workArea=WorkRect(Display);
             }
-            Relocate(IsChat || reserved);
+            Relocate(IsChat || InSettings || reserved);
         }
         void Relocate(bool large,bool keepRoom=false) {
             if(refreshingLayout) return;
@@ -82,8 +82,9 @@ namespace Orbit {
                 var old=map;
                 map=new WindowMap(prefs,workArea);
                 reserved=large;
-                double nextWidth=large?Math.Max(Wide,map.ChatW):Wide;
-                double nextHeight=large?Math.Max(AssistantTall,map.ChatH):AssistantTall;
+                if(InSettings) center.FitTo(map);
+                double nextWidth=large?Math.Max(Wide,InSettings?PageWidth:map.ChatW):Wide;
+                double nextHeight=large?Math.Max(AssistantTall,InSettings?PageHeight:map.ChatH):AssistantTall;
                 stage.Width=keepRoom?Math.Max(stage.Width,nextWidth):nextWidth;
                 stage.Height=keepRoom?Math.Max(stage.Height,nextHeight):nextHeight;
                 trim=stage.Width!=nextWidth || stage.Height!=nextHeight;
@@ -101,12 +102,13 @@ namespace Orbit {
                     if(Top!=y) Top=y;
                 }
                 if(chatArea!=null && (map.ChatW!=old.ChatW || map.ChatH!=old.ChatH)) LayoutChat();
-                if(IsChat) {width.Target=map.ChatW;height.Target=map.ChatH;}
+                if(IsChat || InSettings) {width.Target=PageWidth;height.Target=PageHeight;}
                 if(old.Scale>0 && ((map.X>.5)!=(old.X>.5) || (map.Y>.5)!=(old.Y>.5))) RefreshOrientation();
                 if(compact!=null) LayoutSurface();
             } finally {refreshingLayout=false;}
         }
         void RefreshOrientation() {
+            if(InSettings) center.Header();
             if(panelFold!=null) panelFold.Content=UI.Icon(prefs.Bottom?"down":"up",18,UI.Grey);
             if(chatFold!=null) chatFold.Content=UI.Icon(prefs.Bottom?"down":"up",18,UI.Grey);
             if(dockButton!=null) {

@@ -8,7 +8,9 @@ pub(super) fn motion() -> bool {
 }
 impl App {
     pub(super) fn hotkeys(&self) -> String {
-        if self.desktop.failed.is_empty() {
+        if self.desktop.xwayland && self.desktop.failed.is_empty() {
+            "Ctrl + Alt + O    ·    Только в окнах XWayland".into()
+        } else if self.desktop.failed.is_empty() {
             "Ctrl + Alt + O    ·    Открыть Atleyra".into()
         } else {
             format!(
@@ -91,6 +93,7 @@ impl App {
             h.set_centre(center);
             h.set_prefs(prefs.clone());
             h.set_animate(self.animate());
+            h.set_neural(catalog::neural(self.key()));
             h.set_xwayland(self.desktop.xwayland);
             h.set_tray(self.tray_live);
             h.set_shield_hotkey(!self.desktop.failed.contains(&Hotkey::Shield));
@@ -106,7 +109,8 @@ impl App {
                 .into(),
             );
             h.set_voice_ready(self.voice_ready());
-            if !self.animate() || !prefs.face {
+            if !self.orbi_motion() {
+                h.set_phase(0.);
                 h.set_lift(0.);
                 h.set_blink(1.);
                 h.set_look_x(0.);
@@ -121,9 +125,16 @@ impl App {
     }
     pub(super) fn apply_settings(&mut self, old: &Settings) {
         let s = self.chat.settings.clone();
+        let reading = (self.page == Page::Chat && old.layout.zoom != s.layout.zoom)
+            .then(|| self.ui.invoke_reading_position());
         let was_lite = old
             .performance
             .lite(self.forced_lite, self.hardware.small());
+        if self.lite()
+            && let Some(t) = &self.job
+        {
+            t.entering_lite();
+        }
         if s.brain != old.brain || self.lite() != was_lite {
             self.abort_work();
             self.brain.stop();
@@ -165,11 +176,11 @@ impl App {
         if self.bounds.is_some() {
             self.place(false);
         }
-        if old.layout != s.layout && self.page == Page::Chat {
-            self.ui.invoke_bottom();
+        if let Some(position) = reading {
+            self.ui.invoke_restore_position(position);
         }
-        if old.performance != s.performance || old.motion != s.motion {
-            if !self.animate() {
+        if old.performance != s.performance || old.motion != s.motion || old.face != s.face {
+            if !self.orbi_motion() {
                 self.touring = None;
             } else if self.chat.tour.is_some() {
                 self.touring = Some(self.now + 4200);
@@ -189,15 +200,24 @@ impl App {
     pub(super) fn preference(&mut self, cmd: &str, n: i32) {
         let s = &mut self.chat.settings;
         let l = &mut s.layout;
-        match cmd{
-            "accent" if (0..=3).contains(&n)=>s.accent=n as usize,
-            "scale" if [85,100,115].contains(&n)=>l.scale=n as u16,
-            "dock"=>l.dock(l.x,!l.floating&&l.y<=0.5),
-            "monitor"=>{l.monitor=(l.monitor+1)%self.desktop.areas.len();l.dock(0.5,l.y>0.5);}
-            "format"=>l.format(n as usize),
-            "zoom"=>if n==0{l.zoom=100;}else{l.zoom_by(n.signum() as i16);},
+        match cmd {
+            "accent" if (0..=3).contains(&n) => s.accent = n as usize,
+            "scale" if [85, 100, 115].contains(&n) => l.scale = n as u16,
+            "dock" => l.dock(l.x, !l.floating && l.y <= 0.5),
+            "monitor" => {
+                l.monitor = (l.monitor + 1) % self.desktop.areas.len();
+                l.dock(0.5, l.y > 0.5);
+            }
+            "format" => l.format(n as usize),
+            "zoom" => {
+                if n == 0 {
+                    l.zoom = 100;
+                } else {
+                    l.zoom_by(n.signum() as i16);
+                }
+            }
             "hover" => s.hover = !s.hover,
-            "motion" if s.performance.lite(self.forced_lite,self.hardware.small())=>self.open_center(Section::Performance),
+            "motion" if s.performance.lite(self.forced_lite, self.hardware.small()) => self.open_center(Section::Performance),
             "motion" => s.motion = !s.motion,
             "face" => s.face = !s.face,
             "show-volume" => s.show_volume = !s.show_volume,
@@ -208,34 +228,75 @@ impl App {
                     self.toast("В Wayland часть полноэкранных окон недоступна.");
                 }
             }
-            "auto"=>{self.set_auto(!self.auto);}
-            "notifications" if s.notices=>s.notices=false,
-            "notifications"=>self.request_notices(),
-            "private" if !s.private=>s.private=true,
-            "private"=>self.ask(Pending::RevealNotices,"Показывать текст сообщений?",
-                "Новые уведомления могут содержать имена, коды и личные данные. Их смогут увидеть рядом с экраном и в записи монитора. Текст не будет сохранён.","Показывать"),
-            "view" if n==2 && s.city.is_none()=>{
-                self.weather.status="Укажи название города и нажми «Найти».".into();self.update_weather();
+            "auto" => {
+                self.set_auto(!self.auto);
             }
-            "view"=>s.view=match n{1=>View::Clock,2=>View::Weather,_=>View::Planet},
-            "forget"=>{
-                s.city=None;if s.view==View::Weather{s.view=View::Planet;}
-                if let Some(d)=self.desk(){d.set_query("".into());}
+            "notifications" if s.notices => s.notices = false,
+            "notifications" => self.request_notices(),
+            "private" if !s.private => s.private = true,
+            "private" => self.ask(Pending::RevealNotices, "Показывать текст сообщений?", "Новые уведомления могут содержать имена, коды и личные данные. Их смогут увидеть рядом с экраном и в записи монитора. Текст не будет сохранён.", "Показывать"),
+            "view" if n == 2 && s.city.is_none() => {
+                self.weather.status = "Укажи название города и нажми «Найти».".into();
+                self.update_weather();
             }
-            "set-city"=>if let Some(c)=self.weather.choices.get(n as usize).cloned(){
-                s.city=Some(c);s.view=View::Weather;
-                self.weather.reset();self.forecast();self.update_weather();
-                if let Some(d)=self.desk(){d.set_query("".into());}
+            "view" => {
+                s.view = match n {
+                    1 => View::Clock,
+                    2 => View::Weather,
+                    _ => View::Planet,
+                }
             }
-            "look"=>s.music.look=match n{1=>Look::Wave,2=>Look::Line,3=>Look::Normal,_=>Look::Circle},
-            "cover"=>s.music.cover=match n{1=>Cover::Vinyl,2=>Cover::Aylbi,_=>Cover::Art},
-            "duration"=>{s.music.show_track=n!=3;if (0..=2).contains(&n){s.music.intro=n as usize;}}
-            "music-quick"=>s.music.quick=n==0,
-            "dwell" if (0..=3).contains(&n)=>s.music.dwell=n as usize,
-            "hover-title"=>s.music.hover_title=n==0,
-            "paused"=>s.music.keep_paused=n==1,
-            "performance" if !self.forced_lite=>s.performance=match n{1=>Performance::Lite,2=>Performance::Full,_=>Performance::Auto},
-            _=>{}
+            "forget" => {
+                s.city = None;
+                if s.view == View::Weather {
+                    s.view = View::Planet;
+                }
+                if let Some(d) = self.desk() {
+                    d.set_query("".into());
+                }
+            }
+            "set-city" => {
+                if let Some(c) = self.weather.choices.get(n as usize).cloned() {
+                    self.weather.select(s, c);
+                    self.update_weather();
+                    if let Some(d) = self.desk() {
+                        d.set_query("".into());
+                    }
+                }
+            }
+            "look" => {
+                s.music.look = match n {
+                    1 => Look::Wave,
+                    2 => Look::Line,
+                    3 => Look::Normal,
+                    _ => Look::Circle,
+                }
+            }
+            "cover" => {
+                s.music.cover = match n {
+                    1 => Cover::Vinyl,
+                    2 => Cover::Aylbi,
+                    _ => Cover::Art,
+                }
+            }
+            "duration" => {
+                s.music.show_track = n != 3;
+                if (0..=2).contains(&n) {
+                    s.music.intro = n as usize;
+                }
+            }
+            "music-quick" => s.music.quick = n == 0,
+            "dwell" if (0..=3).contains(&n) => s.music.dwell = n as usize,
+            "hover-title" => s.music.hover_title = n == 0,
+            "paused" => s.music.keep_paused = n == 1,
+            "performance" if !self.forced_lite => {
+                s.performance = match n {
+                    1 => Performance::Lite,
+                    2 => Performance::Full,
+                    _ => Performance::Auto,
+                }
+            }
+            _ => {}
         }
     }
     pub(super) fn update_weather(&self) {
@@ -246,7 +307,7 @@ impl App {
         } else {
             dash.set_degrees("—".into());
             dash.set_weather(
-                if self.weather.pending() {
+                if self.weather.updating() {
                     "Обновляю…"
                 } else {
                     "Нет данных"
@@ -258,14 +319,18 @@ impl App {
             d.set_matches(strings(
                 self.weather.choices.iter().map(|c| c.name.as_str()),
             ));
-            d.set_weather_hint(self.weather.status.as_str().into());
-            d.set_fetching(self.weather.pending());
+            d.set_weather_hint(self.weather.hint().into());
+            d.set_fetching(self.weather.searching(weather::Search::Settings));
             self.host().set_prefs(self.preferences());
         }
     }
-    pub(super) fn search_city(&mut self, q: &str) {
-        if let Some((id, q)) = self.weather.search(q) {
+    pub(super) fn search_city(&mut self, q: &str, source: weather::Search) {
+        if let Some((id, q)) = self.weather.search(q, source) {
             self.worker(move || Worker::Cities(id, weather::find(&q)));
+            if source == weather::Search::Chat {
+                self.status = self.weather.status.clone();
+                self.sync_chat();
+            }
         }
         self.update_weather();
     }
@@ -280,11 +345,9 @@ impl App {
     }
     fn request_notices(&mut self) {
         if notices::installed() {
-            self.ask(Pending::Notices,"Показывать новые уведомления?",
-                "Разреши расширению GNOME передавать уведомления приложению Atleyra до отключения в настройках. Включи расширение в программе «Расширения». История не читается. По умолчанию текст скрыт.","Включить");
+            self.ask(Pending::Notices, "Показывать новые уведомления?", "Разреши расширению GNOME передавать уведомления приложению Atleyra до отключения в настройках. Включи расширение в программе «Расширения». История не читается. По умолчанию текст скрыт.", "Включить");
         } else {
-            self.ask(Pending::Extension,"Установить расширение для GNOME 46?",
-                "Atleyra скопирует расширение уведомлений в твой профиль GNOME. После нового входа включи его в программе «Расширения», затем вернись сюда и разреши приём. Текст скрыт по умолчанию.","Установить");
+            self.ask(Pending::Extension, "Установить расширение для GNOME 46?", "Atleyra скопирует расширение уведомлений в твой профиль GNOME. После нового входа включи его в программе «Расширения», затем вернись сюда и разреши приём. Текст скрыт по умолчанию.", "Установить");
         }
     }
 }

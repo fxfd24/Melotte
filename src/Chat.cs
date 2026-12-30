@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Automation;
 using System.Windows.Threading;
 using System.Threading;
@@ -21,6 +22,20 @@ namespace Orbit {
         Button actionToggle,sendChat,historyButton,createChat,chatWidgets,chatOptions,chatPin;
         Canvas chatHead,chatFace,modelFace;
         Button heroButton;
+        Image welcomeSky,reviewSky;
+        // A single, static illustration shares one decoded frame across both panels.
+        // The only animated face in the open panel is the one in its header.
+        static readonly Lazy<BitmapSource> skyArt = new Lazy<BitmapSource>(delegate {
+            using(var stream=Embedded.Open("ChatSky")) {
+                var image=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+                image.Freeze();return image;
+            }
+        });
+        static Image Sky(Canvas parent,double top) {
+            var art=new Image {Source=skyArt.Value,Width=360,Height=112,IsHitTestVisible=false};
+            RenderOptions.SetBitmapScalingMode(art,BitmapScalingMode.HighQuality);
+            return UI.Put(parent,art,0,top);
+        }
         TextBlock welcomeTitle;
         FrameworkElement modelChevron;
         readonly List<Button> tips=new List<Button>();
@@ -48,7 +63,7 @@ namespace Orbit {
             if(microphone!=null) microphone.ToolTip=voiceKey?"Голос · Ctrl + Alt + Пробел":"Голос. Сочетание Ctrl + Alt + Пробел уже занято";
         }
         void BuildChat() {
-            historyOpen=false;menuShown=false;historyLayout.Clear();tips.Clear();
+            historyOpen=false;menuShown=false;historyLayout.Clear();
             var head=chatHead=UI.Box(commandPage,0,10,360,46);
             head.Background=UI.Clear;DragHandle(head,false);
             chatFold=UI.Symbol(head,324,3,39,prefs.Bottom?"down":"up","Свернуть  ·  Esc",ClosePanel,UI.Grey);
@@ -65,13 +80,11 @@ namespace Orbit {
             PlanetHandle(chatFace,"Вернуться к сообщению");
             chatArea=UI.Box(commandPage,0,63,360,365);
             welcome=UI.Box(chatArea,0,0,360,365);
-            planet=UI.Put(welcome,new Orbi(),0,-6);
-            heroButton=UI.Button(welcome,100,2,160,103,"","Айлби. Познакомиться с функциями",delegate{StartTour(false);});
-            welcomeTitle=UI.Text(welcome,"Привет! Я Айлби",0,108,360,25.5,UI.White,true,TextAlignment.Center);
+            welcomeSky=Sky(welcome,0);
+            heroButton=UI.Button(welcome,100,2,160,103,"","Показать обзор возможностей Айлби",delegate{StartTour(false);});
+            welcomeTitle=UI.Text(welcome,"Чем помочь?",0,108,360,25.5,UI.White,true,TextAlignment.Center);
             heroNote=UI.Text(welcome,"",0,147,360,14.5,sideInk,false,TextAlignment.Center);
-            HintRow(186,"spark","Настрой всё под меня",Accent,delegate{Request("Настрой всё под меня");});
-            HintRow(243,"cube","Хочу сделать 3D-модель",guideInk,delegate{Request("Хочу сделать 3D-модель");});
-            HintRow(300,"pulse","Почему компьютер тормозит?",Artwork.Ink("#89E9C0"),delegate{Request("Почему компьютер тормозит?");});
+            BuildHints();
             conversation=new StackPanel {Width=352,HorizontalAlignment=HorizontalAlignment.Center};
             transcript=UI.Put(chatArea,new ScrollViewer {Width=360,Height=364,VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,
                 HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,CanContentScroll=false,Content=conversation,
@@ -98,10 +111,14 @@ namespace Orbit {
             phraseBox.TextChanged+=delegate {
                 UI.Show(placeholder,phraseBox.Text.Length==0);
                 ChatBook.Current.Draft=phraseBox.Text;
+                HoldHints();
                 if(touring && phraseBox.Text.Length>0) EndTour();
             };
             phraseBox.PreviewKeyDown+=delegate(object s,KeyEventArgs e) {
-                if(e.Key==Key.Return && (Keyboard.Modifiers&ModifierKeys.Shift)==0) {e.Handled=true;SendChat();}
+                if(e.Key==Key.Return && (Keyboard.Modifiers&ModifierKeys.Shift)==0) {
+                    e.Handled=true;
+                    if(FreshReturn(e.IsRepeat,Keyboard.Modifiers,IsActive,phraseBox.IsEnabled)) SendChat();
+                }
                 else if(e.Key==Key.PageUp || e.Key==Key.PageDown) {
                     if(e.Key==Key.PageUp) transcript.PageUp();else transcript.PageDown();e.Handled=true;
                 }
@@ -127,14 +144,6 @@ namespace Orbit {
             LayoutChat();
             ChatPaint();
         }
-        void HintRow(double y,string icon,string label,Brush colour,Action act) {
-            var c=UI.Box(null,0,0,360,50);
-            c.IsHitTestVisible=false;
-            UI.Put(c,UI.Icon(icon,21,colour),14,14);
-            UI.Text(c,label,48,13,270,15.2,UI.White,true);
-            UI.Put(c,UI.Icon("arrow",17,UI.Grey),326,16);
-            tips.Add(UI.Button(welcome,0,y,360,50,c,label,act,cardGlass,16));
-        }
         double hintUntil;
         void UpdateChatNote() {
             bool tiny=topNote.Width<89;
@@ -152,6 +161,7 @@ namespace Orbit {
             UpdateChatNote();
             placeholder.Text=recording?"Говори…":actionMode?"Что сделать на компьютере?":Model.Neural(BrainKey)?"Напиши Айлби…":"Спроси или попроси настроить…";
             UpdateActionLabel();
+            ShowHints();
             actionToggle.Background=actionMode?Artwork.Ink("#40365F"):UI.Soft;
             actionToggle.Foreground=actionMode?guideInk:UI.White;
             UI.Name(actionToggle,actionMode?"Действия включены. Вернуться в чат":"Действия. Дать поручение на ПК");
@@ -249,9 +259,14 @@ namespace Orbit {
         }
         void StartDialogue(Dialogue d) {
             CloseChatMenu(false);EndTour();ClearChoices();
-            ChatBook.Current=d;actionMode=false;
+            ChatBook.SwitchTo(d);actionMode=false;
+            phraseBox.IsUndoEnabled=false;
             phraseBox.Text=d.Draft;
-            ShowHistory(false);ChatPaint();phraseBox.Focus();
+            phraseBox.IsUndoEnabled=true;
+            phraseBox.CaretIndex=phraseBox.Text.Length;
+            ShowHistory(false);ChatPaint();
+            if(d.Messages.Count==0 && phraseBox.Text.Length==0) RefreshHints();
+            phraseBox.Focus();
         }
         void ShowHistory(bool show) {
             if(history==null) return;
@@ -260,9 +275,9 @@ namespace Orbit {
             if(show) {
                 UI.Text(history,"История",3,4,192,20,UI.White,true);
                 var back=UI.Button(history,244,0,112,35,"В чат","Вернуться к чату",delegate{ShowHistory(false);},UI.Soft);back.Foreground=Accent;
-                var note=UI.Text(history,prefs.SaveChats?"Сохранено в этом профиле Windows":"До выхода из Atleyra   ·   только на этом ПК",3,43,352,13.5,sideInk);
+                var note=UI.Text(history,prefs.SaveChats?"Чаты на ПК   ·   черновики до выхода":"До выхода из Atleyra   ·   только на этом ПК",3,43,352,13.5,sideInk);
                 var list=new StackPanel {Width=348};
-                foreach(var d in ChatBook.Items) {
+                foreach(var d in ChatBook.History) {
                     var row=UI.Box(null,0,0,348,54);list.Children.Add(row);
                     var open=UI.Button(row,0,0,302,48,new TextBlock {Text=d.Title,Width=273,FontSize=14,Foreground=UI.White,TextTrimming=TextTrimming.CharacterEllipsis},d.Title,delegate{StartDialogue(d);},
                         d==ChatBook.Current?Artwork.Ink("#30294A"):UI.Well,14);
@@ -270,7 +285,7 @@ namespace Orbit {
                         if(!AskUser("Удалить выбранный разговор с этого компьютера?","Удалить чат?"))return;
                         bool current=d==ChatBook.Current;
                         ChatBook.Forget(d);
-                        if(current) {ClearChoices();phraseBox.Clear();}
+                        if(current) StartDialogue(ChatBook.Current);
                         ChatPaint();ShowHistory(true);SaveDialogues();
                     },UI.Grey,UI.Well,16);
                     historyLayout.Add(delegate(double w){
@@ -297,17 +312,29 @@ namespace Orbit {
             ChatStatus(null);AnimateAgent();
             if(!show && expanded && page==Page.Agent) phraseBox.Focus();
         }
-        void ToggleChatStorage() {
-            if(prefs.SaveChats || ChatBook.Broken) {
-                if(!AskUser("Удалить сохранённые чаты из профиля? Открытые чаты останутся в памяти до выхода.","Отключить сохранение?")) return;
-                if(!ChatBook.EraseSaved()){AssistantStatus("Не удалось удалить файл истории.");return;}
-                prefs.SaveChats=false;
-            } else {
-                if(!AskUser("Сохранить текущие и следующие чаты на этом ПК под защитой учётной записи Windows? В истории до 24 разговоров, в каждом до 80 сообщений.","Сохранять историю?")) return;
-                if(!ChatBook.Save()){ShowHistory(false);AssistantStatus("Проверь место на диске и доступ к папке OrbitIsland.");return;}
-                prefs.SaveChats=true;
+        string StorageQuestion {
+            get {
+                return prefs.SaveChats || ChatBook.Broken?
+                    "Переписка на диске будет удалена. Открытые чаты останутся до выхода из Атлейры.":
+                    "Сохранить текущие и следующие чаты в профиле Windows? До 24 разговоров по 80 сообщений. Черновики остаются в памяти до выхода.";
             }
-            Save();ShowHistory(historyOpen);
+        }
+        // Both entry points require their own explicit decision. Opening the
+        // settings card or looking at a conversation never implies consent.
+        string ApplyChatStorage(bool erase) {
+            if(prefs.ReadFailed) return "Нет доступа к настройкам. Сохранение чатов отключено.";
+            if(erase) {
+                if(!ChatBook.EraseSaved()) return "Не удалось удалить файл истории.";
+            } else if(!ChatBook.Save()) return "Проверь место на диске и доступ к папке OrbitIsland.";
+            prefs.SaveChats=!erase;
+            Save();return null;
+        }
+        void ToggleChatStorage() {
+            bool erase=prefs.SaveChats || ChatBook.Broken;
+            if(!prefs.ReadFailed && !AskUser(StorageQuestion,erase?"Отключить сохранение?":"Сохранять историю?")) return;
+            var problem=ApplyChatStorage(erase);
+            if(problem!=null) {ShowHistory(false);AssistantStatus(problem);return;}
+            ShowHistory(historyOpen);
         }
     }
 }

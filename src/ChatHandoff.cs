@@ -23,6 +23,11 @@ namespace Orbit {
             if(handoff==null) return;
             handoff=null;ChatPaint(false);
         }
+        bool MayPrepareTask(string prompt) {
+            if(phraseBox.Text.Length==0 || phraseBox.Text.Trim()==prompt) return true;
+            AssistantStatus("В поле уже есть текст. Освободи его перед переносом вопроса.");
+            phraseBox.Focus();return false;
+        }
         void PaintHandoff() {
             if(handoff==null || !Model.Neural(BrainKey) || actionMode) return;
             string prompt=handoff;
@@ -33,10 +38,7 @@ namespace Orbit {
             var link=UI.Button(row,0,0,237,37,"Перенести в «Действия»   ↗","Подставить свой вопрос в «Действия» для проверки",delegate {
                 if(handoff!=prompt || turn!=request || thread!=ChatBook.Current || model!=BrainKey ||
                     chatGeneration!=null || ai!=null || speech.Busy || historyOpen || !IsChat || actionMode) return;
-                if(phraseBox.Text.Length>0 && phraseBox.Text!=prompt) {
-                    AssistantStatus("В поле уже есть текст. Сохрани его перед переносом вопроса.");
-                    phraseBox.Focus();return;
-                }
+                if(!MayPrepareTask(prompt)) return;
                 DismissHandoff();PrepareTask(prompt);
             },UI.Clear,10);
             link.HorizontalAlignment=HorizontalAlignment.Left;

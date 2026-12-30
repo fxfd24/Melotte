@@ -103,14 +103,14 @@ namespace Orbit {
             }
         }
 
-        bool Guide(string input,string clean) {
+        bool Guide(string input,string clean,bool keepDraft=false) {
             // The chosen language model owns ordinary chat. Mini may suggest
             // a guide only in command-only mode, and can never infer a tour.
             bool neural=Model.Neural(BrainKey);
             var topic=GuideTopic(input,clean);
             if(topic=="" && !neural) topic=MiniGuide(input,clean);
             if(topic=="" || neural && !RelevantToOrbit(topic,clean)) return false;
-            Ask(input);
+            Ask(input,keepDraft);
             switch(topic) {
                 case "hi":
                     Say("Привет! Я Айлби. Могу настроить островок, проверить нагрузку на ПК и подсказать модель для разговоров. С чего начнём?",

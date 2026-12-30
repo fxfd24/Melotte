@@ -87,9 +87,17 @@ namespace Orbit {
             return scene.Controls.Count(c=>c.Record && Same(c.Name,Recipient))<=1 &&
                 (selected.Length==0 || selected.Length==1 && Same(selected[0].Name,Recipient));
         }
+        // Use the accessible field name, not a chat excerpt or the surrounding window.
+        // Match an entire caption, in particular never turn "Search messages" into a composer.
+        static readonly Regex composerLabel=new Regex(
+            @"\A(?:(?:(?:введите|ввести|напишите|написать|набрать)(?: новое)? )?сообщение|"+
+            @"(?:текст|поле ввода|поле для ввода) сообщения|(?:write|type|enter|compose) (?:a |your |a new )?message(?: here)?|"+
+            @"(?:new )?message(?: input| field| editor)?)[.… ]*\z",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
+        public static bool MessageLabel(string title) {
+            return !String.IsNullOrEmpty(title) && title.Length<=100 && composerLabel.IsMatch(title.Trim());
+        }
         public static bool Composer(ControlView item) {
-            return item.Edit && item.Enabled && !item.Search && !item.Visual &&
-                Regex.IsMatch((item.Name??"").Trim(),@"\A(?:(?:введите|напишите|текст) )?сообщени[ея][.… ]*\z|\A(?:(?:write|type|enter)(?: a)? )?message[.… ]*\z",RegexOptions.IgnoreCase);
+            return item!=null && item.Edit && item.Enabled && !item.Search && !item.Visual && MessageLabel(item.Name);
         }
         public static bool SubmitButton(ControlView item) {
             return item!=null && item.Enabled && !item.Visual && item.Clickable && !item.Record &&
@@ -99,7 +107,7 @@ namespace Orbit {
 
     // Only the approval UI creates a permit. Keep it in one Flight and bind it
     // to the same executable instance and window. Never persist or transfer it.
-    sealed class WindowPermit {
+    sealed partial class WindowPermit {
         readonly DeskApp app;
         readonly IntPtr handle;
         readonly uint pid;
@@ -109,6 +117,8 @@ namespace Orbit {
         readonly bool automatic;
         public string DraftKey {get;private set;}
         public string DraftTitle {get;private set;}
+        string editorName,editorKind;
+        bool editorDocument;
         public string Draft {get;private set;}
         public bool Submitted {get;private set;}
         public bool HasDraft {get{return !String.IsNullOrEmpty(DraftKey);}}
@@ -133,37 +143,47 @@ namespace Orbit {
                 return Text.Named(item.Name) && UniqueRow(scene,item) && (!item.Selected || item.Activates) &&
                     (!item.Activates || Text.Recipient.Length>0 ||
                      Regex.IsMatch(Text.Instruction,@"\b(открой|открыть|перейди|выбери|open|select)\b",RegexOptions.IgnoreCase));
-            if(step.Op!=Operation.Type || !item.Edit || !String.IsNullOrEmpty(item.Value)) return false;
-            if(item.Search) return Text.Named(step.Argument) && (step.Argument.IndexOf(' ')<0 ||
+            if(step.Op!=Operation.Type || !item.Edit || item.Value!="") return false;
+            if(item.Search) return (!Text.ExactDraft || !scene.Truncated && scene.Controls.Count(c=>c.Search && c.Enabled)==1)
+                && Text.Named(step.Argument) && (step.Argument.IndexOf(' ')<0 ||
                 Text.Recipient.Length>0 || Regex.IsMatch(step.Argument,@"\A\p{Lu}[\p{L}\d-]*(?: \p{Lu}[\p{L}\d-]*){1,3}\z"));
-            return Text.ExactDraft && !scene.Truncated && Text.AtDestination(scene) &&
-                TaskText.Composer(item) && scene.Controls.Count(TaskText.Composer)==1 &&
-                step.Argument==Text.Payload && !String.IsNullOrEmpty(item.Key);
+            return TaskText.Composer(item) && item==EmptyComposer(scene) && step.Argument==Text.Payload;
         }
         public void Record(DeskAction step) {
             if(step.Op==Operation.Type && !step.Item.Search) {
                 DraftKey=step.Item.Key;Draft=step.Argument;DraftTitle=step.View.Title;
+                editorName=step.Item.Name;editorKind=step.Item.Kind;editorDocument=step.Item.Document;
             }
             if(Submission(step)) Submitted=true;
         }
-        public ControlView CheckedDraft(Scene scene) {
-            if(!HasDraft || !Bound(scene,Text.Request) || scene.Title!=DraftTitle ||
+        bool SameEditor(ControlView item) {
+            return item.Key==DraftKey && item.Enabled && item.Edit && !item.Search && !item.Visual &&
+                item.Name==editorName && item.Kind==editorKind && item.Document==editorDocument &&
+                (!Text.ExactDraft || !String.IsNullOrEmpty(editorName) || item.Focused);
+        }
+        ControlView RecordedEditor(Scene scene) {
+            if(!HasDraft || !Bound(scene,Text.Request) || scene.Truncated || scene.Title!=DraftTitle ||
                 (Text.Recipient.Length>0 && !Text.AtDestination(scene))) return null;
-            var matching=scene.Controls.Where(i=>i.Key==DraftKey && i.Enabled && i.Edit && !i.Search && !i.Visual).ToArray();
-            return matching.Length==1 && matching[0].Value==Draft?matching[0]:null;
+            var matching=scene.Controls.Where(i=>i.Key==DraftKey).ToArray();
+            if(matching.Length!=1 || !SameEditor(matching[0])) return null;
+            if(Text.ExactDraft && UniqueComposer(scene)!=matching[0]) return null;
+            return matching[0];
+        }
+        public ControlView CheckedDraft(Scene scene) {
+            var field=Submitted?null:RecordedEditor(scene);
+            return field!=null && field.Value==Draft?field:null;
         }
         public bool DraftCleared(Scene scene) {
-            if(!Submitted || !HasDraft || !Bound(scene,Text.Request) || scene.Truncated || scene.Title!=DraftTitle ||
-                (Text.Recipient.Length>0 && !Text.AtDestination(scene))) return false;
-            var edits=scene.Controls.Where(c=>c.Key==DraftKey && c.Edit && c.Enabled && !c.Search && !c.Visual).ToArray();
-            return edits.Length==1 && edits[0].Value=="";
+            var field=Submitted?RecordedEditor(scene):null;
+            return field!=null && field.Value=="";
         }
         public bool Submission(DeskAction step) {
             return step.Op==Operation.Enter && !step.Item.Search && (TaskText.Composer(step.Item) ||
                 Text.Send && HasDraft && step.Item.Key==DraftKey) || step.Op==Operation.Click && TaskText.SubmitButton(step.Item);
         }
         public void CheckStep(DeskAction step,string goal) {
-            if(!Bound(step.View,goal) || Submitted)
+            if(step==null || step.Item==null || !Bound(step.View,goal) || Submitted ||
+                !step.Item.Enabled || !step.View.Controls.Contains(step.Item))
                 throw new InvalidDataException("Изменились задача или окно. Начни заново.");
             if(Submission(step) && (!Text.Send || Text.Negated || !HasDraft || CheckedDraft(step.View)==null))
                 throw new InvalidDataException("Проверь задачу и содержимое поля. Отправка остановлена.");
@@ -172,10 +192,11 @@ namespace Orbit {
                 step.Op==Operation.Click && !Submission(step) &&
                 (!step.Item.Record || !TaskText.Same(step.Item.Name,Text.Recipient)))
                 throw new InvalidDataException("Проверь адресата и задачу. Действие остановлено.");
-            if(step.Op==Operation.Type && step.Item.Search && !TaskText.Same(step.Argument,Text.Recipient))
+            if(step.Op==Operation.Type && step.Item.Search &&
+                (step.Item.Value!="" || step.Item.Visual || !TaskText.Same(step.Argument,Text.Recipient)))
                 throw new InvalidDataException("Имя для поиска не совпало с задачей.");
             if(step.Op==Operation.Type && !step.Item.Search &&
-                (!Text.AtDestination(step.View) || step.Argument!=Text.Payload || HasDraft || !TaskText.Composer(step.Item)))
+                (step.Item!=EmptyComposer(step.View) || step.Argument!=Text.Payload))
                 throw new InvalidDataException("Не могу подтвердить адресата или текст. Ввод остановлен.");
             if(Submission(step)) {
                 var draft=CheckedDraft(step.View);

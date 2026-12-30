@@ -91,7 +91,11 @@ namespace Orbit {
                 host.SelectBrain(key);
                 host.modelStatus="Выбрано   ·   "+Model.Display(key);
                 RefreshModels();
-                if(!host.checking && IsVisible) {Hide();host.OpenAssistant(false);host.AssistantStatus(host.modelStatus);}
+                if(host.center==this && host.InSettings) {
+                    if(trail.Count==0 && host.settingsOrigin==Orbit.Page.Agent && !host.returnCompact) {
+                        host.SettingsChat();host.AssistantStatus(host.modelStatus);
+                    } else Header();
+                }
             }
             async void Connect() {
                 if(probing) return;

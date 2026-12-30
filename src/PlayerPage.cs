@@ -84,72 +84,48 @@ namespace Orbit {
                 host.Rebuild();
                 Page(Section.Player,false);
             }
-            void MusicStyle(int id) {
-                bool on=host.prefs.MusicLook==id;
-                var c=UI.Box(null,0,0,154,124);
-                c.IsHitTestVisible=false;
-                var backdrop=UI.Panel(c,0,0,154,124,17,on?Artwork.Ink("#153039"):card);
-                backdrop.BorderBrush=on?cyan:line;backdrop.BorderThickness=new Thickness(on?1.5:1);
-                var art=host.CoverDemo;
-                if(id==0) {
-                    var circle=UI.Panel(c,50,24,54,54,27,UI.Dark);
-                    circle.BorderBrush=cyan;circle.BorderThickness=new Thickness(1.7);
-                    MusicFace(UI.Box(c,55,29,44,44),host.prefs.CoverStyle,art,cyan,Model.Neural(host.BrainKey));
-                } else if(id==1) {
-                    UI.Panel(c,9,26,136,48,24,UI.Dark);
-                    UI.Picture(c,art,14,32,36,14);
-                    UI.Put(c,new Meter(cyan),57,39);
-                } else if(id==2) {
-                    UI.Panel(c,9,29,136,42,21,UI.Dark);
-                    UI.Picture(c,art,14,34,32,12);
-                    UI.Text(c,"Полюс",50,33,54,13.4,UI.White,true);
-                    UI.Text(c,"Пример",50,50,54,11.8,UI.Grey);
-                } else {
-                    var mini=UI.Put(c,new Orbi(true),47,27);
-                    mini.Set(false,Orbi.Mood.Ready,false);
-                }
-                if(id==1 || id==2) {
-                    var mini=UI.Put(c,new Orbi(true),id==1?89:101,id==1?31:35);
-                    double scale=id==1?.86:.67;
-                    mini.RenderTransform=new ScaleTransform(scale,scale);
-                    mini.Set(Model.Neural(host.BrainKey),Orbi.Mood.Ready,false);
-                }
-                if(on) UI.Put(c,UI.Icon("check",16,cyan),128,8);
-                UI.Text(c,MusicLooks[id],2,88,150,15.2,on?cyan:UI.White,true,TextAlignment.Center);
-                UI.Button(body,id*162,35,154,124,c,MusicLooks[id]+(on?" · выбран":""),delegate {MusicSetting(delegate{host.prefs.MusicLook=id;});},UI.Clear,17);
+            void MusicChoice(double y,string label,string[] labels,int at,Action<int> change,bool enabled=true) {
+                UI.Text(body,label,6,y+9,128,14,enabled?UI.White:UI.Grey,true);
+                Segment(body,132,y,228,label,labels,at,delegate(int n) {MusicSetting(delegate{change(n);});},enabled);
             }
-            void MusicOption(Canvas c,double y,string label,string[] values,int chosen,Action<int> change,bool enabled=true) {
-                UI.Text(c,label,16,y+7,213,14.4,enabled?UI.White:UI.Grey,true);
-                for(int i=0;i<values.Length;i++) {
-                    int n=i;
-                    double w=388.0/values.Length;
-                    var b=Btn(c,238+w*i,y,w-6,values[i],delegate{MusicSetting(delegate{change(n);});},false,chosen==i?cyan:UI.Grey,36);
-                    b.Background=chosen==i?Artwork.Ink("#23434E"):bg;
-                    b.IsEnabled=enabled;b.FontSize=13.4;
-                    UI.Name(b,label+" · "+values[i]+(chosen==i?" · выбрано":""));
+            void MusicSample() {
+                PreviewBackground();
+                var p=host.prefs;
+                if(p.MusicLook==3) {CompactSample();return;}
+                if(p.MusicLook==0) {
+                    var circle=UI.Panel(body,151,12,58,58,29,UI.Dark);
+                    circle.BorderBrush=cyan;circle.BorderThickness=new Thickness(1.7);
+                    if(p.CoverStyle==2) PlaceAvatar(body,153,18);
+                    else MusicFace(UI.Box(body,158,19,44,44),p.CoverStyle,host.CoverDemo,cyan,false);
+                    return;
                 }
+                bool lineStyle=p.MusicLook==2;
+                double w=lineStyle?276:148;
+                var strip=UI.Box(body,(360-w)*.5,15,w,52);
+                UI.Panel(strip,0,0,w,52,26,UI.Dark);
+                UI.Picture(strip,host.CoverDemo,6,6,40,16);
+                if(lineStyle) {
+                    UI.Text(strip,"Полюс",57,4,125,15,UI.White,true);
+                    UI.Text(strip,"Пример трека",57,25,125,13,UI.Grey);
+                }
+                UI.Put(strip,new Meter(cyan),w-92,15);
+                PlaceAvatar(strip,w-61,3);
             }
             void PlayerPage() {
                 var p=host.prefs;
-                Heading("Музыка","Выбери вид островка во время музыки. Пример вверху меняется вместе с настройками.");
-                for(int i=0;i<4;i++) MusicStyle(i);
-                var settings=Card(body,172,285);
-                MusicOption(settings,12,"Внутри круга",CoverNames,p.CoverStyle,
-                    v=>{p.MusicLook=0;p.CoverStyle=v;},p.MusicLook==0);
-                MusicOption(settings,57,"Название в начале",new[]{"2 с","4 с","6 с","Выкл."},p.ShowTrack?p.TrackIntro:3,
+                Heading("Музыка",null);
+                MusicSample();
+                Segment(body,0,94,360,"Во время воспроизведения",new[]{"Круг","Волна","Строка","Обычный"},p.MusicLook,
+                    delegate(int v){MusicSetting(delegate {p.MusicLook=v;});},true,true);
+                MusicChoice(153,"Внутри круга",CoverNames,p.CoverStyle,v=>p.CoverStyle=v,p.MusicLook==0);
+                MusicChoice(205,"Новый трек",new[]{"2 с","4 с","6 с","Выкл."},p.ShowTrack?p.TrackIntro:3,
                     delegate(int v){p.ShowTrack=v!=3;if(p.ShowTrack) p.TrackIntro=v;},p.MusicLook!=2);
-                MusicOption(settings,102,"Кнопки при наведении",new[]{"Показывать","Скрыть"},p.QuickMusic?0:1,v=>p.QuickMusic=v==0);
-                MusicOption(settings,147,"Раскрыть плеер",DwellNames,p.PlayerDwell,v=>p.PlayerDwell=v,p.QuickMusic);
-                MusicOption(settings,192,"Название при наведении",new[]{"Показывать","Скрыть"},p.MusicLook==2 || p.HoverTitle?0:1,
+                MusicChoice(257,"На паузе",new[]{"Обычный вид","Плеер"},p.KeepPaused?1:0,v=>p.KeepPaused=v==1,p.MusicLook!=3);
+                UI.Text(body,"При наведении",6,318,348,13,UI.Grey,true);
+                MusicChoice(350,"Кнопки плеера",new[]{"Показывать","Скрыть"},p.QuickMusic?0:1,v=>p.QuickMusic=v==0);
+                MusicChoice(402,"Название",new[]{"Показывать","Скрыть"},p.MusicLook==2 || p.HoverTitle?0:1,
                     v=>p.HoverTitle=v==0,p.QuickMusic && p.MusicLook!=2);
-                MusicOption(settings,237,"На паузе",new[]{"Обычный вид","Оставить плеер"},p.KeepPaused?1:0,v=>p.KeepPaused=v==1,p.MusicLook!=3);
-                var help=Card(body,469,87);
-                UI.Put(help,UI.Icon("pointer",22,cyan),18,17);
-                Paragraph(help,53,13,570,68,!p.QuickMusic?
-                    "Компактное управление выключено. Щелчок по Айлби откроет чат. Плеер доступен через «Виджеты».":
-                    "Наведи мышь для паузы и смены трека. "+(p.PlayerDwell==3?
-                    "Нажми на обложку для полного плеера.":"Задержись над обложкой на "+DwellNames[p.PlayerDwell]+" для полного плеера.")+
-                    " Щелчок по планете откроет чат.",14.6);
+                MusicChoice(454,"Открыть плеер",DwellNames,p.PlayerDwell,v=>p.PlayerDwell=v,p.QuickMusic);
             }
         }
     }

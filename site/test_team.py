@@ -55,6 +55,7 @@ class AuthorTest(unittest.TestCase):
         for version in ("1.0.0", "2.2.1", "smart-mode"):
             self.assertIn(f"{old}blog/{version}/", seen)
         self.assertIn(f"{new}blog/2.3.0/", seen)
+        self.assertIn(f"{new}blog/{VERSION}/", seen)
         for path in OUT.rglob("index.html"):
             for url in Document(path).links:
                 if "/releases/latest/download/" in url:

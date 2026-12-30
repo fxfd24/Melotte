@@ -15,9 +15,9 @@ namespace Orbit {
         static BitmapSource RenderCenter(Center view,Section section,int scale) {
             view.Page(section,false);
             var visual=view.shell;
-            var size=new Size(890,656);
+            var size=new Size(visual.Width,visual.Height);
             visual.Measure(size);visual.Arrange(new Rect(size));visual.UpdateLayout();
-            var img=new RenderTargetBitmap(890*scale,656*scale,96*scale,96*scale,PixelFormats.Pbgra32);
+            var img=new RenderTargetBitmap((int)visual.Width*scale,(int)visual.Height*scale,96*scale,96*scale,PixelFormats.Pbgra32);
             img.Render(visual);img.Freeze();return img;
         }
         void CheckRelease() {
@@ -69,7 +69,7 @@ namespace Orbit {
             var app=new DeskApp {Name="Практикум",Window=new IntPtr(22),Pid=61,Started=4};
             const string goal="Открой карточку Романа и введи «Готово»";
             var list=new Scene {App=app,Title=app.Name};
-            var search=new ControlView{Key="1",Kind="Поле",Edit=true,Enabled=true,Name="Поиск"};
+            var search=new ControlView{Key="1",Kind="Поле",Edit=true,Enabled=true,Name="Поиск",Value=""};
             var row=new ControlView{Key="2",Kind="Список",DataRow=true,Enabled=true,Clickable=true,Selectable=true,Name="Елена"};
             list.Controls.Add(search);list.Controls.Add(row);
             Func<string,AgentPlan> plan=text=>new AgentPlan(text,new string[0],new[]{app},list);
@@ -81,6 +81,9 @@ namespace Orbit {
             Assert(first.Decode(enter.Id+"\nЕлена")==null && first.Decode(enter.Id+"\nРоман")!=null,"Search the requested name only");
             var permit=new WindowPermit(app,goal,false);
             Assert(enter.Review(goal) && !enter.Review(goal,permit) && enter.Review("Найди карточку Романовского",permit),"No automatic search by a fragment of another name");
+            search.Value=null;
+            Assert(enter.Review(goal,permit),"An unavailable search value cannot grant automatic typing");
+            search.Value="";
             Assert(first.Decode(enter.Id+"\nкарточку Романа").Review(goal,permit),"Review longer search phrases before exposing text");
             var spoken=plan("открой карточку льва");
             var field=spoken.Options.Single(a=>a.Op==Operation.Type);
@@ -162,7 +165,7 @@ namespace Orbit {
             foreach(Section section in Enum.GetValues(typeof(Section))) {
                 var bmp=RenderCenter(view,section,1);
                 var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
-                using(var output=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,section.ToString()+".png"))) png.Save(output);
+                using(var output=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"raw-"+section.ToString()+".png"))) png.Save(output);
             }
             view.CheckNews();
             view.Close();

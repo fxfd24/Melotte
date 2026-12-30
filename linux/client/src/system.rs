@@ -205,7 +205,12 @@ impl Stats {
         } else {
             0
         };
-        self.ram = format!("{} из {}", gb(total - free), gb(total));
+        self.ram = if total > 0. {
+            let used = gb(total - free);
+            format!("{} / {}", used.trim_end_matches(" ГБ"), gb(total))
+        } else {
+            "—".into()
+        };
         if let Ok(data) = fs::read_to_string("/proc/uptime")
             && let Some(s) = data.split('.').next().and_then(|v| v.parse::<u64>().ok())
         {

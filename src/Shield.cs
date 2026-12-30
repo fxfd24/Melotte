@@ -118,7 +118,7 @@ namespace Orbit {
         async void CaptureNext(object sender,EventArgs ignored) {
             var s=shield;
             if(s==null || s.Paused || checking) return;
-            if(s.Output==null && (center==null || !center.IsVisible || center.WindowState==WindowState.Minimized)) {StopShield();return;}
+            if(s.Output==null && (center==null || !center.IsVisible)) {StopShield();return;}
             if(!s.Source.Valid()) {CoverShield(true);return;}
             if(s.Frame!=null && Now-s.Acquired>=2) {
                 AdvanceShield(s,"Кадр задержался. Изображение скрыто до следующей проверки.");

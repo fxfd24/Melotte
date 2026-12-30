@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-70 -50 140 100" width="140" height="100">
+  <defs>
+    <radialGradient id="sphere" cx=".29" cy=".13" r=".82">
+      <stop stop-color="#ffffff"/><stop offset=".2" stop-color="#d6caff"/>
+      <stop offset=".4" stop-color="#a18dff"/><stop offset=".6" stop-color="#5c5eef"/>
+      <stop offset=".8" stop-color="#4339b2"/><stop offset="1" stop-color="#15143c"/>
+    </radialGradient>
+  </defs>
+  <circle r="42.5" fill="url(#sphere)" stroke="#b3daff"/>
+</svg>

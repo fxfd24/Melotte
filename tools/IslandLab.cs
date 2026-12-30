@@ -84,6 +84,33 @@ namespace Orbit {
                 workPlanet.Departure==0 && WindowFromPoint(spot)!=IntPtr.Zero,"Stop detaches an in-flight pointer");
             Console.WriteLine("OK: five click-through surfaces, Stop reachable under pointer, immediate cancellation");
         }
+        void SettingsLab() {
+            var owner=PresentationSource.FromVisual(this) as HwndSource;
+            Assert(owner!=null,"Island HWND required");
+            var text=phraseBox.Text;
+            phraseBox.Select(0,3);
+            ToggleChatMenu();PumpLayout();Hit(toolsSettings,"settings");
+            toolsSettings.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            foreach(var section in new[]{Section.Home,Section.Appearance,Section.Chat,Section.Models}) {
+                if(section!=Section.Home) OpenCenter(section);
+                PumpLayout();
+                Assert(InSettings && center.Current==section && PresentationSource.FromVisual(center.shell)==owner &&
+                    ChatFaces(surface,true)==1,"Settings share the island HWND and one Aylbi: "+section);
+                foreach(var b in VisibleButtons(center.shell)) if(b.IsEnabled)
+                    Hit(b,System.Windows.Automation.AutomationProperties.GetName(b));
+                RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,owner,Environment.TickCount,Key.Escape){
+                    RoutedEvent=UIElement.PreviewKeyDownEvent});
+                PumpLayout();
+                if(section==Section.Home) {
+                    Assert(IsChat && center==null,"Esc returns to chat from settings home");
+                    OpenCenter(Section.Home);
+                } else Assert(InSettings && center.Current==Section.Home,"Esc returns to settings home");
+            }
+            SettingsBack();PumpLayout();
+            Assert(IsChat && phraseBox.Text==text && phraseBox.SelectedText==text.Substring(0,3) &&
+                PresentationSource.FromVisual(phraseBox)==owner && !actionMode,"One HWND and same draft on return");
+            Console.WriteLine("OK: embedded settings on one HWND, hit tests and Esc return to the original draft");
+        }
         void LayoutLab() {
             ClosePanel();PumpLayout();Hit(compact,"compact pill");
             var badge=smallPlanet;
@@ -130,7 +157,7 @@ namespace Orbit {
             textMore.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));PumpLayout();
             Hit(textReset,"reset zoom");
             Assert(prefs.ChatZoom==110 && phraseBox.Text=="Черновик","Zoom preserves input");
-            CloseChatMenu(false);
+            CloseChatMenu(false);SettingsLab();
             StartTour(false);TourFrame(.44);PumpLayout();
             Hit(tourNext,"next during morph");Hit(phraseBox,"composer during morph");
             TourFrame(3*StepSeconds+1.6);PumpLayout();

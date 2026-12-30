@@ -47,7 +47,7 @@ namespace Orbit {
                             UI.Name(input,"Название навыка");
                             Action save=delegate {
                                 if(!book.Name(s,input.Text,false)) {
-                                    MessageBox.Show(this,"Выбери другое имя от 2 до 40 знаков. Подойдут буквы, цифры, дефис, пробел и %.","Имя навыка");return;
+                                    host.SettingsNotice("Выбери другое имя от 2 до 40 знаков. Подойдут буквы, цифры, дефис, пробел и %.","Имя навыка");return;
                                 }
                                 editing=null;RefreshSkills();
                             };
@@ -60,7 +60,8 @@ namespace Orbit {
                         }
                         if(s.PC && !Model.PC(host.BrainKey)) Btn(row,14,68,155,"Выбрать режим",delegate{Page(Section.Models);},false,amber);
                         else Btn(row,14,68,139,"Показать план",delegate{
-                            Hide();host.OpenAssistant(false);
+                            if(!String.IsNullOrWhiteSpace(host.phraseBox.Text) && !Confirm("Заменить текущий черновик названием навыка?","Показать план?")) return;
+                            host.SettingsChat();
                             host.phraseBox.Text="Навык "+s.Name;host.Plan(host.phraseBox.Text,false);
                         },true).IsEnabled=s.Enabled && !edit;
                         Btn(row,179,68,125,s.Enabled?"Отключить":"Включить",delegate{

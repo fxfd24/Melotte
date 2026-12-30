@@ -101,10 +101,10 @@ namespace Orbit {
                 }
             };
             surface.MouseRightButtonUp+=delegate(object s,MouseButtonEventArgs e) {
+                if(InSettings) return; // Keep native editing menus in city and model fields.
                 if(flight!=null) EditCommand();
                 if(gesture!=null) FinishGesture(true);
                 if(menuShown) CloseChatMenu(false);
-                else if (expanded && page==Page.Options) OpenAssistant(false);
                 else OpenPanel(Page.Options);
                 e.Handled=true;
             };
@@ -113,6 +113,7 @@ namespace Orbit {
                 devices.SetVolume(devices.Volume+Math.Sign(e.Delta)*2);e.Handled=true;
             };
             PreviewKeyDown+=delegate(object sender,KeyEventArgs e) {
+                if(InSettings && gesture==null && center.HandleKey(e.Key)) {e.Handled=true;return;}
                 if(ReviewKey(e) || ChatShortcuts(e)) return;
                 if(e.Key==Key.Escape) {
                     if(gesture!=null) FinishGesture(true);
@@ -162,6 +163,7 @@ namespace Orbit {
             if (started) return;
             started=true;
             MakeTray();
+            if(prefs.ReadFailed) Balloon("Не удалось прочитать настройки","Старый файл сохранён. Проверь доступ к preferences.xml и перезапусти Атлейру.");
             devices.Changed+=DeviceChanged;
             media.Changed+=MediaChanged;
             notices.Received+=NoticeReceived;
@@ -195,7 +197,7 @@ namespace Orbit {
             if (updateCheck!=null) updateCheck.Cancel();
             if (updateFetch!=null) updateFetch.Cancel();
             if (artFetch!=null) artFetch.Cancel();
-            if (center!=null) center.Close();
+            LeaveSettings();
             if (brain!=null) brain.Dispose();
             pulse.Stop(); meterTick.Stop();
             CompositionTarget.Rendering-=RenderFrame;
@@ -203,6 +205,7 @@ namespace Orbit {
             DisposeNative();
         }
         void OpenPanel(Page which) {
+            if(which==Page.Options && center==null) {OpenCenter(Section.Home);return;}
             QuickExit(false);
             expanded=true;
             hoverDeadline=leaveDeadline=peekDeadline=0;
@@ -227,7 +230,8 @@ namespace Orbit {
             Retarget();
         }
         void Retarget() {
-            if(checking || IsChat && !reserved) Relocate(IsChat || reserved);
+            if(checking || InSettings || IsChat && (!reserved || stage.Width!=Math.Max(Wide,map.ChatW) || stage.Height!=Math.Max(AssistantTall,map.ChatH)))
+                Relocate(IsChat || InSettings || reserved,true);
             width.Target=expanded?PageWidth:alarm||hasBanner?banner.Width:quick?QuickWidth:compact.Width;
             height.Target=expanded?PageHeight:alarm||hasBanner?banner.Height:quick?QuickHeight:compact.Height;
             openness.Target=expanded?1:0;
@@ -240,7 +244,7 @@ namespace Orbit {
         void Settle() {
             width.Step(1,false);height.Step(1,false);openness.Step(1,false);
             LayoutSurface();
-            if(trim || reserved && !IsChat) Relocate(IsChat);
+            if(trim || reserved && !IsChat && !InSettings) Relocate(IsChat || InSettings);
         }
         void RenderFrame(object sender,EventArgs e) {
             double t=Now,dt=Math.Min(.33,t-lastFrame);lastFrame=t;
@@ -249,7 +253,7 @@ namespace Orbit {
             if (!moving) {
                 animating=false;
                 CompositionTarget.Rendering-=RenderFrame;
-                if(trim || reserved && !IsChat) Relocate(IsChat);
+                if(trim || reserved && !IsChat && !InSettings) Relocate(IsChat || InSettings);
             }
         }
         void LayoutSurface() {
@@ -265,22 +269,27 @@ namespace Orbit {
             clip.Rect=new Rect(0,0,w,h);clip.RadiusX=clip.RadiusY=radius;
             Canvas.SetLeft(dashboard,(w-PageWidth)*map.X);
             Canvas.SetTop(dashboard,0);
-            dashboard.Opacity=Math.Max(0,(t-.32)/.68);
-            UI.Show(dashboard,t>.32);
+            // The compact avatar and the header share one hand-off point, even
+            // when the user reverses the spring by clicking again mid-animation.
+            const double handoff=.38;
+            dashboard.Opacity=WindowMap.Clamp((t-handoff)/(1-handoff),0,1);
+            UI.Show(dashboard,t>handoff);
             dashboard.IsHitTestVisible=expanded;
-            UI.Show(compact,t<.62 && !hasBanner && !alarm && !quick);
-            UI.Show(quickStrip,quick && !hasBanner && !alarm && !expanded);
+            UI.Show(compact,t<=handoff && !hasBanner && !alarm && !quick);
+            UI.Show(quickStrip,t<=handoff && quick && !hasBanner && !alarm && !expanded);
             Canvas.SetLeft(quickStrip,(w-QuickWidth)/2);
             Canvas.SetTop(quickStrip,(h-QuickHeight)/2);
             quickStrip.IsHitTestVisible=quick && Math.Abs(w-QuickWidth)<25;
             UI.Show(banner,t<.62 && (hasBanner||alarm));
-            compact.Opacity=banner.Opacity=Math.Max(0,1-t/.62);
+            compact.Opacity=WindowMap.Clamp(1-t/handoff,0,1);
+            banner.Opacity=WindowMap.Clamp(1-t/.62,0,1);
             Canvas.SetLeft(compact,(w-compact.Width)/2); Canvas.SetTop(compact,(h-compact.Height)/2);
             Canvas.SetLeft(banner,(w-banner.Width)/2); Canvas.SetTop(banner,(h-banner.Height)/2);
         }
         void Tick() {
             CheckScreen();
             double now=Now;
+            if(IsChat || fadingHint!=null) TickHints(now,IsVisible && Motion);
             if(quickIntroUntil>0) ExpireQuickIntro(now);
             if(quick && quickLeave!=0 && now>quickLeave && !surface.IsMouseOver && !movingWindow) QuickExit(true);
             if(hintUntil>0 && now>=hintUntil && !ChatBook.Broken) ChatStatus(null);
@@ -294,7 +303,7 @@ namespace Orbit {
             }
             if (countdown.FinishIfDue(now)) {
                 watch=false;TimeMode();
-                if (expanded) { if(page!=Page.Agent) Switch(Page.Time); }
+                if (expanded) { if(page!=Page.Agent && !InSettings) Switch(Page.Time); }
                 else {
                     alarm=true;
                     Banner("timer","Время вышло","Нажми, чтобы закрыть",0);

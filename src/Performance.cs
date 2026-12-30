@@ -15,6 +15,7 @@ namespace Orbit {
             prefs.Performance=choice;
             Save();
             if(old==Lite) return;
+            ClearChoices();actionMode=false;
             if(Lite) {
                 StopReply();
                 if(modelDownload!=null) modelDownload.Cancel();
@@ -32,40 +33,35 @@ namespace Orbit {
             MakeContent();Retarget();
         }
         sealed partial class Center {
-            readonly TextBlock modeLabel;
             void PerformancePage() {
-                Heading("Режим работы",host.Lite?"Сейчас работает Atleyra Lite. Меньше фоновой нагрузки.":
-                    "Сейчас работает обычная версия Atleyra. Изменения применяются сразу.");
+                Heading("Режим работы",host.Lite?"Сейчас работает Атлейра Lite":"Сейчас работает обычная Атлейра");
                 var labels=new[]{"Автоматически","Lite","Обычный"};
                 var details=new[]{
-                    "Включать Lite, если доступно меньше 6 ГБ оперативной памяти или у процессора не больше двух логических ядер.",
-                    "Статичный Айлби, меньше обновлений экрана. Встроенный помощник и команды Windows работают без загрузок.",
-                    "Плавные переходы, индикатор звука и доступ к каталогу локальных моделей для чата и работы с приложениями."
+                    "Включать Lite, если меньше 6 ГБ памяти или у процессора не больше двух ядер.",
+                    "Меньше фоновой нагрузки. Мини и команды Windows работают без загрузок.",
+                    "Анимации, индикатор звука и каталог моделей для чата и работы в окнах."
                 };
                 for(int i=0;i<3;i++) {
                     int n=i;
                     bool on=host.forcedLite?i==1:host.prefs.Performance==i;
-                    var row=Card(body,42+115*i,105,on?Artwork.Ink("#153439"):card);
-                    UI.Put(row,UI.Icon(i==0?"pulse":i==1?"bolt":"spark",21,on?cyan:UI.Grey),17,18);
-                    UI.Text(row,labels[i],52,13,340,17,UI.White,true);
-                    Paragraph(row,52,40,405,60,details[i],14);
-                    var b=Btn(row,477,32,144,on?"Выбран":"Выбрать",delegate {
-                        if(host.forcedLite) return;
+                    var row=UI.Box(null,0,0,360,104);row.IsHitTestVisible=false;
+                    UI.Put(row,UI.Icon(i==0?"pulse":i==1?"bolt":"spark",20,on?cyan:UI.Grey),14,14);
+                    UI.Text(row,labels[i],46,12,250,16,on?cyan:UI.White,true);
+                    if(on) UI.Put(row,UI.Icon("check",18,cyan),321,14);
+                    Paragraph(row,15,44,330,55,details[i],14);
+                    var b=UI.Button(body,0,36+i*113,360,104,row,labels[i]+(on?" · выбрано":""),delegate {
+                        if(host.forcedLite || on) return;
                         if(host.Lite && (n==2 || n==0 && !host.smallDevice) && Model.Neural(host.prefs.Brain) &&
                             !Confirm("После перехода снова будет доступна выбранная ранее модель для приложений. Продолжить?","Вернуть модель?")) return;
-                        host.ChoosePerformance(n);
-                        modeLabel.Text=host.ModeLabel;
-                        Page(Section.Performance,false);
-                    },!on && !host.forcedLite,on?green:null,40);
-                    b.IsEnabled=!on && !host.forcedLite;
+                        host.ChoosePerformance(n);Page(Section.Performance,false);
+                    },on?Artwork.Ink("#153039"):card,17);
+                    b.IsEnabled=on || !host.forcedLite;
                 }
-                var strip=Card(body,403,144);
-                UI.Text(strip,host.forcedLite?"Включена Atleyra Lite":"Работает без видеокарты",18,16,600,17,UI.White,true);
-                Paragraph(strip,18,47,600,60,host.forcedLite?
-                    (Release.LightEdition?"Для больших моделей нужна полная версия. Настройки и навыки сохранятся при переходе.":"Для смены режима перезапусти Atleyra без параметра --lite."):
-                    "Встроенная Mini подскажет, как начать, и выполнит короткие команды. Для свободного диалога выбери локальную модель.",14);
-                if(Release.LightEdition) Btn(strip,17,96,206,"Полная версия",delegate{Link(Release.Home);},false,cyan,34);
-                else Btn(strip,17,96,206,"Выбрать модель",delegate{Page(Section.Models);},false,cyan,34);
+                Paragraph(body,6,386,348,77,host.forcedLite?
+                    (Release.LightEdition?"Для больших моделей нужна полная версия. Настройки и навыки сохранятся.":"Для смены режима перезапусти Атлейру без параметра --lite."):
+                    "Встроенная Мини работает без видеокарты. Для свободного диалога выбери локальную модель.",14);
+                if(Release.LightEdition) Btn(body,0,466,360,"Полная версия ↗",delegate{Link(Release.Home);},false,cyan,42);
+                else Btn(body,0,466,360,"Выбрать модель",delegate{Page(Section.Models);},false,cyan,42);
             }
         }
     }

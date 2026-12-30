@@ -134,7 +134,7 @@ namespace Orbit {
                     UI.Button(row,0,0,638,55,face,source.Name,delegate{
                         if(!Confirm("Начать локальную проверку этого окна?\n\n"+source.Name+
                             "\n\nБуду получать изображение и распознавать текст в памяти. Смена заголовка или размера прервёт показ. Проверь результат до подключения OBS.","Разрешить предпросмотр?")) return;
-                        if(!source.Valid()) {MessageBox.Show(this,CaptureSource.Stale,"Atleyra");ShieldWindows();return;}
+                        if(!source.Valid()) {host.SettingsNotice(CaptureSource.Stale,"Atleyra");ShieldWindows();return;}
                         host.StartShield(source);
                     },card,14);
                 }

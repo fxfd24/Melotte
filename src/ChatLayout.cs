@@ -97,24 +97,27 @@ namespace Orbit {
         }
         void LayoutWelcome(double w,double h) {
             double block=Math.Min(w,510);
-            if(touring) h=Math.Max(0,Canvas.GetTop(composer)-195*Math.Min(1,w/360)-63);
+            if(touring) h=Math.Max(0,Canvas.GetTop(composer)-(GuideHeight+GuideGap)*Math.Min(1,w/360)-63);
             bool shortView=h<354,tiny=h<271;
-            double art=tiny?(touring && h>62?Math.Min(.88,h/118):0):shortView?.65:Math.Min(1,w/360);
+            double art=touring?(h>62?Math.Min(.82,h/121):0):tiny?0:shortView?.65:Math.Min(1,w/360);
             double row=shortView?Math.Min(44,Math.Floor((h-56)/3)):50;
             double start=tiny?42:shortView?107:181;
-            double content=touring?(tiny?art*109:start-6):start+row*3+14;
+            double content=touring?art*112:start+row*3+14;
             welcome.Width=block;welcome.Height=content;
             Canvas.SetLeft(welcome,(w-block)*.5);Canvas.SetTop(welcome,Math.Max(0,(h-content)*.42));
-            UI.Show(planet,art>0);UI.Show(heroButton,art>0 && !touring);
-            UI.Show(welcomeTitle,!tiny || !touring);UI.Show(heroNote,!shortView);
-            planet.RenderTransform=art==1?Transform.Identity:new ScaleTransform(art,art);
-            Canvas.SetLeft(planet,(block-360*art)*.5);
+            UI.Show(welcomeSky,art>0);UI.Show(heroButton,art>0 && !touring);
+            UI.Show(welcomeTitle,!touring);UI.Show(heroNote,!touring && !shortView);
+            welcomeSky.Width=360*art;welcomeSky.Height=112*art;
+            Canvas.SetLeft(welcomeSky,(block-welcomeSky.Width)*.5);
             Canvas.SetLeft(heroButton,(block-160)*.5);heroButton.Height=shortView?61:102;
             welcomeTitle.Width=heroNote.Width=block;
             welcomeTitle.FontSize=shortView?20:25.5;
             Canvas.SetTop(welcomeTitle,tiny?3:shortView?67:108);
+            Canvas.SetLeft(otherHints,block-otherHints.Width);
+            Canvas.SetTop(otherHints,tiny?0:shortView?63:108);
+            ShowHints();
             for(int i=0;i<tips.Count;i++) {
-                var tip=tips[i];UI.Show(tip,!touring);
+                var tip=tips[i];
                 if(touring) continue;
                 var face=(Canvas)tip.Content;
                 tip.Width=face.Width=block;tip.Height=face.Height=row;
@@ -133,7 +136,7 @@ namespace Orbit {
         }
         void SetChatDimensions(int w,int h) {
             prefs.ChatWidth=w;prefs.ChatHeight=h;
-            prefs.ValidateLayout();Relocate(IsChat,IsChat && Motion && !checking);Retarget();Save();
+            prefs.ValidateLayout();Relocate(IsChat || InSettings,IsChat && Motion && !checking);Retarget();Save();
             SyncChatMenu();
         }
         Border Grip(bool x,bool y) {

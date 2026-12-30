@@ -38,6 +38,41 @@ fn selected_gtk_window() {
     let cancel = Cancel::default();
     let mut guard = Guard::new(chosen).unwrap();
     guard.active(&[]).unwrap();
+    if mode == "focus" {
+        // Simulate the intermediate value Openbox can publish on our private
+        // Xvfb server, without relying on winning a race between X requests.
+        use x11rb::{
+            protocol::xproto::{AtomEnum, ConnectionExt, PropMode},
+            wrapper::ConnectionExt as _,
+        };
+        let property = d.atom("_NET_ACTIVE_WINDOW").unwrap();
+        let set_focus = |id| {
+            d.conn
+                .change_property32(PropMode::REPLACE, d.root, property, AtomEnum::WINDOW, &[id])
+                .unwrap()
+                .check()
+                .unwrap();
+        };
+        let mut strict = Guard::new(chosen).unwrap();
+        set_focus(0);
+        assert!(!guard.activation_ready(&[]).unwrap());
+        assert_eq!(strict.active(&[]), Err(target::FOCUS));
+        set_focus(xid);
+        assert!(guard.activation_ready(&[]).unwrap());
+        assert!(strict.active(&[]).is_err());
+        let mut missing = Guard::new(chosen).unwrap();
+        d.conn
+            .delete_property(d.root, property)
+            .unwrap()
+            .check()
+            .unwrap();
+        assert_eq!(missing.activation_ready(&[]), Err(target::FOCUS));
+        set_focus(d.root);
+        assert_eq!(guard.activation_ready(&[]), Err(target::FOCUS));
+        set_focus(xid);
+        assert!(guard.active(&[]).is_err());
+        return;
+    }
     if mode == "title" {
         std::thread::sleep(Duration::from_secs(2));
         assert!(guard.validate().is_err());

@@ -32,13 +32,13 @@ pub const MARKER: &str = if LITE {
 const ROOT: &str = "https://github.com/fxfd24/Melotte/releases";
 const INVALID: &str =
     "Не удалось проверить выпуск Atleyra для Linux. Текущая версия остаётся на месте.";
-const CHANNEL: &str = "Подписанный выпуск для Linux недоступен. Проверь сеть или повтори позже.";
+const CHANNEL: &str = "Выпуск Linux недоступен. Проверь сеть.";
 const BINARY: &str = "Версия, формат или редакция файла не совпали с выпуском.";
 const IO: &str = "Не удалось сохранить обновление. Проверь место и права.";
 const NOTES: &[u8] = include_bytes!(concat!(
-    "../../../releases/",
-    env!("CARGO_PKG_VERSION"),
-    ".json"
+    env!("CARGO_MANIFEST_DIR"),
+    "/",
+    env!("ATLEYRA_NOTES")
 ));
 const ART: &[&[u8]] = include!(concat!(env!("OUT_DIR"), "/release_art.rs"));
 pub static INSTALLED: LazyLock<News> =
@@ -363,6 +363,62 @@ mod tests {
         data["repository"] = json!("demo/Other");
         assert!(parse(data.to_string().as_bytes()).is_err());
     }
+    // Generate a disposable signer. No publisher secret or production
+    // verification bypass is needed to exercise a positive update-review.
+    #[test]
+    #[ignore = "requires openssl CLI, run by tests/check.sh"]
+    fn signed_manifest_roundtrip() {
+        let dir = tempfile::tempdir().unwrap();
+        let openssl = |args: &[&str]| {
+            let result = std::process::Command::new("/usr/bin/openssl")
+                .args(args)
+                .current_dir(dir.path())
+                .output()
+                .unwrap();
+            assert!(result.status.success());
+            result.stdout
+        };
+        openssl(&[
+            "genpkey",
+            "-algorithm",
+            "RSA",
+            "-pkeyopt",
+            "rsa_keygen_bits:3072",
+            "-out",
+            "ephemeral.pem",
+        ]);
+        let public = String::from_utf8(openssl(&[
+            "rsa",
+            "-in",
+            "ephemeral.pem",
+            "-modulus",
+            "-noout",
+        ]))
+        .unwrap();
+        let n: Vec<u8> = public
+            .trim()
+            .strip_prefix("Modulus=")
+            .unwrap()
+            .as_bytes()
+            .chunks_exact(2)
+            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+            .collect();
+        let payload = release(b"synthetic").to_string();
+        fs::write(dir.path().join("notes.json"), &payload).unwrap();
+        let signature = openssl(&["dgst", "-sha256", "-sign", "ephemeral.pem", "notes.json"]);
+        fs::remove_file(dir.path().join("ephemeral.pem")).unwrap();
+        let mut envelope =
+            json!({"payload":STANDARD.encode(payload),"signature":STANDARD.encode(signature)});
+        let e = [1, 0, 1];
+        let verified = signed(envelope.to_string().as_bytes(), &n, &e).unwrap();
+        assert!(verified.available());
+        assert!(!verified.notes.highlights[0].example.is_empty());
+        let publisher = key().unwrap();
+        assert!(signed(envelope.to_string().as_bytes(), &publisher.0, &publisher.1).is_err());
+        envelope["payload"] = json!(STANDARD.encode(release(b"other").to_string()));
+        assert!(signed(envelope.to_string().as_bytes(), &n, &e).is_err());
+    }
+
     #[test]
     fn linux_card_keeps_the_signed_media_index() {
         let mut notes = INSTALLED.clone();
@@ -402,6 +458,13 @@ mod tests {
         let cancel = Cancel::default();
         assert!(r.verify(&paths, &cancel).is_ok());
         assert!(r.apply(&paths, Some(&current), &cancel).is_err());
+        let portable = dir.path().join("Portable");
+        let stopped = Cancel::default();
+        stopped.stop();
+        assert!(r.apply(&paths, Some(&portable), &stopped).is_err());
+        assert!(!portable.exists());
+        assert_eq!(r.apply(&paths, Some(&portable), &cancel).unwrap(), portable);
+        assert_eq!(fs::read(&portable).unwrap(), fake);
         fake[8] = 42;
         fs::write(&package.path, &fake).unwrap();
         assert!(r.verify(&paths, &cancel).is_err());

@@ -11,7 +11,7 @@ namespace Orbit {
     enum Page { Music, Time, Files, Stats, Options, Agent }
 
     partial class Island {
-        const double Wide=394, Tall=334, OptionsTall=490;
+        const double Wide=394, Tall=334;
         static readonly CultureInfo Russian=CultureInfo.GetCultureInfo("ru-RU");
         static readonly string[] TabNames={"Плеер","Время","Файлы","Система"};
         static readonly string[] TabIcons={"music","timer","folder","pulse"};
@@ -69,7 +69,8 @@ namespace Orbit {
                 Page dest=(Page)i;
                 tabs[i]=UI.Button(work,4+i*86,224,i==3?94:86,35,null,TabNames[i],delegate{Switch(dest);});
             }
-            options=UI.Box(dashboard,17,54,360,OptionsTall-66);
+            if(options==null) options=UI.Box(null,0,0,360,522);
+            if(center!=null) center.Attach(dashboard);
             MakeOptions();
             MakeAssistant();
             MakeProgress();
@@ -86,15 +87,20 @@ namespace Orbit {
             UI.Name(pin,pinned?"Открепить панель":"Закрепить панель");
         }
         void Switch(Page destination) {
+            if(destination==Page.Options && center==null) {OpenCenter(Section.Home);return;}
+            bool entering=destination==Page.Agent && page!=Page.Agent && page!=Page.Options;
+            if(page==Page.Agent && page!=destination) HoldHints();
+            if(page==Page.Options && destination!=page) LeaveSettings();
             if (page==Page.Agent && destination!=page) CancelAssistant();
             page=destination;
+            if(entering && phraseBox!=null && phraseBox.Text.Length==0) RefreshHints();
+            else if(destination==Page.Agent) HoldHints();
             if (page!=Page.Options && page!=Page.Agent) lastPage=page;
             SelectPage();
             if (expanded) Retarget();
         }
         void SelectPage() {
-            UI.Show(panelHead,page!=Page.Agent);
-            UI.Show(options,page==Page.Options);
+            UI.Show(panelHead,page!=Page.Agent && page!=Page.Options);
             UI.Show(work,page!=Page.Options && page!=Page.Agent);
             UI.Show(assistant,page==Page.Agent && !Observing);
             UI.Show(working,Observing);
@@ -266,6 +272,7 @@ namespace Orbit {
             var label=stamp.ToString("HH:mm");
             if (label!=previousDate) {
                 clock.Text=label;
+                if(InSettings) center.UpdateClock(label);
                 date.Text=stamp.ToString("ddd, d MMM",Russian).TrimEnd('.');
                 previousDate=label;
             }

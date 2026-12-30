@@ -244,14 +244,23 @@ impl Guard {
         }
         self.events()
     }
-    pub fn active(&mut self, also: &[u32]) -> Result<()> {
+    fn focus_owner(&mut self, also: &[u32], handoff: bool) -> Result<u32> {
         self.validate()?;
-        match self.desktop.active() {
-            Some(id) if id == self.target.id || also.contains(&id) => Ok(()),
+        match self.desktop.active_id() {
+            Some(0) if handoff => Ok(0),
+            Some(id) if id != 0 && (id == self.target.id || also.contains(&id)) => Ok(id),
             _ => {
                 self.lost = true;
                 Err(FOCUS)
             }
         }
+    }
+    pub fn active(&mut self, also: &[u32]) -> Result<u32> {
+        self.focus_owner(also, false)
+    }
+    /// Only while waiting for an activation we just requested. The WM can
+    /// release the old focus first. A gap never authorizes reading or input.
+    pub(crate) fn activation_ready(&mut self, also: &[u32]) -> Result<bool> {
+        Ok(self.focus_owner(also, true)? == self.target.id)
     }
 }

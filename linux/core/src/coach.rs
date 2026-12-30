@@ -531,55 +531,152 @@ impl Chat {
             )
         };
         let open = |title: &str, section| C::new(title, P::Effect(Effect::Center(section)));
-        let (text,mut choices):(String,Vec<Choice>)=match menu{
-            M::None=>return Answer::default(),
-            M::Welcome=>("Привет! Я Айлби. Могу настроить островок, проверить нагрузку на ПК и подсказать модель для разговоров. С чего начнём?".into(),
-                vec![C::menu("Настрой всё под меня",M::Setup),C::new("Покажи возможности",P::Tour),open("Подобрать модель",S::Models)]),
-            M::Setup=>("Как ты обычно работаешь за компьютером? Предложу настройки и покажу, что поменяется. Скажи «Учусь», «Играю» или «По пунктам». Можно и нажать кнопку.".into(),
-                vec![C::menu("Учусь или работаю",M::Profile(true)),C::menu("Играю или веду эфир",M::Profile(false)),C::menu("Хочу настроить по пунктам",M::Details)]),
-            M::Profile(work)=>(
-                format!("{}\n\nВыбранная модель и навыки останутся как сейчас. Применить?",
-                    if work{"Для работы предлагаю оставить планету справа внизу. Открывать чат будем наведением. Масштаб 85%. Текст уведомлений скрою."}
-                    else{"Для эфира оставлю маленькую планету внизу справа. Скрою текст уведомлений, отключу показ треков, громкости и открытие по наведению. Масштаб 85%."}),
-                vec![C{yes:true,..C::new("Применить",P::Preset(work))},C::menu("Изменить по пунктам",M::Details)]),
-            M::Details=>("Что настроим в первую очередь?".into(),vec![C::menu("Вид и положение",M::Appearance),open("Модель и голос",S::Models),C::menu("Навыки",M::Skills),C::new("Настройки Atleyra",P::Effect(Effect::Widget(Widget::Settings)))]),
-            M::Appearance=>("Что изменить во внешнем виде?".into(),vec![C::menu("Планета, часы или погода",M::Design),C::menu("Место на экране",M::Position),C::menu("Размер чата и текст",M::Size),C::menu("Масштаб островка",M::Scale),C::menu("Цвет",M::Colour)]),
-            M::Design=>("Что показывать, когда чат закрыт? Если часы уже есть на панели задач, можно оставить одну планету.".into(),
-                vec![C::new("Только Айлби",P::View(View::Planet)),C::menu("Айлби и погода",M::Weather),C::new("Часы и плеер",P::View(View::Clock))]),
-            M::Position=>("Потяни за шапку чата, плеера или за саму планету в любую сторону. Чтобы отменить движение, нажми Esc до отпускания мыши.".into(),
-                ["Вверху слева","Вверху по центру","Вверху справа","Внизу слева","Внизу по центру","Внизу справа","В центр экрана"].into_iter().enumerate().map(|(i,v)|C::new(v,if i==6{P::Move(1,1)}else{P::Move((i%3) as i32,if i<3 {0}else{2})})).collect()),
-            M::Monitor=>(format!("Сейчас я на экране {} из {}.",s.layout.monitor+1,env.monitors.max(1)),if env.monitors>1{vec![C::new("Следующий экран",P::NextMonitor)]}else{vec![C::menu("Выбрать место",M::Position)]}),
-            M::Colour=>("Выбери цвет кнопок и подсветки.".into(),["Бирюза","Сирень","Мята","Персик"].into_iter().enumerate().map(|(i,v)|C::new(v,P::Accent(i))).collect()),
-            M::Scale=>(format!("Сейчас масштаб {}%. Для небольшого экрана подойдёт 85%. Для крупного текста попробуй 115%.",s.layout.scale),
-                crate::layout::SCALES.into_iter().map(|n|C::new(format!("{n}%"),P::Scale(n))).collect()),
-            M::Size=>(format!("Сейчас окно {} × {}. Потяни за угол с тремя точками для точной настройки или выбери готовый размер в меню «…».",s.layout.width,s.layout.height),
-                vec![C::new("Узкий",P::Size(0)),C::new("Обычный",P::Size(1)),C::new("Широкий",P::Size(2)),C::menu("Размер текста",M::Zoom)]),
-            M::Zoom=>(format!("Текст чата сейчас {}%. Меняй его с Ctrl и колесом мыши. Ctrl + 0 вернёт 100%.",s.layout.zoom),
-                (80..=160).step_by(10).map(|n|C::new(format!("{n}%"),P::Zoom(n))).collect()),
-            M::Motion|M::Toggle(Switch::Face) if env.lite=>("В Lite я остаюсь неподвижным, чтобы беречь ресурсы компьютера.".into(),vec![open("Режим работы",S::Performance)]),
-            M::Motion=>("Движение панелей. Учитываю также настройку анимаций GNOME.".into(),vec![toggle(Switch::Motion)]),
-            M::Toggle(k)=> (format!("{} сейчас {}.",k.label(),if k.get(s,env){"включено"}else{"выключено"}),vec![toggle(k)]),
-            M::Skills=>(format!("Обучение {}. После трёх повторов я запоминаю короткие действия внутри Atleyra. Ты сможешь проверить шаги и удалить навык.",if s.learn_skills{"включено"}else{"выключено"}),
-                vec![open("Мои навыки",S::Skills),C::new(if s.learn_skills{"Приостановить обучение"}else{"Включить обучение"},P::Set(Switch::Learn,!s.learn_skills))]),
-            M::History=>((if s.save_chats{"При выключении удалю сохранённые чаты с диска."}else{"Сейчас чаты живут до выхода из Atleyra. Можно сохранять до 24 разговоров по 80 сообщений с защитой профиля Linux."}).into(),
-                vec![C::new("Показать историю",P::Effect(Effect::History)),C::button(if s.save_chats{"Выключить сохранение"}else{"Включить сохранение"},Effect::SaveChats)]),
-            M::Music=>("Что изменить в музыкальном островке?".into(),vec![C::menu("Вид музыки",M::Style),C::menu("Внутри круга",M::Cover),C::menu("Название трека",M::Intro),C::menu("Задержка",M::Dwell),open("Все настройки музыки",S::Player)]),
-            M::Style=>("Выбери вид свёрнутого плеера.".into(),[("Круг",Look::Circle),("Волна",Look::Wave),("Строка",Look::Line),("Обычный вид",Look::Normal)].map(|(t,v)|C::new(t,P::Look(v))).to_vec()),
-            M::Cover=>("Что показывать внутри круга?".into(),[("Обложка",Cover::Art),("Винил",Cover::Vinyl),("Айлби",Cover::Aylbi)].map(|(t,v)|C::new(t,P::Cover(v))).to_vec()),
-            M::Intro=>("Сколько времени показывать название нового трека?".into(),vec![C::new("2 с",P::Intro(0)),C::new("4 с",P::Intro(1)),C::new("6 с",P::Intro(2)),C::new("Не показывать",P::Set(Switch::Tracks,false))]),
-            M::Dwell=>("Сколько удерживать указатель на обложке для открытия плеера?".into(),["0,5 с","0,9 с","1,5 с","По клику"].into_iter().enumerate().map(|(i,v)|C::new(v,P::Dwell(i))).collect()),
-            M::Voice=>("Диктовка распознаёт русскую речь на этом ПК. Запись включается только по нажатию, до 12 секунд.".into(),vec![C::button("Настроить голос",Effect::ShowVoice)]),
-            M::Privacy=>("Сначала проверь маски на примере. Для OBS выбирай только окно «Aylbit — Эфир». Исходное окно и монитор не защищены.".into(),vec![open("Защита эфира",S::Shield)]),
-            M::Updates=>("Установку всегда запускаешь ты. Для проверки версий Atleyra обращается к GitHub.".into(),vec![C::button("Проверить обновления",Effect::CheckUpdates),C{button_only:true,..C::new(if s.auto_updates{"Отключить автопроверку"}else{"Включить автопроверку"},P::Set(Switch::Updates,!s.auto_updates))}]),
-            M::Lite if env.forced_lite=>("Это отдельная сборка Lite. Для больших моделей понадобится обычная версия.".into(),vec![open("Режим работы",S::Performance)]),
-            M::Lite=>("В Lite остаются голос, навыки и простые команды. Анимации и большие модели выключаются.".into(),[("Автоматически",Performance::Auto),("Lite",Performance::Lite),("Обычный режим",Performance::Full)].map(|(t,v)|C::new(t,P::Performance(v))).to_vec()),
-            M::Weather=>("При поиске Open-Meteo получит название города. Выбери результат, чтобы обновлять погоду раз в 30 минут. Чтобы остановить обновления, верни часы или планету.".into(),vec![C::new("Выбрать город",P::Effect(Effect::ChooseCity)),C::menu("Вид островка",M::Design)]),
-            M::Notices=>("Уведомления других программ по умолчанию выключены. Видимость текста настраивается отдельно.".into(),vec![C::new("Проверить настройки",P::Effect(Effect::Widget(Widget::Settings)))]),
-            M::Creative=>("Для 3D попробуй Blender. В Linux он работает локально. Baku для Windows помогает собрать сцену в Blender по заданию. Могу показать пример.".into(),
-                vec![C::button("Blender для Linux ↗",Effect::Website("https://www.blender.org/download/")),C::button("Baku для Windows ↗",Effect::Website("https://anoma.ly/baku/")),C::menu("Пример задания",M::Example)]),
-            M::Example=>("Попробуй так. «Сделай настольный светильник в форме Сатурна. Радиус шара 9 см, под ним устойчивая подставка. Покажи вид сбоку».".into(),vec![]),
-            M::Models=>("Для длинных задач и общения нужна локальная модель. Перед загрузкой покажу её размер.".into(), vec![open("Все модели",S::Models)]),
-            M::About=>("Atleyra от Melotte. Порт на Linux разработал JohnSili, выпуски готовит fxfd24. Сведения о компонентах и условиях моделей собраны в разделе «Об Atleyra».".into(),vec![open("Об Atleyra",S::About)]),
+        let (text, mut choices): (String, Vec<Choice>) = match menu {
+            M::None => return Answer::default(),
+            M::Welcome => ("Привет! Я Айлби. Могу настроить островок, проверить нагрузку на ПК и подсказать модель для разговоров. С чего начнём?".into(), vec![C::menu("Настрой всё под меня", M::Setup), C::new("Покажи возможности", P::Tour), open("Подобрать модель", S::Models)]),
+            M::Setup => ("Как ты обычно работаешь за компьютером? Предложу настройки и покажу, что поменяется. Скажи «Учусь», «Играю» или «По пунктам». Можно и нажать кнопку.".into(), vec![C::menu("Учусь или работаю", M::Profile(true)), C::menu("Играю или веду эфир", M::Profile(false)), C::menu("Хочу настроить по пунктам", M::Details)]),
+            M::Profile(work) => (
+                format!(
+                    "{}\n\nВыбранная модель и навыки останутся как сейчас. Применить?",
+                    if work {
+                        "Для работы предлагаю оставить планету справа внизу. Открывать чат будем наведением. Масштаб 85%. Текст уведомлений скрою."
+                    } else {
+                        "Для эфира оставлю маленькую планету внизу справа. Скрою текст уведомлений, отключу показ треков, громкости и открытие по наведению. Масштаб 85%."
+                    }
+                ),
+                vec![
+                    C {
+                        yes: true,
+                        ..C::new("Применить", P::Preset(work))
+                    },
+                    C::menu("Изменить по пунктам", M::Details),
+                ],
+            ),
+            M::Details => ("Что настроим в первую очередь?".into(), vec![C::menu("Вид и положение", M::Appearance), open("Модель и голос", S::Models), C::menu("Навыки", M::Skills), C::new("Настройки Atleyra", P::Effect(Effect::Widget(Widget::Settings)))]),
+            M::Appearance => ("Что изменить во внешнем виде?".into(), vec![C::menu("Планета, часы или погода", M::Design), C::menu("Место на экране", M::Position), C::menu("Размер чата и текст", M::Size), C::menu("Масштаб островка", M::Scale), C::menu("Цвет", M::Colour)]),
+            M::Design => ("Что показывать, когда чат закрыт? Если часы уже есть на панели задач, можно оставить одну планету.".into(), vec![C::new("Только Айлби", P::View(View::Planet)), C::menu("Айлби и погода", M::Weather), C::new("Часы и плеер", P::View(View::Clock))]),
+            M::Position => (
+                "Потяни за шапку чата, плеера или за саму планету в любую сторону. Чтобы отменить движение, нажми Esc до отпускания мыши.".into(),
+                ["Вверху слева", "Вверху по центру", "Вверху справа", "Внизу слева", "Внизу по центру", "Внизу справа", "В центр экрана"]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, v)| {
+                        C::new(
+                            v,
+                            if i == 6 {
+                                P::Move(1, 1)
+                            } else {
+                                P::Move(
+                                    (i % 3) as i32,
+                                    if i < 3 {
+                                        0
+                                    } else {
+                                        2
+                                    },
+                                )
+                            },
+                        )
+                    })
+                    .collect(),
+            ),
+            M::Monitor => (
+                format!("Сейчас я на экране {} из {}.", s.layout.monitor + 1, env.monitors.max(1)),
+                if env.monitors > 1 {
+                    vec![C::new("Следующий экран", P::NextMonitor)]
+                } else {
+                    vec![C::menu("Выбрать место", M::Position)]
+                },
+            ),
+            M::Colour => ("Выбери цвет кнопок и подсветки.".into(), ["Бирюза", "Сирень", "Мята", "Персик"].into_iter().enumerate().map(|(i, v)| C::new(v, P::Accent(i))).collect()),
+            M::Scale => (format!("Сейчас масштаб {}%. Для небольшого экрана подойдёт 85%. Для крупного текста попробуй 115%.", s.layout.scale), crate::layout::SCALES.into_iter().map(|n| C::new(format!("{n}%"), P::Scale(n))).collect()),
+            M::Size => (format!("Сейчас окно {} × {}. Потяни за угол с тремя точками для точной настройки или выбери готовый размер в меню «…».", s.layout.width, s.layout.height), vec![C::new("Узкий", P::Size(0)), C::new("Обычный", P::Size(1)), C::new("Широкий", P::Size(2)), C::menu("Размер текста", M::Zoom)]),
+            M::Zoom => (format!("Текст чата сейчас {}%. Меняй его с Ctrl и колесом мыши. Ctrl + 0 вернёт 100%.", s.layout.zoom), (80..=160).step_by(10).map(|n| C::new(format!("{n}%"), P::Zoom(n))).collect()),
+            M::Motion | M::Toggle(Switch::Face) if env.lite => ("В Lite я остаюсь неподвижным, чтобы беречь ресурсы компьютера.".into(), vec![open("Режим работы", S::Performance)]),
+            M::Motion => ("Движение панелей. Учитываю также настройку анимаций GNOME.".into(), vec![toggle(Switch::Motion)]),
+            M::Toggle(k) => (
+                format!(
+                    "{} сейчас {}.",
+                    k.label(),
+                    if k.get(s, env) {
+                        "включено"
+                    } else {
+                        "выключено"
+                    }
+                ),
+                vec![toggle(k)],
+            ),
+            M::Skills => (
+                format!(
+                    "Обучение {}. После трёх повторов я запоминаю короткие действия внутри Atleyra. Ты сможешь проверить шаги и удалить навык.",
+                    if s.learn_skills {
+                        "включено"
+                    } else {
+                        "выключено"
+                    }
+                ),
+                vec![
+                    open("Мои навыки", S::Skills),
+                    C::new(
+                        if s.learn_skills {
+                            "Приостановить обучение"
+                        } else {
+                            "Включить обучение"
+                        },
+                        P::Set(Switch::Learn, !s.learn_skills),
+                    ),
+                ],
+            ),
+            M::History => (
+                (if s.save_chats {
+                    "При выключении удалю сохранённые чаты с диска."
+                } else {
+                    "Сейчас чаты живут до выхода из Atleyra. Можно сохранять до 24 разговоров по 80 сообщений с защитой профиля Linux."
+                })
+                .into(),
+                vec![
+                    C::new("Показать историю", P::Effect(Effect::History)),
+                    C::button(
+                        if s.save_chats {
+                            "Выключить сохранение"
+                        } else {
+                            "Включить сохранение"
+                        },
+                        Effect::SaveChats,
+                    ),
+                ],
+            ),
+            M::Music => ("Что изменить в музыкальном островке?".into(), vec![C::menu("Вид музыки", M::Style), C::menu("Внутри круга", M::Cover), C::menu("Название трека", M::Intro), C::menu("Задержка", M::Dwell), open("Все настройки музыки", S::Player)]),
+            M::Style => ("Выбери вид свёрнутого плеера.".into(), [("Круг", Look::Circle), ("Волна", Look::Wave), ("Строка", Look::Line), ("Обычный вид", Look::Normal)].map(|(t, v)| C::new(t, P::Look(v))).to_vec()),
+            M::Cover => ("Что показывать внутри круга?".into(), [("Обложка", Cover::Art), ("Винил", Cover::Vinyl), ("Айлби", Cover::Aylbi)].map(|(t, v)| C::new(t, P::Cover(v))).to_vec()),
+            M::Intro => ("Сколько времени показывать название нового трека?".into(), vec![C::new("2 с", P::Intro(0)), C::new("4 с", P::Intro(1)), C::new("6 с", P::Intro(2)), C::new("Не показывать", P::Set(Switch::Tracks, false))]),
+            M::Dwell => ("Сколько удерживать указатель на обложке для открытия плеера?".into(), ["0,5 с", "0,9 с", "1,5 с", "По клику"].into_iter().enumerate().map(|(i, v)| C::new(v, P::Dwell(i))).collect()),
+            M::Voice => ("Диктовка распознаёт русскую речь на этом ПК. Запись включается только по нажатию, до 12 секунд.".into(), vec![C::button("Настроить голос", Effect::ShowVoice)]),
+            M::Privacy => ("Сначала проверь маски на примере. Для OBS выбирай только окно «Orbit — Эфир». Исходное окно и монитор не защищены.".into(), vec![open("Защита эфира", S::Shield)]),
+            M::Updates => (
+                "Установку всегда запускаешь ты. Для проверки версий Atleyra обращается к GitHub.".into(),
+                vec![
+                    C::button("Проверить обновления", Effect::CheckUpdates),
+                    C {
+                        button_only: true,
+                        ..C::new(
+                            if s.auto_updates {
+                                "Отключить автопроверку"
+                            } else {
+                                "Включить автопроверку"
+                            },
+                            P::Set(Switch::Updates, !s.auto_updates),
+                        )
+                    },
+                ],
+            ),
+            M::Lite if env.forced_lite => ("Это отдельная сборка Lite. Для больших моделей понадобится обычная версия.".into(), vec![open("Режим работы", S::Performance)]),
+            M::Lite => ("В Lite остаются голос, навыки и простые команды. Анимации и большие модели выключаются.".into(), [("Автоматически", Performance::Auto), ("Lite", Performance::Lite), ("Обычный режим", Performance::Full)].map(|(t, v)| C::new(t, P::Performance(v))).to_vec()),
+            M::Weather => ("При поиске Open-Meteo получит название города. Выбери результат, чтобы обновлять погоду раз в 30 минут. Чтобы остановить обновления, верни часы или планету.".into(), vec![C::new("Выбрать город", P::Effect(Effect::ChooseCity)), C::menu("Вид островка", M::Design)]),
+            M::Notices => ("Уведомления других программ по умолчанию выключены. Видимость текста настраивается отдельно.".into(), vec![C::new("Проверить настройки", P::Effect(Effect::Widget(Widget::Settings)))]),
+            M::Creative => ("Для 3D попробуй Blender. В Linux он работает локально. Baku для Windows помогает собрать сцену в Blender по заданию. Могу показать пример.".into(), vec![C::button("Blender для Linux ↗", Effect::Website("https://www.blender.org/download/")), C::button("Baku для Windows ↗", Effect::Website("https://anoma.ly/baku/")), C::menu("Пример задания", M::Example)]),
+            M::Example => ("Попробуй так. «Сделай настольный светильник в форме Сатурна. Радиус шара 9 см, под ним устойчивая подставка. Покажи вид сбоку».".into(), vec![]),
+            M::Models => ("Для длинных задач и общения нужна локальная модель. Перед загрузкой покажу её размер.".into(), vec![open("Все модели", S::Models)]),
+            M::About => ("Atleyra выпускает fxfd24. Сведения о компонентах и условиях моделей собраны в разделе «Об Atleyra».".into(), vec![open("Об Atleyra", S::About)]),
         };
         if !choices.is_empty() {
             choices.push(C::new("Оставить как есть", P::Cancel));
@@ -620,10 +717,7 @@ fn slot(text: &str) -> Option<usize> {
 }
 fn wants_tour(s: &str) -> bool {
     static TOUR: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(concat!(
-        r"^(?:орби )?(?:пожалуйста )?(?:(?:покажи|расскажи) (?:мне )?(?:что (?:ты )?умеешь|возможности(?: орби| orbit| приложения)?)|",
-        r"(?:(?:включи|покажи|запусти|открой|начни|повтори|проведи|хочу посмотреть) (?:мне )?)?(?:обзор|демо|экскурсию|знакомство)(?: приложения| орби| orbit| по (?:чату|приложению|орби|orbit)| с орби)?|",
-        r"(?:покажи|открой|запусти|повтори) (?:обучение|подсказки (?:орби|orbit)))(?: пожалуйста)?$")).unwrap()
+        Regex::new(concat!(r"^(?:орби )?(?:пожалуйста )?(?:(?:покажи|расскажи) (?:мне )?(?:что (?:ты )?умеешь|возможности(?: орби| orbit| приложения)?)|", r"(?:(?:включи|покажи|запусти|открой|начни|повтори|проведи|хочу посмотреть) (?:мне )?)?(?:обзор|демо|экскурсию|знакомство)(?: приложения| орби| orbit| по (?:чату|приложению|орби|orbit)| с орби)?|", r"(?:покажи|открой|запусти|повтори) (?:обучение|подсказки (?:орби|orbit)))(?: пожалуйста)?$")).unwrap()
     });
     s.chars().count() <= 100 && TOUR.is_match(s)
 }

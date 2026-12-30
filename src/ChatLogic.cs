@@ -13,7 +13,7 @@ namespace Orbit {
         // Only locally constructed choices can run code. A choice is bound to
         // the current turn. It isn't serialized or parsed from model output.
         sealed class Choice {
-            public string Label;
+            public string Label,ProposedDraft;
             public Action Run;
             public bool Keep,CanAnswer,AcceptYes;
         }
@@ -24,8 +24,8 @@ namespace Orbit {
             turn++;choices.Clear();pendingCity=false;handoff=null;
             CancelChatCity();
         }
-        Choice Pick(string label,Action action,bool keep=false,bool canAnswer=false,bool acceptYes=false) {
-            return new Choice {Label=label,Run=action,Keep=keep,CanAnswer=canAnswer,AcceptYes=acceptYes};
+        Choice Pick(string label,Action action,bool keep=false,bool canAnswer=false,bool acceptYes=false,string proposedDraft=null) {
+            return new Choice {Label=label,Run=action,Keep=keep,CanAnswer=canAnswer,AcceptYes=acceptYes,ProposedDraft=proposedDraft};
         }
         Choice NextChoice(string label,Action action) {return Pick(label,action,true,true);}
         Choice SectionButton(string label,Section choice) {
@@ -49,6 +49,7 @@ namespace Orbit {
         }
         void Choose(Choice option) {
             if(option==null || !choices.Contains(option) || chatGeneration!=null || ai!=null || speech.Busy || historyOpen) return;
+            if(option.ProposedDraft!=null && !MayPrepareTask(option.ProposedDraft)) return;
             CloseChatMenu(false);EndTour();
             // The navigation choices remain usable on returning from a section.
             if(!option.Keep) {ClearChoices();ChatPaint();}
@@ -61,11 +62,11 @@ namespace Orbit {
             ClearChoices();choices.AddRange(buttons);
             ChatPaint();SaveDialogues();
         }
-        void Ask(string text) {
+        void Ask(string text,bool keepDraft=false) {
             var d=ChatBook.Current;
             ChatBook.Touch(d);
             d.Add(new Message(true,text));
-            ClearChoices();phraseBox.Clear();
+            ClearChoices();if(!keepDraft) phraseBox.Clear();
         }
         void Request(string text) {
             if(chatGeneration!=null || speech.Busy || ai!=null || historyOpen) return;
@@ -91,8 +92,19 @@ namespace Orbit {
             EndTour();
             if(Model.Neural(BrainKey)) {
                 Say("Это похоже на задачу для ПК. В режиме «Действия» я смогу изучить список программ и выбранное окно. Перед важными шагами попрошу подтверждение.",
-                    Pick("Подготовить задачу",delegate {PrepareTask(prompt);}),
+                    Pick("Подготовить задачу",delegate {PrepareTask(prompt);},proposedDraft:prompt),
                     Pick("Только обсудить",delegate {if(prompt.Length>0) Reply(prompt);}));
+            } else if(prompt.Length<=900 && new TaskText(prompt).Addressed) {
+                if(forcedLite) {
+                    Say("Чтобы подготовить сообщение в окне, открой обычную версию Атлейры и выбери локальную модель. В Lite я могу открыть приложение.");
+                    return;
+                }
+                Say(Lite?"Для сообщений внутри приложений включи обычный режим и выбери локальную модель.":
+                    "Чтобы найти чат и подготовить сообщение, выбери локальную модель. Текст просьбы останется в поле ввода.",
+                    Pick(Lite?"Режим работы":"Выбрать модель",delegate {
+                        if(phraseBox.Text.Length==0) phraseBox.Text=prompt;
+                        OpenCenter(Lite?Section.Performance:Section.Models);
+                    },proposedDraft:prompt));
             } else {
                 Say((BrainKey=="rules"?"Такая команда не входит в базовый набор. ":"")+
                     "Что нужно делать? Открывать программы и переключать окна я умею без загрузок. Для работы внутри приложений понадобится модель.",
@@ -100,7 +112,7 @@ namespace Orbit {
                         if(BrainKey!="rules") SelectBrain("rules",true);
                         actionMode=true;phraseBox.Text=prompt;CueActions();
                         AssistantStatus("Включил команды Windows. Проверь фразу и нажми Enter.");phraseBox.Focus();
-                    }),Pick("Подобрать модель для ПК",delegate {SuggestModel("");}),
+                    },proposedDraft:prompt),Pick("Подобрать модель для ПК",delegate {SuggestModel("");}),
                     Pick("Как это работает?",delegate{StartTour(false);},true));
             }
         }
@@ -117,6 +129,10 @@ namespace Orbit {
             string input=phraseBox.Text.Trim();
             if(input.Length==0) {AssistantStatus("Напиши сообщение или нажми микрофон.");phraseBox.Focus();return;}
             if(actionMode) {Plan(input,true);return;}
+            // A quoted payload is data, even when it names a tour, a skill or a timer.
+            if(input.Length<=900 && new TaskText(input).Addressed) {
+                Ask(input);OfferActions(input);return;
+            }
             string clean=Mini.Clean(input);
             if(choices.Count!=0 || pendingCity) {
                 if(AnswerChoice(clean)) return;
@@ -130,7 +146,7 @@ namespace Orbit {
             if((!neural || ClearLocalCommand(clean)) && ClassicIntent(Mini.Intent(input))) {
                 Plan(input,false);return;
             }
-            if(input.Length<=900 && (TaskStart.IsMatch(clean) || new TaskText(input).Addressed) && !clean.StartsWith("напиши код")) {
+            if(input.Length<=900 && TaskStart.IsMatch(clean) && !clean.StartsWith("напиши код")) {
                 if(BrainKey=="rules" && DesktopActions.Describe(input,commandTarget)!=null) Plan(input,false);
                 else {Ask(input);OfferActions(input);}
                 return;

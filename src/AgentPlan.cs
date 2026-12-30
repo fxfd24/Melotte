@@ -150,6 +150,8 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
         }
         public AgentPlan(string goal,IList<string> past,DeskApp[] apps,Scene observation,WindowPermit permit=null) {
             view=observation;
+            if(permit!=null && !permit.Bound(view,goal))
+                throw new System.IO.InvalidDataException("Окно или задача изменились. Остановился до следующего шага.");
             intent=permit==null?new TaskText(goal):permit.Text;
             request=" "+Mini.Clean(intent.Instruction)+" ";
             bool scoped=view!=null && permit!=null && intent.ExactDraft;
@@ -187,13 +189,15 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
                 bool hasEditor=view.Controls.Any(c=>c.Edit && !c.Search && c.Enabled);
                 bool destination=scoped && intent.AtDestination(view);
                 var draft=scoped?permit.CheckedDraft(view):null;
+                var entry=destination?permit.EmptyComposer(view):null;
                 bool canSubmit=destination && intent.Send && draft!=null && !view.Truncated && !ambiguous;
                 canFinish=!scoped && !(records.Any(kv=>kv.Value>0 && kv.Key.Activates && !hasEditor) &&
                     Regex.IsMatch(request,@" (?:открой|открыть|перейди|open) "));
                 if(scoped) {
                     text.AppendLine("Target: "+intent.Recipient+(destination?" [active]":" [not confirmed]"));
                     if(canSubmit) text.AppendLine("The requested text matches the draft exactly. Choose submission for user review.");
-                    else if(destination) text.AppendLine("Use an empty message field. The user's literal text is provided by Atleyra.");
+                    else if(entry!=null) text.AppendLine("Choose the available message field. Atleyra supplies the exact text.");
+                    else if(destination) text.AppendLine("No verified empty editor. Never replace existing text.");
                     else text.AppendLine("Locate the target. A highlighted row alone does not mean the target is open.");
                 }
                 bool standalone=!view.Controls.Any(c=>c.Enabled && (c.Clickable || c.Search)) && view.Controls.Count(c=>c.Edit)==1;
@@ -206,7 +210,8 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
                 int i=0;
                 foreach(var c in view.Controls.OrderByDescending(c=>c.Edit || c.Selected || c.Focused)
                     .ThenByDescending(c=>Score(c.Name,intent.Instruction)).ThenByDescending(c=>c.Clickable)) {
-                    if(scoped && !(c.Search || c.Edit && destination || records.ContainsKey(c) && records[c]>0 ||
+                    if(scoped && !(c.Search && !destination && c.Value=="" || c==entry || c==draft ||
+                        records.ContainsKey(c) && records[c]>0 ||
                         canSubmit && TaskText.SubmitButton(c))) continue;
                     if(canSearch && c.Record && !c.Selected && !c.Focused && !c.Edit && !c.Scroll && records.ContainsKey(c) && records[c]==0) continue;
                     if(text.Length>3600 || i>=46) {text.AppendLine("Показана часть элементов.");break;}
@@ -215,7 +220,7 @@ OPEN selects an app. CLICK selects a matching visible item. Check that the selec
                     bool repeated=past.Any(s=>s.StartsWith("Ввести в «"+c.Label+"»",StringComparison.Ordinal));
                     bool type=c.Enabled && c.Edit && String.IsNullOrEmpty(c.Value) && !repeated;
                     if(scoped) type=type && !permit.HasDraft && (c.Search?!destination && best==0:
-                        destination && TaskText.Composer(c) && view.Controls.Count(TaskText.Composer)==1);
+                        c==entry);
                     if(type && (!ambiguous && !wrongSelection || c.Search)) {Add("TYPE"+n,Operation.Type,c);codes+="TYPE"+n+" ";}
                     if(scoped?canSubmit && c==draft:!ambiguous && (!wrongSelection || c.Search) && c.Enabled && c.Edit &&
                         (!c.Document && !standalone || explicitEnter || c.Search) &&
