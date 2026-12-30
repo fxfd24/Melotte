@@ -15,6 +15,10 @@ namespace Orbit {
             catch(InvalidDataException){return true;}
         }
         void CheckPlaybackTasks() {
+            Assert(ControlView.TabName("Север - Memory usage - 20.6 MB")=="Север" &&
+                ControlView.TabName("Альфа - Использование памяти - 31,7 МБ")=="Альфа" &&
+                ControlView.TabName("Север - Memory usage - 20.6 MB - 2")!="Север" &&
+                ControlView.TabName("Север - 21 MB")!="Север","Drop only a final numeric tab resource counter");
             var app=new DeskApp{Name="Nimbus",Window=new IntPtr(21),Pid=42,Started=101,Current=true};
             var apps=new[]{new DeskApp{Name="Другой плеер"},app};
             const string task="Включи музыку";
@@ -116,8 +120,11 @@ namespace Orbit {
             Assert(select.Review(visit,nav) && new AgentPlan(visit,new[]{select.Trace},apps,scene,nav).Options.Single().Op==Operation.Wait,
                 "One tab selection per playback task");
             tab.Selected=true;
+            Assert(new AgentPlan(visit,new[]{select.Trace},apps,scene,nav).Options.Single().Op==Operation.Wait &&
+                Refused(nav,start,visit),"An early selection change cannot authorize the previous page's player");
+            scene.Title="Радио — Nimbus";
             Assert(new AgentPlan(visit,new[]{select.Trace},apps,scene,nav).Options.Single().Item==play,
-                "A newly selected tab provides destination evidence");
+                "The requested tab and new title agree");
             scene.Controls.Remove(tab);nav=new WindowPermit(app,visit,false);
             scene.Title="Загрузка…";
             Assert(new AgentPlan(visit,new[]{route.Trace},apps,scene,nav).Options.Single().Op==Operation.Wait,"Wait for navigation");
@@ -126,7 +133,36 @@ namespace Orbit {
             Assert(ready.Item==play && !ready.Review(visit,nav),"Act on the requested page after navigation");
             CheckChangingControls(app);
         }
+        void CheckNegativeTasks(DeskApp app) {
+            var page=new Scene {App=app,Title="Каталог"};
+            var disabled=TransportControl("a","Мои заказы");disabled.Enabled=false;
+            var other=TransportControl("b","Удалить заказ");
+            page.Controls.Add(disabled);page.Controls.Add(other);
+            const string goal="Покажи мои заказы";
+            var locked=new WindowPermit(app,goal,false);
+            Assert(new AgentPlan(goal,new string[0],new[]{app},page,locked).Options.Single().Op==Operation.Ask,
+                "No fallback to a different button or success on an unavailable destination");
+            foreach(var text in new[]{"Не открывай заказ","Айлби, пожалуйста, не меняй настройки","Не запускай плеер","Please do not play video","Стоп"}) {
+                var grant=new WindowPermit(app,text,false);
+                var press=new DeskAction {View=page,Item=other,Op=Operation.Click};
+                Assert(new AgentPlan(text,new string[0],new[]{app},null).Options.Single().Op==Operation.Stop &&
+                    new AgentPlan(text,new string[0],new[]{app},page,grant).Options.Single().Op==Operation.Stop &&
+                    Refused(grant,press,text),"A negative instruction cannot advance through any control");
+            }
+            Assert(!new TaskText("Введи «Не запускай»").Refusal,"A quoted refusal remains text");
+            const string find="Найди «План 42»";
+            var search=new ControlView {Key="q",Kind="edit",Name="Поиск",Edit=true,Enabled=true,Value=""};
+            page.Controls.Add(search);page.Controls.Add(TransportControl("similar","План 43"));
+            var permit=new WindowPermit(app,find,false);
+            var type=new AgentPlan(find,new string[0],new[]{app},page,permit).Options.Single();
+            Assert(type.Op==Operation.Type && type.Argument=="План 42" && type.Item==search &&
+                type.Review(find,permit),"An exact query outranks a near match without expanding typing permission");
+            page.Controls.Add(new ControlView {Key="q2",Kind="edit",Name="Search",Edit=true,Enabled=true,Value=""});
+            Assert(new AgentPlan(find,new string[0],new[]{app},page,permit).Options.Single().Op==Operation.Ask,
+                "Ambiguous search needs clarification");
+        }
         void CheckChangingControls(DeskApp app) {
+            CheckNegativeTasks(app);
             const string goal="Перейди к уведомлениям";
             var permit=new WindowPermit(app,goal,false);
             var page=new Scene {App=app,Title="Настройки"};

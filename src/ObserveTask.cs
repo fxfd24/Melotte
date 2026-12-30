@@ -19,6 +19,7 @@ namespace Orbit {
         }
         const string liveLoad=@"^(?:загрузка|загружается|loading|please wait|подождите)(?:…|\.{1,3})?(?:$| [—–-] )";
         DeskAction ObserveTask(IList<string> past,DeskApp[] apps,WindowPermit permit) {
+            if(intent.Refusal) return Decision(Operation.Stop,"Оставил всё как есть.");
             if(intent.ExactDraft || intent.Addressed) return null;
             var playback=permit==null?PlaybackGoal.Read(intent.Request):permit.Playback;
             if(view==null) {
@@ -36,6 +37,22 @@ namespace Orbit {
                 if(Mini.Clean(first).Length>=2 && request.Contains(" "+Mini.Clean(first)+" "))
                     return Decision(Operation.Done,"Открыто окно «"+Short(first,120)+"». Ничего не менял.");
                 return Decision(Operation.Ask,"Оставил окно без изменений. Что проверить на экране?");
+            }
+            if(playback==null && !view.Visual && !intent.Negated && (permit==null || !permit.HasDraft)) {
+                // A disabled requested target is not an invitation to try
+                // another command. Never treat it as evidence of success.
+                var unavailable=view.Controls.FirstOrDefault(c=>!c.Enabled && !c.Visual && (c.Clickable || c.Edit) &&
+                    intent.Named(c.Name) && !past.Contains("Нажать «"+c.Name+"»") && !view.Controls.Any(d=>d.Enabled && !d.Visual &&
+                        (d.Clickable || d.Edit) && TaskText.Same(c.Name,d.Name)));
+                if(unavailable!=null) return Decision(Operation.Ask,"Элемент «"+unavailable.Name+"» недоступен. Как продолжить?");
+                if(intent.SearchQuote.Length>0 && !view.Truncated && permit!=null &&
+                    !view.Controls.Any(c=>c.Edit && !c.Search && TaskText.Same(c.Value,intent.SearchQuote)) &&
+                    !view.Controls.Any(c=>!c.Visual && c.Enabled && !c.Edit && c.Clickable && TaskText.Same(c.Name,intent.SearchQuote))) {
+                    var searches=view.Controls.Where(c=>c.Enabled && !c.Visual && c.Search).ToArray();
+                    if(searches.Length>1) return Decision(Operation.Ask,"Вижу несколько полей поиска. Уточни, какое нужно.");
+                    if(searches.Length==1 && searches[0].Value=="" && !past.Any(s=>s.StartsWith("Ввести ")))
+                        return Decision(Operation.Type,intent.SearchQuote,searches[0]);
+                }
             }
             if(permit!=null && permit.HasDraft && !intent.Send && !intent.ExplicitEnter &&
                 !Regex.IsMatch(Mini.Clean(intent.Instruction),@"\b(затем|потом|далее|нажми|сохрани|и|then|click|save|and)\b")) {
@@ -62,6 +79,7 @@ namespace Orbit {
                     return Decision(Operation.Wait,"Проверяю состояние плеера…");
                 }
                 if(Loading(view)) return Decision(Operation.Wait,"Жду загрузки страницы…");
+                if(permit.ChoseTab && !playback.Titled(view)) return Decision(Operation.Wait,"Жду открытия вкладки…");
                 if(playback.Here(view)) {
                     if(button.Length>1)
                         return Decision(Operation.Ask,"Вижу несколько кнопок плеера. Уточни, какую запись ты имеешь в виду.");
@@ -79,7 +97,6 @@ namespace Orbit {
                 }
                 // A different page can contain an unrelated player. Do not
                 // press its buttons. Prefer the requested visible destination.
-                if(permit.ChoseTab) return Decision(Operation.Wait,"Жду открытия вкладки…");
                 var tabs=playback.MatchingTabs(view);
                 if(tabs.Length>1) return Decision(Operation.Ask,"Вижу несколько вкладок с этим названием. Уточни, какая нужна.");
                 if(tabs.Length==1 && playback.CanSelect(view,tabs[0])) return Decision(Operation.Click,"",tabs[0]);

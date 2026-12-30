@@ -198,6 +198,9 @@ namespace Orbit {
             reviewBrain=BrainKey;
             localAction=null;description=null;
             var request=new TaskText(planned);
+            if(model && request.Refusal) {
+                AssistantStatus("Оставил всё как есть. Задача не запущена.");return;
+            }
             if(request.UnclearSymbol) {
                 AssistantStatus("Не начинаю задачу. Укажи одного адресата и точный текст сообщения.");return;
             }

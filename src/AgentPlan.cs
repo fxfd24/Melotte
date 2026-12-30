@@ -21,6 +21,14 @@ namespace Orbit {
         public string Kind,Name,Value,Key,ParentKey;
         public Rect Box;
         public bool Edit,Selected,Focused,Enabled,Clickable,Visual,Scroll,Selectable,DataRow,Document,Activates,InvokableButton,Tab;
+        // A tab can acquire a live resource counter after its title is read.
+        // Keep the full title and all other context, including the tab ID.
+        static readonly Regex MemorySuffix=new Regex(
+            @"\s+-\s+(?:memory usage|использование памяти|потребление памяти|занимаемая память)\s+-\s+\d+(?:[.,]\d+)?\s*(?:KB|MB|GB|КБ|МБ|ГБ)\s*\z",
+            RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
+        internal static string TabName(string raw) {
+            return AgentPlan.Short(MemorySuffix.Replace(raw??"",""),130);
+        }
         // A provider can combine title, status and a preview in one list item.
         // Never put status lines or message previews into a list title.
         internal static string RowName(string raw) {

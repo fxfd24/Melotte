@@ -64,15 +64,17 @@ namespace Orbit {
             Assert(touring && flight==null && choices.Count==0 && !actionMode,"Explicit tour is local");
             phraseBox.Text="Другой вопрос";Assert(!touring && !tourTimer.IsEnabled,"Typing ends a requested tour");
             NewChat();
+            SetChatDimensions(394,604);ZoomChat(100);
             prefs.Brain="mini";
             const string playerGoal="Включи музыку в этом окне";
             Request(playerGoal);
             Assert(!actionMode && flight==null && modelDownload==null && localAction==null,"A model offer never grants access");
             if(!Lite) {
-                AnswerChoice("да");
-                Assert(choices.Count==3 && choices[0].Label.Contains("4B") && modelDownload==null && !actionMode && BrainKey=="mini",
-                    "Offer a tested model directly, never treat a conversational yes as download consent");
                 Snapshot("action-model");
+                AnswerChoice("да");
+                Assert(choices.Count==3 && choices[0].Label.StartsWith("Скачать") && ChatBook.Current.Messages.Last().Text.Contains("4B") &&
+                    modelDownload==null && !actionMode && BrainKey=="mini",
+                    "Offer a tested model directly, never treat a conversational yes as download consent");
                 var download=choices.First();phraseBox.Text="другой черновик";
                 Choose(download);
                 Assert(choices.Contains(download) && phraseBox.Text=="другой черновик","Keep a newer draft before model selection");
@@ -314,7 +316,26 @@ namespace Orbit {
             Assert(run.Stop.IsCancellationRequested && flight==null && !permit.Submitted && !progressTimer.IsEnabled && IsChat &&
                 !touring && !workPlanet.Running,"Stop cancels task and motion");
             run.Stop.Dispose();NewChat();
+            if(!Lite) CheckPlayerPermissionCard();
             CheckPointerArtwork();
+        }
+        void CheckPlayerPermissionCard() {
+            string prior=prefs.Brain;
+            prefs.Brain="Qwen3.5-4B";
+            const string task="Открой вкладку «Радио» и включи музыку";
+            var browser=new DeskApp{Name="Браузер",Pid=111,Started=888,Window=new IntPtr(21),Current=true};
+            var open=new DeskAction {Op=Operation.Open,App=browser};
+            var run=flight=new Flight {Opening=true,Step=1};
+            Review("Шаг 1   ·   Доступ к окну",ApprovalBody(open,task,"",""),ApprovalNote(open,task),
+                AuthorizeLabel(open,task),Orbi.Mood.Review);
+            Assert(draftBox.Text.Contains(task) && preview.Text.Contains("вкладку") && preview.Text.Contains("один раз") &&
+                applyPlan.IsDefault && allowVision.IsChecked!=true && run.Permit==null,
+                "One explicit window grant explains tab selection and playback, not image capture");
+            Snapshot("player-permission");
+            returnButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(run.Stop.IsCancellationRequested && flight==null && IsChat && run.Permit==null,"Cancel before access");
+            run.Stop.Dispose();
+            prefs.Brain=prior;NewChat();
         }
     }
 }

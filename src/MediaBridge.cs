@@ -282,6 +282,26 @@ namespace Orbit
             }
         }
 
+        // Spoken/typed requests specify a state. A multimedia toggle can
+        // reverse it or reach a different player after the review appeared.
+        internal Action RequestPlayback(bool play, Action<string> unavailable)
+        {
+            var target = session;
+            return async delegate {
+                if (disposed) return;
+                if (target == null || target != session) {
+                    unavailable("Плеер закрыт или сменился. Выбери нужное окно в «Действиях».");
+                    return;
+                }
+                try {
+                    var status = target.GetPlaybackInfo().PlaybackStatus;
+                    if (play ? status == Status.Playing : status == Status.Paused || status == Status.Stopped) return;
+                    if (await WinRT.WinTask(play ? target.TryPlayAsync() : target.TryPauseAsync())) return;
+                } catch (Exception error) { Debug.WriteLine(error); }
+                if (!disposed) unavailable("Плеер не подтвердил команду. Проверь его окно.");
+            };
+        }
+
         public void Toggle() { Control(0xB3, s => s.TryTogglePlayPauseAsync()); }
         public void Previous() { Control(0xB1, s => s.TrySkipPreviousAsync()); }
         public void Next() { Control(0xB0, s => s.TrySkipNextAsync()); }

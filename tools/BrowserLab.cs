@@ -58,7 +58,7 @@ media.onpause=()=>{ctl.textContent='Play';statusLine.textContent='Paused '+press
             var args="--user-data-dir=\""+Path.Combine(root,"profile")+"\" --no-first-run --no-default-browser-check "+
                 "--disable-background-networking --disable-sync --disable-background-mode --disable-extensions "+
                 "--window-size=1050,720 --new-window \""+new Uri(page).AbsoluteUri+"\" \""+new Uri(other).AbsoluteUri+"\"";
-            using(var time=new CancellationTokenSource(TimeSpan.FromSeconds(100)))
+            using(var time=new CancellationTokenSource(TimeSpan.FromSeconds(125)))
             using(var process=Process.Start(new ProcessStartInfo(browser,args){UseShellExecute=false,CreateNoWindow=true})) {
                 try {
                     var watch=Stopwatch.StartNew();
@@ -72,6 +72,12 @@ media.onpause=()=>{ctl.textContent='Play';statusLine.textContent='Paused '+press
                     var app=new DeskApp {Name=process.ProcessName,Process=process.ProcessName,Window=process.MainWindowHandle,
                         Pid=(uint)process.Id,Started=process.StartTime.Ticks,Current=true};
                     Task.Run(()=>Exercise(app,tag,time.Token)).GetAwaiter().GetResult();
+                    Island.CheckPlayerFlight(app);
+                    Task.Run(()=> {
+                        if(!DesktopActions.Restore(app,time.Token)) throw new Exception("Chrome is no longer active");
+                        Until(app,time.Token,s=>s.Controls.Any(c=>c.Name=="Play") && s.Controls.Any(c=>c.Name=="Paused 2"));
+                    }).GetAwaiter().GetResult();
+                    Console.WriteLine("OK: WPF action request, cancel before access, one fresh review, overlay, actual Chrome pause, verified result");
                 } finally {
                     if(!process.HasExited) {process.CloseMainWindow();if(!process.WaitForExit(3000)) process.Kill();}
                 }

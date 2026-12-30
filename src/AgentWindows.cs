@@ -75,7 +75,8 @@ namespace Orbit {
                 type==ControlType.CheckBox || type==ControlType.TabItem || type==ControlType.TreeItem ||
                 type==ControlType.RadioButton || type==ControlType.Hyperlink || type==ControlType.ComboBox ||
                 type==ControlType.DataItem || type==ControlType.SplitButton;
-            string label=type==ControlType.ListItem?ControlView.RowName(info.Name):AgentPlan.Short(info.Name,130);
+            string label=type==ControlType.ListItem?ControlView.RowName(info.Name):
+                type==ControlType.TabItem?ControlView.TabName(info.Name):AgentPlan.Short(info.Name,130);
             if(field && label.Length==0) label=AgentPlan.Short(info.HelpText,80);
             if(field && label.Length==0) label=VisibleLabel(el,root,app,bounds);
             if(PrivateField.IsMatch(label+" "+info.AutomationId+" "+info.ClassName+(field?" "+info.HelpText:""))) return null;

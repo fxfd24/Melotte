@@ -61,11 +61,14 @@ namespace Orbit {
             return clean==target || target.Length>=5 && (target.EndsWith("у",StringComparison.Ordinal) || target.EndsWith("е",StringComparison.Ordinal)) &&
                 clean==target.Substring(0,target.Length-1)+"а";
         }
-        public bool Here(Scene view) {
+        public bool Titled(Scene view) {
             string wanted=Destination(view.App);
-            if(wanted=="") return true;
-            return Regex.Split(view.Title??"",@"\s+[|—–-]\s+").Any(s=>SameName(s,wanted)) ||
-                view.Controls.Any(c=>c.Tab && c.Selected && !c.Visual && SameName(c.Name,wanted));
+            return wanted=="" || Regex.Split(view.Title??"",@"\s+[|—–-]\s+").Any(s=>SameName(s,wanted));
+        }
+        public bool Here(Scene view) {
+            if(Titled(view)) return true;
+            string wanted=Destination(view.App);
+            return view.Controls.Any(c=>c.Tab && c.Selected && !c.Visual && SameName(c.Name,wanted));
         }
         public ControlView[] MatchingTabs(Scene view) {
             string wanted=Destination(view.App);

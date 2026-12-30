@@ -228,6 +228,9 @@ namespace Orbit {
         }
         async void StartFlight(string goal) {
             if(checking || flight!=null || !Model.Neural(BrainKey) || !expanded || page!=Page.Agent) return;
+            await RunWindowTask(goal);
+        }
+        async Task RunWindowTask(string goal) {
             var intent=new TaskText(goal);
             var run=flight=new Flight();
             ai=run.Stop;
@@ -294,7 +297,7 @@ namespace Orbit {
                     var log=new Progress<string>(text=>{
                         if(flight==run && run.Compact && run.Step==step && run.State==Orbi.Mood.Planning) progressTitle.Text=text;
                     });
-                    var action=await plan.Next(Brain,key,log,token);
+                    var action=await plan.Next(plan.NeedsModel?Brain:null,key,log,token);
                     token.ThrowIfCancellationRequested();
                     if(action==null) {result="Модель не выбрала допустимый шаг. Уточни задачу.";break;}
                     if(action.Op==Operation.Done || action.Op==Operation.Stop) {

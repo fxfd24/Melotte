@@ -160,7 +160,7 @@ namespace Orbit {
             if(actionMode) {Plan(input,true);return;}
             // A quoted payload is data, even when it names a tour, a skill or a timer.
             if(input.Length<=900 && (new TaskText(input).Addressed || PlaybackGoal.WindowRequest(input) ||
-                Model.Neural(BrainKey) && !media.Available && PlaybackGoal.Read(input)!=null)) {
+                !Lite && !media.Available && PlaybackGoal.Read(input)!=null)) {
                 Ask(input);OfferActions(input);return;
             }
             string clean=Mini.Clean(input);
@@ -213,7 +213,7 @@ namespace Orbit {
         }
         Choice ChatModelButton(Model model,string prompt,bool forTask=false) {
             bool installed=Models.Ready(model);
-            return Pick(installed?"Включить "+model.name:model.name+"  ·  "+Hardware.Bytes(Models.Missing(model)),
+            return Pick(installed?"Включить "+model.name:(forTask?"Скачать":model.name)+"  ·  "+Hardware.Bytes(Models.Missing(model)),
                 delegate {
                     if(installed && Models.Ready(model) && !Lite && Models.Machine.Fits(model)) {
                         SelectBrain(model.key,true);
