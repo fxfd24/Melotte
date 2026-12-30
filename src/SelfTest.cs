@@ -144,6 +144,10 @@ namespace Orbit {
             var hw=new Hardware {GPU="NVIDIA GeForce RTX 4060",VRam=8,Ram=32,FreeRam=16,FreeDisk=48,Threads=20,Vulkan=true};
             hw.Recommend();Assert(hw.Recommended=="Qwen3.5-4B" && hw.OnGPU(Model.Find(hw.Recommended)),"GPU fit");
             var compact=new Hardware {Ram=8,FreeRam=4,Threads=6};
+            var localModel=Model.Find("Qwen3.5-4B");
+            Assert(Hardware.CanStartCPU(localModel,8,8) && !Hardware.CanStartCPU(localModel,2,8) &&
+                !Hardware.CanStartCPU(localModel,8,1) && !ModelStore.HasSpace(1024L*1024*1024,900L*1024*1024) &&
+                ModelStore.HasSpace(1024L*1024*1024,400L*1024*1024),"Check free RAM, commit budget and current disk space");
             Assert(ModelStore.ChooseForActions(hw,m=>false,m=>true).key=="Qwen3.5-4B" &&
                 ModelStore.ChooseForActions(compact,m=>false,m=>true).key=="Qwen3.5-2B" &&
                 ModelStore.ChooseForActions(hw,m=>m.key=="Qwen3.5-2B",m=>true).key=="Qwen3.5-2B" &&

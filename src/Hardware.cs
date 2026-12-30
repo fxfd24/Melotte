@@ -50,6 +50,16 @@ namespace Orbit {
         public bool OnGPU(Model model) {return Vulkan && VRam*.91>=model.Need;}
         public bool OnCPU(Model model) {return Ram-Math.Max(2.5,Ram*.16)>=model.Need;}
         public bool Fits(Model model) {return OnGPU(model) || OnCPU(model);}
+        // The capacity check in the catalogue cannot predict how much memory
+        // other programs will use by the time the process actually starts.
+        internal static bool CanStartCPU(Model model,double available,double commit) {
+            return available>=model.Need+.5 && commit>=model.Need+.5;
+        }
+        internal static void CheckCPU(Model model) {
+            var mem=new MemoryStatus {Length=(uint)Marshal.SizeOf(typeof(MemoryStatus))};
+            if(GlobalMemoryStatusEx(ref mem) && !CanStartCPU(model,mem.Available/GiB,mem.FreePage/GiB))
+                throw new InvalidDataException("Для запуска на процессоре мало свободной памяти. Закрой лишние программы или выбери модель поменьше.");
+        }
         public string Fit(Model model) {
             if (OnGPU(model)) return "На видеокарте";
             if (!OnCPU(model)) return "Мало памяти";

@@ -59,6 +59,7 @@ namespace Orbit {
         }
         void Launch(Model model,bool gpu,CancellationToken cancel) {
             cancel.ThrowIfCancellationRequested();
+            if(!gpu) Hardware.CheckCPU(model);
             token=Secret();
             int port=FreePort();
             endpoint="http://127.0.0.1:"+port;
