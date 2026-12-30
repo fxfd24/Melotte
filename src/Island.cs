@@ -275,10 +275,15 @@ namespace Orbit {
             double x=(stage.Width-w)*map.X,y=(stage.Height-h)*map.Y;
             Canvas.SetLeft(surface,x);Canvas.SetTop(surface,y);
             Canvas.SetLeft(outline,x);Canvas.SetTop(outline,y);
-            bool lone=prefs.Appearance==0 && !quick && !recordVisible && !hasBanner && !alarm && t<.015;
-            UI.Show(outline,!lone);surface.Background=lone?UI.Clear:islandBackground;
+            bool greeting=hasBanner && bannerIcon.Child is Orbi;
+            if(foldingGreeting && (expanded || quick || recordVisible || w<=compact.Width+.05)) foldingGreeting=false;
+            bool lone=prefs.Appearance==0 && !quick && !recordVisible && !hasBanner && !alarm && !foldingGreeting && t<.015;
+            double paper=(greeting || foldingGreeting) && prefs.Appearance==0 && !recordVisible
+                ?WindowMap.Clamp((w-68)/54,0,1):1;
+            UI.Show(outline,!lone);outline.Opacity=paper;
+            surface.Background=lone?UI.Clear:paper==1?islandBackground:GreetingPaper(paper);
             UI.Show(scenery,!lone && (prefs.Wall!=0 || artwork!=null || expanded));
-            double backgroundLevel=expanded && page==Page.Options?0:expanded && page==Page.Agent?.48:1;
+            double backgroundLevel=expanded && page==Page.Options?0:expanded && page==Page.Agent?.48:paper;
             if(scenery.Opacity!=backgroundLevel) scenery.Opacity=backgroundLevel;
             if(!lone && (prefs.Wall!=0 || artwork!=null || expanded)) scenery.Size(w,h,prefs.Wall,artwork);
             outline.Width=surface.Width=w;outline.Height=surface.Height=h;
@@ -300,8 +305,11 @@ namespace Orbit {
             UI.Show(banner,t<.62 && (hasBanner||alarm));
             compact.Opacity=WindowMap.Clamp(1-t/handoff,0,1);
             banner.Opacity=WindowMap.Clamp(1-t/.62,0,1);
-            Canvas.SetLeft(compact,(w-compact.Width)/2); Canvas.SetTop(compact,(h-compact.Height)/2);
-            Canvas.SetLeft(banner,(w-banner.Width)/2); Canvas.SetTop(banner,(h-banner.Height)/2);
+            double compactX=(w-compact.Width)/2;
+            if(foldingGreeting) compactX=Math.Max(compactX,w-compact.Width-18);
+            Canvas.SetLeft(compact,compactX); Canvas.SetTop(compact,(h-compact.Height)/2);
+            Canvas.SetLeft(banner,greeting?0:(w-banner.Width)/2); Canvas.SetTop(banner,(h-banner.Height)/2);
+            if(greeting) LayoutGreeting(w,h);
         }
         void Tick() {
             CheckScreen();

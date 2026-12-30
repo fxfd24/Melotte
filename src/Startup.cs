@@ -1,9 +1,34 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace Orbit {
     partial class Island {
+        bool foldingGreeting;
+        readonly ScaleTransform greetingScale=new ScaleTransform(1,1,30,22);
+        readonly SolidColorBrush greetingPaper=new SolidColorBrush();
+        double greetingTextWidth;
+        void MeasureGreeting() {
+            var available=new Size(Double.PositiveInfinity,Double.PositiveInfinity);
+            bannerTitle.Measure(available);bannerBody.Measure(available);
+            greetingTextWidth=Math.Max(bannerTitle.DesiredSize.Width,bannerBody.DesiredSize.Width);
+        }
+        Brush GreetingPaper(double opacity) {
+            // Leave the shared theme brush untouched.
+            greetingPaper.Color=((SolidColorBrush)islandBackground).Color;
+            greetingPaper.Opacity=opacity;
+            return greetingPaper;
+        }
+        void LayoutGreeting(double w,double h) {
+            // Use the actual spring width, including a reversal before it settles.
+            double faceX=Math.Max((w-bannerIcon.Width)/2,w-82);
+            Canvas.SetLeft(bannerIcon,faceX);
+            greetingScale.ScaleX=greetingScale.ScaleY=Math.Min(1,Math.Min(w/68,h/48));
+            double extra=faceX-Canvas.GetLeft(bannerTitle)-greetingTextWidth-8;
+            double a=WindowMap.Clamp(extra/58,0,1);
+            bannerTitle.Opacity=bannerBody.Opacity=a*a*(3-2*a);
+        }
         double chatGreetingUntil,returnGreetingAt,lastGreeting=-60;
         bool? StartupChoice {
             get {
@@ -53,6 +78,21 @@ namespace Orbit {
             if(ticks<=0 || ticks>DateTime.UtcNow.Ticks) return "Пока нет отметки о запуске";
             return "Запуск свёрнутым · "+new DateTime(ticks,DateTimeKind.Utc).ToLocalTime().ToString("dd.MM.yyyy  HH:mm");
         }
+        void CheckGreetingFrames() {
+            Assert(greetingTextWidth>50 && greetingTextWidth<196,"Greeting strings fit one line");
+            foreach(double w in new[]{52,68,105,156,202,242,276,306,184,68}) {
+                width.Value=w;height.Value=w<70?42:66;
+                LayoutSurface();
+                double left=Canvas.GetLeft(banner)+Canvas.GetLeft(bannerIcon);
+                double inset=(1-greetingScale.ScaleX)*bannerIcon.Width/2;
+                Assert(left+inset>=0 && left+bannerIcon.Width-inset<=w && ChatFaces(surface,true)==1,
+                    "Greeting stays in frame at "+w);
+                Assert(bannerTitle.Opacity==bannerBody.Opacity && (bannerTitle.Opacity==0 ||
+                    Canvas.GetLeft(bannerTitle)+greetingTextWidth+8<=left),"Show whole greeting only");
+                if(w==306) Assert(bannerTitle.Opacity==1,"Greeting visible on arrival");
+            }
+            Settle();
+        }
         void CheckGreeting() {
             const string exe="\"C:\\Atleyra\\Atleyra.exe\" --tray";
             Assert(Preferences.StartupState(null,exe)==false && Preferences.StartupState(exe.ToLowerInvariant(),exe)==true &&
@@ -68,11 +108,15 @@ namespace Orbit {
             ShowGreeting(false);ArrangeTestSurface();
             Assert(hasBanner && !expanded && bannerIcon.Child is Orbi && ChatFaces(surface,true)==1 && !ShowActivated,"Quiet startup and one visible Aylbi");
             Snapshot("startup-greeting");
+            CheckGreetingFrames();
             QueueReturn(Now+3);Assert(returnGreetingAt==0,"Coalesce a wake with recent start");
+            width.Value=86;LayoutSurface();
             Banner("timer","Таймер","Тест",2);ShowGreeting(true);
-            Assert(bannerTitle.Text=="Таймер" && !(bannerIcon.Child is Orbi) && Canvas.GetLeft(bannerTitle)==64,"Timer has priority");
+            Assert(bannerTitle.Text=="Таймер" && !(bannerIcon.Child is Orbi) && Canvas.GetLeft(bannerTitle)==64 &&
+                bannerTitle.Opacity==1 && bannerBody.Opacity==1,"Timer has priority even during opening");
             ClearBanner();QueueReturn(Now+70);GreetingTick(Now+72);
             Assert(hasBanner && bannerTitle.Text=="С возвращением!" && returnGreetingAt==0,"One delayed interactive wake");
+            CheckGreetingFrames();
             ClearBanner();BeginChatGreeting();
             Assert(welcomeTitle.Text==GreetingAt(DateTime.Now.Hour),"Manual launch greets in existing chat UI");
             GreetingTick(Now+8);Assert(welcomeTitle.Text=="Чем помочь?","Manual greeting expires");
