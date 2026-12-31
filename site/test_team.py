@@ -39,6 +39,13 @@ class AuthorTest(unittest.TestCase):
         self.post = POSTS[0]
         self.first = self.data["releases"][self.post["version"]][0]
 
+    def test_phone_instructions_point_to_the_wifi_release(self):
+        previous = Document(OUT / "blog/2.6.0/index.html")
+        wifi = Document(OUT / "blog/2.7.0/index.html")
+        self.assertIn("../2.7.0/#wifi-27", previous.links)
+        self.assertIn("wifi-27", wifi.ids)
+        self.assertIn("https://github.com/fxfd24/Melotte/blob/v2.7.0/phone/README.md", wifi.links)
+
     def test_rename_keeps_feed_identity_and_active_downloads(self):
         old = "https://fxfd24.github.io/Orbit/"
         new = "https://fxfd24.github.io/Melotte/"

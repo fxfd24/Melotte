@@ -196,8 +196,10 @@ def blog(posts, team):
         related_links = {
             "themes-26.png": ('../../style/#v2-212000-11001-0123-0173-012-012', "Примерить «Сияние» в браузере"),
             "paint-26.png": ('../../style/#v3-102000-00000-0123-0123-012-012-01413327001937', "Открыть пример своего фона"),
-            "phone-26.png": (f'{GIT}/blob/v2.6.0/phone/README.md', "Как соединить телефон и компьютер"),
+            "phone-26.png": ('../2.7.0/#wifi-27', "С версии 2.7.0 телефон подключается только по Wi-Fi. Открыть инструкцию"),
         } if version == "2.6.0" else {}
+        if version == "2.7.0":
+            related_links["wifi-27.png"] = (f'{GIT}/blob/v2.7.0/phone/README.md', "Как подключить телефон и что проверить, если QR не открывается")
         for feature in post["highlights"]:
             link = ""
             if feature["media"] in related_links:
