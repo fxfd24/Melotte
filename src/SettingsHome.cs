@@ -12,22 +12,50 @@ namespace Orbit {
                 string[] styles={"Айлби","Погода","Часы"};
                 HomeAction(0,Section.Phone,"device","Телефон");
                 HomeAction(184,Section.Tools,"grid","Виджеты");
-                UI.Text(body,p.ReadFailed?"Настройки временные":"Островок",8,56,346,13,p.ReadFailed?amber:UI.Grey,true);
-                UI.Panel(body,0,76,360,180,18,card);
-                HomeLink(76,Section.Appearance,"grid","Внешний вид",styles[p.Appearance]+" · "+new[]{"85%","100%","115%"}[p.Scale],false,36);
-                HomeLink(112,Section.Startup,"power","При запуске",host.StartupSummary(),false,36);
-                HomeLink(148,Section.General,"gear","Основные",p.Hover?"Наведение":"Щелчок",false,36);
-                HomeLink(184,Section.Player,"music","Музыка",MusicLooks[p.MusicLook],false,36);
-                HomeLink(220,Section.Performance,"bolt","Режим работы",host.Lite?"Lite":p.Performance==0?"Авто":"Обычный",true,36);
-                UI.Text(body,"Айлби",8,258,340,13,UI.Grey,true);
-                UI.Panel(body,0,280,360,144,18,card);
-                HomeLink(280,Section.Chat,"chat","Чат и история",p.SaveChats?"На этом ПК":"До выхода",false,36);
-                HomeLink(316,Section.Models,"pulse","Модели",Model.Display(host.BrainKey),false,36);
-                HomeLink(352,Section.Skills,"spark","Навыки",p.LearnSkills?"Обучение вкл.":"Обучение выкл.",false,36);
-                HomeLink(388,Section.Shield,"shield","Защита эфира",host.shield==null?"":host.shield.Paused?"Пауза":"Включена",true,36);
-                UI.Panel(body,0,436,360,78,18,card);
-                HomeLink(436,Section.Updates,"drop","Обновления",host.release!=null && host.release.Available?"Есть новая версия":"");
-                HomeLink(475,Section.About,"info","Об Атлейре",ReleaseInfo.Version,true);
+                UI.Text(body,p.ReadFailed?"Настройки временные":"Островок",8,60,346,13,UI.Grey,true);
+                UI.Panel(body,0,83,360,156,18,card);
+                HomeLink(83,Section.Appearance,"grid","Внешний вид",styles[p.Appearance]+" · "+new[]{"85%","100%","115%"}[p.Scale]);
+                HomeLink(122,Section.Startup,"power","При запуске",host.StartupSummary());
+                HomeLink(161,Section.General,"gear","Основные",p.Hover?"Наведение":"Щелчок");
+                HomeLink(200,Section.Player,"music","Музыка",MusicLooks[p.MusicLook],true);
+                UI.Text(body,"Айлби",8,251,340,13,UI.Grey,true);
+                UI.Panel(body,0,274,360,164,18,card);
+                HomeLink(274,Section.Chat,"chat","Чат и история",p.SaveChats?"На этом ПК":"До выхода",false,41);
+                HomeLink(315,Section.Models,"pulse","Модели",Model.Neural(host.BrainKey)?Model.Display(host.BrainKey):"Выбрать",false,41);
+                ComingSoon(356,"spark","Навыки");
+                ComingSoon(397,"shield","Защита эфира");
+                updateButton=UI.Button(body,0,461,176,46,null,"Обновления",delegate {Page(Section.Updates);},card,23);
+                RefreshUpdateButton();
+                var about=UI.Box(null,0,0,176,46);about.IsHitTestVisible=false;
+                UI.Put(about,UI.Icon("info",17,UI.Grey),13,14.5);
+                UI.Text(about,"Об Атлейре",38,12.5,91,14,UI.White,true);
+                UI.Text(about,ReleaseInfo.Version,118,14,45,12.3,UI.Grey,false,TextAlignment.Right);
+                UI.Button(body,184,461,176,46,about,"Об Атлейре · "+ReleaseInfo.Version,delegate {Page(Section.About);},card,23);
+            }
+            Button updateButton;
+            void RefreshUpdateButton() {
+                if(updateButton==null || active!=Section.Home) return;
+                bool newer=host.release!=null && host.release.Available;
+                bool ready=newer && host.prepared==host.release.Number;
+                bool busy=host.updateFetch!=null || host.updateCheck!=null;
+                bool current=host.checkedCurrent && !newer;
+                string hint=busy?"Проверяю":ready?"Готово к установке":newer?"Доступна версия "+host.release.Number:
+                    current?"Установлена последняя версия":Distribution.Store?"Microsoft Store":"Проверить наличие";
+                var tone=busy?UI.Grey:ready || current?green:newer?cyan:UI.Grey;
+                var cell=UI.Box(null,0,0,176,46);cell.IsHitTestVisible=false;
+                UI.Put(cell,UI.Icon(busy?"more":ready || current?"check":newer?"drop":"reset",18,tone),16,14);
+                UI.Text(cell,"Обновления",43,12.5,113,14,UI.White,true);
+                if(newer) UI.Panel(cell,152,20,7,7,4,tone);
+                UI.Name(updateButton,"Обновления · "+hint);
+                updateButton.Content=cell;
+            }
+            void ComingSoon(int y,string icon,string name) {
+                var view=UI.Box(body,0,y,360,41);
+                UI.Name(view,name+" · В разработке");
+                UI.Put(view,UI.Icon(icon,18,UI.Dim),15,11.5);
+                UI.Text(view,name,47,9,171,15,UI.Grey,true);
+                UI.Panel(view,221,8,124,25,12.5,UI.Tone("#282532","#ECE7FC"));
+                UI.Text(view,"В разработке",221,11.5,124,12.2,UI.Tone("#D7C5FB","#59358F"),true,TextAlignment.Center);
             }
             void HomeAction(int x,Section target,string icon,string name) {
                 var view=UI.Box(null,0,0,172,48);

@@ -35,9 +35,9 @@ namespace Orbit {
             tourSteps=new[]{
                 new Stopover("Напиши в чат","Например, «Поставь таймер на 10 минут». Начни печатать, чтобы закрыть обзор.",1,cy,w-2,keys-cy-4),
                 new Stopover("Можно голосом","Нажми на микрофон и скачай голосовой модуль. Речь распознаётся на этом ПК.",w-106,keys,41,41),
-                new Stopover("Выбери модель","Айлби Мини знает команды островка. Здесь можно выбрать модель для беседы.",9,keys,modeButton.Width,41),
+                new Stopover("Выбери модель","Здесь можно поменять локальную модель для общения и задач на компьютере.",9,keys,modeButton.Width,41),
                 new Stopover("Действия на ПК","Я спрошу разрешение на работу в выбранном окне. Esc остановит задачу.",Canvas.GetLeft(actionToggle),keys,actionToggle.Width,41),
-                new Stopover("Меню чата","Здесь собраны виджеты, настройки и навыки. Отсюда можно повторить обзор.",dots,10+Canvas.GetTop(chatOptions),button,button),
+                new Stopover("Меню чата","Здесь можно открыть виджеты и настройки, изменить размер текста и повторить обзор.",dots,10+Canvas.GetTop(chatOptions),button,button),
                 new Stopover("Удобное место","Тяни за шапку, чтобы переместить островок. За угол с точками можно растянуть чат.",48,10,chatHandleEnd-51,43)
             };
             Canvas.SetLeft(actionCue,Canvas.GetLeft(actionToggle)-2);
@@ -118,6 +118,7 @@ namespace Orbit {
             UI.Show(tourLayer,false);
         }
         void StartTour(bool automatic) {
+            if(!AgentReady) return;
             if(page!=Page.Agent || speech.Busy || ai!=null || chatGeneration!=null || downloading!=null || !expanded) return;
             CloseChatMenu(false);EndTour();ShowHistory(false);
             if(!prefs.MetOrbi) {prefs.MetOrbi=true;Save();}

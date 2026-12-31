@@ -8,28 +8,28 @@ namespace Orbit {
         void SetupHome() {
             Say("Как ты обычно работаешь за компьютером? Предложу настройки и покажу, что поменяется. Скажи «Учусь», «Играю» или «По пунктам». Можно и нажать кнопку.",
                 NextChoice("Учусь или работаю",delegate{Profile(0);}),
-                NextChoice("Играю или веду эфир",delegate{Profile(1);}),
+                NextChoice("Играю",delegate{Profile(1);}),
                 NextChoice("Хочу настроить по пунктам",delegate{SettingsList(0);}));
         }
         void SettingsList(int part) {
             switch(part) {
                 case 0:
                     Say("Что настроим в первую очередь?",NextChoice("Вид и положение",delegate{SettingsList(1);}),
-                        NextChoice("Модель, голос и навыки",delegate{SettingsList(2);}),
+                        NextChoice("Модель, голос и история",delegate{SettingsList(2);}),
                         NextChoice("Windows, приватность и обновления",delegate{SettingsList(3);}));return;
                 case 1:
                     Say("Что изменить во внешнем виде? Можешь также попросить «Айлби, не следи за курсором».",
                         Menu("Планета, часы или погода","design"),Menu("Место на экране","position"),Menu("Размер чата и текст","chatSize"),Menu("Масштаб островка","scale"),Menu("Цвет","colour"));return;
                 case 2:
-                    Say("Выбери, чему меня научить.",NextChoice("Модель для общения",delegate {SuggestModel("");}),
-                        NextChoice("Речь на русском",delegate{Request("Настрой голос");}),Menu("Навыки","skills"),Menu("Сохранение чатов","history"));return;
+                    Say("Что хочешь настроить в чате?",NextChoice("Модель для общения",delegate {SuggestModel();}),
+                        NextChoice("Речь на русском",delegate{Request("Настрой голос");}),Menu("Сохранение чатов","history"));return;
                 case 3:
                     Say("Можно попросить «включи при наведении» или «скрой текст сообщений».",
                         Menu("Уведомления","notices"),Menu("Автозапуск","start"),Menu("Обновления","updates"),
-                        NextChoice("Защита эфира",ShieldGuide),NextChoice("Другие настройки",delegate{SettingsList(4);}));return;
+                        NextChoice("Другие настройки",delegate{SettingsList(4);}));return;
                 case 4:
                     Say("Как островок должен вести себя, пока ты работаешь? Можно также написать «показывай названия треков», «скрывайся в игре» или «закрепи чат».",
-                        Menu("Режим работы","lite"),Menu("Появление при наведении","hover"),
+                        Menu("Появление при наведении","hover"),
                         Menu("Анимации","motion"),Menu("Экран","monitor"),Menu("Полный экран","games"));return;
             }
         }
@@ -37,18 +37,17 @@ namespace Orbit {
         void Profile(int profile) {
             bool work=profile==0;
             Say((work?"Для работы предлагаю оставить планету справа внизу. Открывать чат будем наведением. Масштаб 85%. Текст уведомлений скрою.":
-                "Для эфира оставлю маленькую планету внизу справа. Скрою текст уведомлений, отключу показ треков, громкости и открытие по наведению. Масштаб 85%.\n\nЗахват окна включается отдельно.")+
-                "\n\nВыбранная модель и навыки останутся как сейчас. Применить?",
+                "Для игры оставлю маленькую планету внизу справа. Скрою текст уведомлений, отключу показ треков, громкости и открытие по наведению. Масштаб 85%.")+
+                "\n\nВыбранная модель останется прежней. Применить?",
                 Pick("Применить",delegate{
                         prefs.Scale=0;prefs.Appearance=0;DockAt(1,true);
                     prefs.Hover=work;prefs.Private=true;ClearNotice();
                     if(!work) {prefs.ShowVolume=prefs.ShowTrack=prefs.HoverTitle=prefs.KeepPaused=false;prefs.MusicLook=3;ClearBanner();}
                     WeatherChanged();Rebuild();
                     if(work) Say("Готово. Чтобы открыть чат, наведи мышь на планету. Ещё что-то поменять?",
-                        Menu("Погода вместо часов","weather"),Menu("Цвет","colour"),Menu("Режим работы","lite"));
-                    else Say("Готово. Для трансляции отдельно выбери окно. Я покажу, что увидят зрители.",
-                        NextChoice("Настроить защиту эфира",ShieldGuide));
-                },false,true,true),NextChoice("Изменить по пунктам",delegate {SettingsList(0);}));
+                        Menu("Погода вместо часов","weather"),Menu("Цвет","colour"));
+                    else Say("Готово. Островок останется в углу и не покажет текст уведомлений.");
+            },false,true,true),NextChoice("Изменить по пунктам",delegate {SettingsList(0);}));
         }
         void Changed(string message,bool rebuild=false) {
             if(rebuild) Rebuild();else {Save();MakeOptions();}
@@ -115,16 +114,7 @@ namespace Orbit {
                     Say("Сейчас масштаб "+sizes[prefs.Scale]+". Для небольшого экрана подойдёт 85%. Для крупного текста попробуй 115%.",
                         sizes.Select((n,i)=>ChangeButton(n,delegate{prefs.Scale=i;},"Выбран масштаб "+n+".",true)).ToArray());
                     break;
-                case "skills":
-                    bool learn=prefs.LearnSkills;
-                    Say((learn?"Обучение включено. ":"Обучение выключено. ")+
-                        "После трёх повторов я запоминаю короткие действия внутри Atleyra. Ты сможешь проверить шаги и удалить навык. Окна других программ в фоне не читаю.",
-                        SectionButton("Мои навыки",Section.Skills),
-                        ChangeButton(learn?"Приостановить обучение":"Включить обучение",delegate {
-                            if(learn && writing!=null) writing.Cancel();
-                            Book.BreakChain();prefs.LearnSkills=!learn;
-                        },learn?"Приостановил обучение. Готовые навыки остались.":"Теперь запоминаю повторы в Atleyra.",false,false));
-                    break;
+                case "skills":Say("Навыки ещё в разработке. Обучение и запуск навыков отключены.");break;
                 case "history":
                     Say(prefs.SaveChats?"История сохраняется в твоём профиле Windows. При выключении удалю сохранённые чаты с диска.":
                         "Сейчас чаты живут до выхода из Atleyra. Могу сохранять их на этом компьютере с защитой профиля Windows.",
@@ -135,10 +125,8 @@ namespace Orbit {
                         },true));break;
                 case "hover":Tweak("Открытие при наведении","По щелчку чат открывается всегда.",prefs.Hover,v=>prefs.Hover=v,clean);break;
                 case "motion":
-                    if(Lite) {Say("Для экономии ресурсов Lite показывает статичные экраны.",Menu("Настроить режим","lite"));break;}
                     Tweak("Движение панелей","Учитываю также настройку анимаций Windows.",prefs.Animate,delegate(bool v){prefs.Animate=v;RefreshFaces();},clean);break;
                 case "face":
-                    if(Lite) {Say("В Lite я остаюсь неподвижным, чтобы беречь ресурсы компьютера.",Menu("Режим работы","lite"));break;}
                     if(!Motion) {
                         if(!prefs.Animate) Say("Сейчас все анимации Atleyra выключены.",Menu("Настроить анимации","motion"));
                         else Say("Сейчас в Windows отключены анимации. Буду оставаться неподвижным.");
@@ -186,18 +174,13 @@ namespace Orbit {
                             SectionButton("Обновления",Section.Updates));break;
                     }
                     bool automatic=prefs.AutoUpdates;
-                    Say("Сейчас установлена "+ModeLabel+". "+(automatic?"Проверяю новые версии автоматически.":"Автопроверка отключена.")+" Установку всегда запускаешь ты.",
+                    Say("Сейчас установлена "+VersionLabel+". "+(automatic?"Проверяю новые версии автоматически.":"Автопроверка отключена.")+" Установку всегда запускаешь ты.",
                         Pick("Проверить и показать обновления",delegate{OpenCenter(Section.Updates);CheckUpdate(true);},true),
                         SectionButton("Настроить автозагрузку",Section.Updates),
                         ChangeButton(automatic?"Отключить автопроверку":"Включить автопроверку",delegate{
                             AllowChecks(!automatic);
                         },automatic?"Автопроверка выключена.":"Автопроверка включена.",false,false));
                     break;
-                case "lite":
-                    if(forcedLite) {Say("Это отдельная сборка Lite. Для больших моделей понадобится обычная версия.",SectionButton("Режим работы",Section.Performance));break;}
-                    Say((Lite?"Сейчас активен Lite. ":"Сейчас работает обычный режим. ")+
-                        "В Lite оставлю голос, навыки и простые команды. Выключу анимацию и большие модели. В автоматическом режиме сам учту объём памяти и процессор.",
-                        PerformanceButton("Автоматически",0),PerformanceButton("Lite",1),PerformanceButton("Обычный режим",2));break;
             }
         }
         static string PositionName(double anchor,bool bottom) {
@@ -206,9 +189,6 @@ namespace Orbit {
         Choice PlaceButton(double anchor,bool bottom) {
             string name=PositionName(anchor,bottom);
             return ChangeButton("Поставить "+name,delegate{DockAt(anchor,bottom);},"Теперь я "+name+".",true);
-        }
-        Choice PerformanceButton(string title,int value) {
-            return Pick(title,delegate{ChoosePerformance(value);Say("Настроил режим. Сейчас работает "+ModeLabel+".");});
         }
     }
 }

@@ -28,7 +28,7 @@ namespace Orbit {
                 session=null;codeImage=sheetImage=null;selectedNetwork=null;
                 papers=new PhoneItem[0];snip=droppedPage=null;phoneHint=ocrText=null;typedNote="";
                 withNotes=networkCheck=loading=editingOutbound=false;phoneStep=PhoneStep.Start;
-                interfaces=new PhoneNetwork[0];interfaceIndex=0;relayAddress="";
+                interfaces=new PhoneNetwork[0];interfaceIndex=0;
             }
             void EndPhone() {ClosePhone();PhoneShow(PhoneStep.Start,"Сеанс закрыт. Для подключения нужен новый QR.");}
             async void FindNetwork() {
@@ -40,7 +40,10 @@ namespace Orbit {
                     if(!CurrentPhone(id)) return;
                     interfaces=networks;
                 } catch(Exception) {if(CurrentPhone(id)) interfaces=new PhoneNetwork[0];}
-                finally {if(CurrentPhone(id)) {loading=false;PhoneShow(PhoneStep.Network);}}
+                if(!CurrentPhone(id)) return;
+                loading=false;
+                if(interfaces.Length==1) StartDirect();
+                else PhoneShow(PhoneStep.Network);
             }
             void StartDirect() {
                 if(host.checking || interfaceIndex>=interfaces.Length || route!=null) return;
@@ -51,27 +54,7 @@ namespace Orbit {
                     ClosePhone();PhoneShow(PhoneStep.Start,"Проверь выбранную сеть и разрешение Windows для Атлейры.");
                 }
             }
-            async void StartRelay(string invite) {
-                if(host.checking || loading || route!=null) return;
-                if(!PhoneRelay.ValidOrigin(relayAddress) || !PhoneRelay.ValidInvite(invite)) {
-                    PhoneHint("Проверь адрес HTTPS без пути и ключ из 24–96 символов.");return;
-                }
-                int id=++phoneEpoch;
-                loading=true;PhoneShow(PhoneStep.Relay);
-                try {
-                    var relay=new PhoneRelay(relayAddress,purpose);
-                    route=relay;
-                    await relay.Register(invite);
-                    if(!CurrentPhone(id)) {relay.Dispose();return;}
-                    loading=false;ConnectPhone(relay);
-                } catch(Exception) {
-                    if(!CurrentPhone(id)) return;
-                    string address=relayAddress;
-                    ClosePhone();relayAddress=address;
-                    PhoneShow(PhoneStep.Relay,"Не удалось подключиться. Проверь сервер, сеть и ключ.");
-                }
-            }
-            void ConnectPhone(IPhoneRoute current) {
+            void ConnectPhone(PhoneDirect current) {
                 route=current;
                 var connected=session=current.Session;
                 int id=++phoneEpoch;

@@ -6,7 +6,7 @@ using System.Windows.Media.Imaging;
 namespace Orbit {
     // A single packaged drawing per sky. Only the active island and its large
     // preview can tick. The small samples share a separate, downsampled atlas.
-    sealed class IslandScene:FrameworkElement {
+    sealed partial class IslandScene:FrameworkElement {
         static readonly ImageBrush[] thumbs=new ImageBrush[IslandLook.Skies.Length];
         static readonly WeakReference[] images=new WeakReference[IslandLook.Skies.Length];
         static readonly Brush shade=Wash("#D8050712","#89030815","#D3080A15");
@@ -34,9 +34,6 @@ namespace Orbit {
                 image.BeginInit();
                 image.CacheOption=BitmapCacheOption.OnLoad;
                 if(small) image.DecodePixelWidth=352;
-#if LITE
-                else image.DecodePixelWidth=864;
-#endif
                 image.StreamSource=source;image.EndInit();
             }
             image.Freeze();
@@ -76,8 +73,8 @@ namespace Orbit {
         static readonly Pen shadow=Stroke("#88788BCF",.8);
         static readonly Brush dawn=Wash("#CDF8FBFF","#85FFFFFF","#C7F9FBFF");
         static readonly Brush softDay=Wash("#45FAFBFF","#2EFBFAFF","#76F9FCFF");
-        static readonly Brush nightPlate=Artwork.Ink("#BD070B14");
-        static readonly Brush dayPlate=Artwork.Ink("#D6FAFCFF");
+        static readonly Brush nightPlate=Wash("#81050C1C","#98030713","#77040A17");
+        static readonly Brush dayPlate=Wash("#76FAFCFF","#A9FAFCFF","#81FAFCFF");
         static Brush Flare(string value) {
             Color center=Artwork.ColorOf(value),edge=center;edge.A=0;
             var glow=new RadialGradientBrush(center,edge);
@@ -169,20 +166,19 @@ namespace Orbit {
             double scale=Math.Max(w/864,h/600);
             dc.PushTransform(new MatrixTransform(scale,0,0,scale,(w-864*scale)/2,(h-600*scale)/2));
             double pulse=.5+.5*Math.Sin(t*1.5);
-            if(kind==0 || kind==9) {
-                bool day=kind==9;
-                double u=Fraction(t*(day?.071:.061));
+            if(kind==9) {
+                double u=Fraction(t*.071);
                 double x=1100*u-118;
-                double y=day?474-.38*x+17*Math.Cos(.008*x):321-105*Math.Sin((x-332)*.0069);
+                double y=474-.38*x+17*Math.Cos(.008*x);
                 double power=Math.Sin(Math.PI*u);
                 dc.PushOpacity(.62*power);
-                Glint(dc,halos[day?3:0],x,y,152,68);
-                Glint(dc,halos[day?4:3],x-48,y+22,91,40);
+                Glint(dc,halos[3],x,y,152,68);
+                Glint(dc,halos[4],x-48,y+22,91,40);
                 dc.Pop();
                 for(int i=0;i<13;i++) {
                     double grain=Fraction(i*.634+t*.065);
                     double at=x-95+190*grain;
-                    double py=day?474-.38*at+17*Math.Cos(.008*at):321-105*Math.Sin((at-332)*.0069);
+                    double py=474-.38*at+17*Math.Cos(.008*at);
                     Glint(dc,halos[3],at,py-9+18*Fraction(i*.297),8,1+3*power);
                 }
             } else if(kind==1) {
@@ -281,43 +277,75 @@ namespace Orbit {
             double w=ActualWidth,h=ActualHeight;
             if(w<=0 || h<=0 || scene==null) return;
             var bounds=new Rect(0,0,w,h);
-            dc.DrawRectangle(scene,null,bounds);
-            if(phase!=0) LightPass(dc,w,h);
+            if(paint==null && kind==0) Carbon(dc,w,h,phase);
+            else {
+                dc.DrawRectangle(scene,null,bounds);
+                if(phase!=0) LightPass(dc,w,h);
+            }
             if(!sample) {
                 bool light=paint!=null?paint.Light:IslandLook.Daylight(kind);
                 bool calm=paint==null && (kind==0 || kind==9);
-                dc.DrawRectangle(h<90?(light?dayPlate:nightPlate):light?(calm?softDay:dawn):(calm?night:shade),null,bounds);
+                // Fade the scrim with the spring. A hard change of plate used to
+                // flash halfway through unfolding and cover the compact artwork.
+                double amount=WindowMap.Clamp((h-64)/104,0,1);
+                if(amount<1) {
+                    if(amount>0) dc.PushOpacity(1-amount);
+                    dc.DrawRectangle(light?dayPlate:paint==null && kind==0?carbonPlate:nightPlate,null,bounds);
+                    if(amount>0) dc.Pop();
+                }
+                if(amount>0) {
+                    if(amount<1) dc.PushOpacity(amount);
+                    dc.DrawRectangle(light?(calm?softDay:dawn):(calm?night:shade),null,bounds);
+                    if(amount<1) dc.Pop();
+                }
             }
         }
     }
     partial class Island {
         readonly IslandScene scenery=new IslandScene();
-        readonly System.Windows.Threading.DispatcherTimer skyTimer=new System.Windows.Threading.DispatcherTimer();
-        double lastLight;
+        bool skyAttached;
+        double skyTime;
+        TimeSpan lastSkyFrame=TimeSpan.MinValue;
+        bool WelcomeVisible {get{return !InSettings && !touring && IsChat && welcomeSky!=null && welcomeSky.IsVisible;}}
+        bool BackgroundMoving {get{return !InSettings && scenery.IsVisible && scenery.Opacity>0 && (artwork==null || artwork.Animated);}}
         void ScenePulse() {
-            bool show=Motion && !checking && IsVisible && expanded && !hidden && !fullScreen;
-            bool constellation=show && !InSettings && !touring && IsChat && welcomeSky!=null && welcomeSky.IsVisible;
-            bool animate=constellation || show && (InSettings?center.SceneAnimating:artwork==null || artwork.Animated);
+            bool show=Motion && nativeLayout && IsVisible && IsLoaded && !hidden && !fullScreen;
+            bool constellation=show && WelcomeVisible;
+            bool animate=constellation || show && (InSettings?center.SceneAnimating:BackgroundMoving);
             if(!constellation && welcomeSky!=null && welcomeSky.Moving) welcomeSky.Run(0,false);
-            int interval=constellation && welcomeSky.Arriving?33:66;
-            if(skyTimer.Interval.TotalMilliseconds!=interval) skyTimer.Interval=TimeSpan.FromMilliseconds(interval);
-            if(skyTimer.IsEnabled!=animate) skyTimer.IsEnabled=animate;
-            if(!animate) {
-                scenery.Frame(0);
-                if(InSettings) center.ShowScene(0);
+            if(animate && !skyAttached) {
+                skyAttached=true;lastSkyFrame=TimeSpan.MinValue;
+                CompositionTarget.Rendering+=DrawSky;
+            } else if(!animate) {
+                StopSky();
+                if(!Motion) {
+                    scenery.Frame(0);
+                    if(InSettings) center.ShowScene(0);
+                }
             }
         }
+        void StopSky() {
+            if(!skyAttached) return;
+            CompositionTarget.Rendering-=DrawSky;
+            skyAttached=false;
+        }
         void InitSky() {
-            skyTimer.Interval=TimeSpan.FromMilliseconds(66);
-            skyTimer.Tick+=delegate {
-                ScenePulse();
-                if(!skyTimer.IsEnabled) return;
-                double now=Now;
-                if(!InSettings && !touring && IsChat && welcomeSky!=null && welcomeSky.IsVisible)
-                    welcomeSky.Run(now,heroButton.IsMouseOver || heroButton.IsKeyboardFocused);
-                if(!InSettings && now-lastLight>.058) {lastLight=now;scenery.Frame(now);}
-                if(InSettings) center.ShowScene(now);
-            };
+            IsVisibleChanged+=delegate {ScenePulse();};
+            Unloaded+=delegate {StopSky();};
+        }
+        void DrawSky(object sender,EventArgs e) {
+            var time=((RenderingEventArgs)e).RenderingTime;
+            if(time==lastSkyFrame) return;
+            ScenePulse();
+            if(!skyAttached) return;
+            // Time-based movement at presentation cadence. Do not leap across a
+            // scene after a busy dispatcher or resume from a hidden window.
+            if(lastSkyFrame!=TimeSpan.MinValue)
+                skyTime+=WindowMap.Clamp((time-lastSkyFrame).TotalSeconds,0,.05);
+            lastSkyFrame=time;
+            if(WelcomeVisible) welcomeSky.Run(Now,heroButton.IsMouseOver || heroButton.IsKeyboardFocused);
+            if(InSettings) center.ShowScene(skyTime);
+            else if(BackgroundMoving) scenery.Frame(skyTime);
         }
     }
 }

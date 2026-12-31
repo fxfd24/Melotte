@@ -2,14 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Media;
-using System.Windows.Threading;
 
 namespace Orbit {
     // Each face owns a small, visibility-bound motion clock. Only the smoothed
     // direction survives a frame. There is no global hook or pointer history.
     sealed class Orbi : FrameworkElement {
         public enum Mood {Ready,Listening,Planning,Review,Done,Looking,Acting,Waiting,Writing}
-        readonly DispatcherTimer timer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(42)};
+        bool rendering;
         static readonly Dictionary<string,Brush> inks=new Dictionary<string,Brush>();
         static readonly Dictionary<string,Geometry> shapes=new Dictionary<string,Geometry>();
         static Brush Ink(string code) {
@@ -79,31 +78,38 @@ namespace Orbit {
             }
         }
         internal Func<Orbi,Vector> Look {get;set;}
-        internal bool Running {get{return timer.IsEnabled;}}
+        internal bool Running {get{return rendering;}}
         internal Vector Direction {get{return new Vector(lookX,lookY);}}
         public Orbi(bool badge=false) {
             this.badge=badge;
             Width=badge?60:360;Height=badge?44:121;IsHitTestVisible=false;
-            timer.Tick+=delegate {
-                if(!IsVisible || !IsLoaded) {timer.Stop();return;}
-                double now=System.Diagnostics.Stopwatch.GetTimestamp()/(double)System.Diagnostics.Stopwatch.Frequency;
-                double dt=Math.Max(0,Math.Min(.22,now-last));last=now;
-                var target=FocusPoint??(Look==null?new Vector():Look(this));
-                AdvancePose(dt,target);
-                var idle=badge && mood==Mood.Ready && Math.Abs(lookX-target.X)+Math.Abs(lookY-target.Y)<.025;
-                // Slow down the little face between blinks and mouse movement.
-                double interval=idle && !NearBlink(time)?125:40;
-                if(timer.Interval.TotalMilliseconds!=interval) timer.Interval=TimeSpan.FromMilliseconds(interval);
-            };
-            Unloaded+=delegate {timer.Stop();};
+            Unloaded+=delegate {StopClock();};
             Loaded+=delegate {SyncClock();};
             IsVisibleChanged+=delegate {SyncClock();};
         }
+        void StopClock() {
+            if(!rendering) return;
+            CompositionTarget.Rendering-=OnFrame;
+            rendering=false;
+        }
+        void OnFrame(object sender,EventArgs e) {
+            if(!motion || !IsVisible || !IsLoaded) {StopClock();return;}
+            double now=((RenderingEventArgs)e).RenderingTime.TotalSeconds;
+            if(now==last) return;
+            var target=FocusPoint??(Look==null?new Vector():Look(this));
+            bool idle=badge && mood==Mood.Ready && Math.Abs(lookX-target.X)+Math.Abs(lookY-target.Y)<.025;
+            if(idle && !NearBlink(time) && now-last>0 && now-last<.031) return;
+            double dt=last<0?0:Math.Max(0,Math.Min(.05,now-last));last=now;
+            AdvancePose(dt,target);
+        }
         void SyncClock() {
             if(motion && IsLoaded && IsVisible) {
-                if(!timer.IsEnabled) {last=System.Diagnostics.Stopwatch.GetTimestamp()/(double)System.Diagnostics.Stopwatch.Frequency;timer.Start();}
+                if(!rendering) {
+                    last=-1;rendering=true;
+                    CompositionTarget.Rendering+=OnFrame;
+                }
             } else {
-                timer.Stop();
+                StopClock();
                 if(time!=0 || lookX!=0 || lookY!=0) {time=jump=lookX=lookY=0;InvalidateVisual();}
             }
         }
@@ -174,7 +180,7 @@ namespace Orbit {
                 for(int i=0;i<4;i++) Satellite(dc,i,t);
             }
             dc.PushTransform(new TranslateTransform(0,lift));
-            double scale=1+(timer.IsEnabled?pulse*(badge?.022:.046):0);
+            double scale=1+(rendering?pulse*(badge?.022:.046):0);
             dc.PushTransform(new ScaleTransform(scale,scale));
             if(!badge && mood==Mood.Listening) {
                 for(int i=0;i<12;i++) {

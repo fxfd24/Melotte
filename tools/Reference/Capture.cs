@@ -14,6 +14,10 @@ namespace Orbit {
         [STAThread] public static int Main(string[] args) {
             var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
             try {
+                if(args.Length==2 && args[0]=="--island-video") {
+                    new Island(true,false).IslandFilm(args[1]);
+                    return 0;
+                }
                 if(args.Length==2 && args[0]=="--hints-video") {
                     new Island(true,false).ReferenceFilm(args[1]);
                     return 0;
@@ -51,19 +55,11 @@ namespace Orbit {
             var machine=new Hardware {GPU="NVIDIA GeForce RTX 4060",VRam=8,Ram=32,FreeRam=16,FreeDisk=48,Threads=20,Vulkan=true};
             machine.Recommend();
             modelStore=new ModelStore(machine,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"fixture-models"));
-            if(Lite) {
-                OpenPanel(Page.Agent);EditCommand();NewChat();
-                ReferenceLitePrompts();
-                foreach(var section in new[]{Section.Home,Section.Performance,Section.Models}) {
-                    OpenCenter(Section.Home);
-                    if(section!=Section.Home) center.Page(section);
-                    CheckSettingsPage(section);PanelShot("lite-"+section);
-                    for(int back=0;InSettings && back<4;back++) SettingsBack();
-                    Assert(IsChat,"Return to Lite chat from "+section);
-                }
-                StartTour(false);TourFrame(1.38);PanelShot("lite-tour");EndTour();
-                return;
-            }
+            OpenPanel(Page.Agent);NewChat();PanelShot("model-welcome");
+            testModelFiles=delegate {return false;};
+            OpenCenter(Section.Models);PanelShot("model-catalog-first");SettingsBack();ClosePanel();
+            testModelFiles=delegate(Model m) {return m.key=="Qwen3.5-4B";};
+            prefs.Brain="Qwen3.5-4B";
             ReferenceCompact();
             ReferenceChat();
             ReferenceSettings();
@@ -109,35 +105,15 @@ namespace Orbit {
             prefs.Appearance=0;SyncQuick(false,false,null,"","");prefs.MusicLook=0;
             GalleryState(Page.Music);
             timeline.IsEnabled=true;timeline.Opacity=1;UI.Name(play,"Пауза");PanelShot("player-live");
+            ShowSound(true);PanelShot("sound-header");ShowSound(false);
             play.Content=UI.Icon("play",26,UI.Dark);UI.Name(play,"Воспроизвести");PanelShot("player-pause");
             Switch(Page.Stats);GalleryState(Page.Stats);PanelShot("system");
             ClosePanel();
         }
-        // Use the real refresh button. End on a set that can loop to the first
-        // without repeating a card, including a partial last bag in Lite.
-        void ReferenceLitePrompts() {
-            var names=new System.Collections.Generic.List<string>();
-            var seen=new System.Collections.Generic.HashSet<ChatHint>();
-            var first=hintDeck.Visible.ToArray();
-            int available=ChatHint.Ready.Count(h=>!h.Full);
-            for(int i=0;i<available*3;i++) {
-                string key=i==0?"lite-chat":"lite-refresh-"+i;
-                names.Add(key);PanelShot(key);
-                seen.UnionWith(hintDeck.Visible);
-                if(seen.Count==available && !first.Intersect(hintDeck.Visible).Any()) {
-                    File.WriteAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"rotation.txt"),names);
-                    return;
-                }
-                var last=hintDeck.Visible.ToArray();
-                otherHints.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Assert(!last.Intersect(hintDeck.Visible).Any(),"Other hints in Lite");
-            }
-            throw new InvalidOperationException("No non-repeating loop for Lite");
-        }
         void ReferenceChat() {
-            prefs.Brain="mini";prefs.Appearance=0;Rebuild();
+            prefs.Brain="Qwen3.5-4B";prefs.Appearance=0;Rebuild();
             OpenPanel(Page.Agent);EditCommand();NewChat();SetChatDimensions(394,604);ZoomChat(100);
-            hintDeck=new HintDeck(false,new Random(137));
+            hintDeck=new HintDeck(new Random(137));
             for(int j=0;j<HintDeck.Rows;j++) PaintHint(j);
             LayoutWelcome(chatArea.Width,chatArea.Height);
             PanelShot("chat-home");
@@ -201,18 +177,35 @@ namespace Orbit {
             PanelShot("chat-wide");
             SetChatDimensions(342,476);ZoomChat(100);NewChat();PanelShot("chat-thin");
             SetChatDimensions(394,604);ZoomChat(100);
-            NewChat();prefs.Brain="mini";Rebuild();EditCommand();
+            NewChat();prefs.Brain="Qwen3.5-4B";Rebuild();EditCommand();
+        }
+        void ReferencePhone() {
+            // No listener and no link in the book. The QR contains plain demo text.
+            center.WifiFixture();PanelShot("wifi-missing");SettingsBack();
+            var time=DateTime.UtcNow;
+            var session=new PhoneExchange("http://127.0.0.1:9876",()=>time);
+            var packet=TestPacket(session);
+            center.PhoneFixture(session,"ATLEYRA-PREVIEW-DEMO-NO-CONNECTION");PanelShot("wifi-code");
+            session.Receive(packet("aaaaaaaaaaaaaaaaaaaaaa 1 pair\n482106"));
+            center.PhoneFixture(session,null);PanelShot("wifi-compare");
+            ClickSetting("Код совпадает");PanelShot("wifi-linked");
+            ClickSetting("Пульт");ClickSetting("Музыка");PanelShot("wifi-player");
+            ClickSetting("Разрешить");PanelShot("wifi-playback");
+            ClickSetting("Отключить");
+            Assert(!center.HoldPhone && session.View().Stage==PhoneStage.Ended,"Close the simulated link");
         }
         void ReferenceSettings() {
-            prefs.LearnSkills=true;
+            prefs.SaveChats=true;
             foreach(Section section in Enum.GetValues(typeof(Section))) {
+                if(section==Section.Skills || section==Section.Shield) continue;
                 OpenCenter(Section.Home);
                 if(section==Section.Weather) center.Page(Section.Appearance);
                 if(section!=Section.Home) center.Page(section);
                 CheckSettingsPage(section);
                 PanelShot("pref-"+section);
+                if(section==Section.Phone) ReferencePhone();
                 if(section==Section.Chat) {
-                    ClickSetting("Сохранять чаты на ПК");PanelShot("history-confirm");
+                    ClickSetting("Отключить и удалить с ПК");PanelShot("history-confirm");
                     SettingsBack();CheckSettingsPage(Section.Chat);
                     for(int i=0;i<6;i++) ClickSetting("Увеличить текст");
                     PanelShot("text-large");ClickSetting("Вернуть размер текста 100%");
@@ -237,31 +230,6 @@ namespace Orbit {
                     filterBox.Text="zzz000000";PanelShot("empty-search");
                     filterBox.Clear();
                 }
-                if(section==Section.Skills) {
-                    Skill learned=null;
-                    for(int i=0;i<3;i++) {
-                        Book.Observe("volume:20",i*12);
-                        learned=Book.Observe("timer:25",i*12+4);
-                    }
-                    Assert(learned!=null && Book.Name(learned,"Время писать",false),"Fictional skill");
-                    center.Page(Section.Skills,false);PanelShot("known-skill");
-                    ClickSetting("Переименовать");PanelShot("rename-skill");ClickSetting("Отмена");
-                    ClickSetting("Показать план");PanelShot("skill-plan");EditCommand();NewChat();
-                    OpenCenter(Section.Home);center.Page(Section.Skills);
-                    Book.Forget(learned);Book.BreakChain();
-                }
-                if(section==Section.Shield) {
-                    var sample=new CaptureSource();
-                    Assert(sample.Demo && !shieldTimer.IsEnabled,"Synthetic source only");
-                    shield=new Shield {Source=sample};
-                    if(Masker.Engine()!=null) {
-                        var frame=Masker.Snapshot(sample,true,new[]{new System.Drawing.Rectangle(38,28,218,37)},CancellationToken.None);
-                        shield.Frame=frame;
-                        shield.Status="Масок "+frame.Count+"   ·   обработка "+frame.TimeMs.ToString("0")+" мс";
-                        center.RefreshShield();PanelShot("masked");
-                    } else throw new InvalidOperationException("Install Windows OCR to render the synthetic preview");
-                    CoverShield();PanelShot("covered");CoverShield(true);PanelShot("source-lost");StopShield();
-                }
                 for(int back=0;InSettings && back<4;back++) SettingsBack();
                 Assert(IsChat,"Return from "+section);
             }
@@ -284,7 +252,7 @@ namespace Orbit {
             prefs.WeatherCity="";prefs.Appearance=0;Rebuild();NewChat();
         }
         void ReferencePrompts() {
-            prefs.Brain="mini";Rebuild();NewChat();EditCommand();
+            prefs.Brain="Qwen3.5-4B";Rebuild();NewChat();EditCommand();
             var shown=new System.Collections.Generic.List<string>();
             for(int n=0;n<ChatHint.Ready.Length*3 && shown.Count<ChatHint.Ready.Length;n++) {
                 NewChat();
@@ -298,7 +266,7 @@ namespace Orbit {
             }
             Assert(shown.Count==ChatHint.Ready.Length,"All available suggestions");
             File.WriteAllLines(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"hints.tsv"),
-                ChatHint.Ready.Select(h=>h.Topic+"\t"+h.Label+"\t"+(h.Full?"windows":"all")));
+                ChatHint.Ready.Select(h=>h.Topic+"\t"+h.Label));
         }
         void ReferenceSteps() {
             prefs.Brain="Qwen3.5-4B";Rebuild();NewChat();OpenPanel(Page.Agent);EditCommand();

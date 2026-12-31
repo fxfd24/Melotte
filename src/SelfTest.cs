@@ -129,9 +129,6 @@ namespace Orbit {
                 "поставь громкость на двадцать пять процентов","открой полку файлов","покажи мои навыки","хочу поменять нейросеть","что изменилось","поставь пожалуйста музыку на паузу"};
             var expected=new[]{"timer:12","stats","time","next","quieter","volume:25","shelf","skills","models","updates","pause"};
             for(int i=0;i<samples.Length;i++) Assert(Mini.Intent(samples[i])==expected[i],"Mini "+samples[i]);
-            Assert(Hardware.PreferLight(4,8) && Hardware.PreferLight(12,2) && !Hardware.PreferLight(8,4),"Light selection");
-            Assert(!Release.LightEdition || Lite && BrainKey=="mini" && !Motion && Release.Portable==Release.Light,"Lite limits");
-            Assert(!Release.LightEdition || night.PixelWidth==360,"Reduced background memory");
             foreach(string phrase in new[]{"не выключай звук","таймер на 10 секунд","таймер на 185","таймер на 2 часа","громкость 140",
                 "выключить компьютер","открой телеграм","привет","поставь таймер на 10 и 25 минут"}) Assert(Mini.Intent(phrase)==null,"Reject "+phrase);
             Assert(LocalCommands.Compose("таймер","30")=="таймер на 30 минут" && LocalCommands.Compose("запусти команду","test")==""
@@ -155,7 +152,9 @@ namespace Orbit {
                 ModelStore.ChooseForActions(small,m=>true,m=>true)==null,
                 "Choose tested action models only within budget, prefer an existing compatible download");
             modelStore=new ModelStore(hw,Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test-models"));
-            Assert(!Book.Items.Any() && prefs.LearnSkills,"Skills enabled on a fresh profile");
+            Assert(!prefs.LearnSkills,"No learning on a fresh profile");
+            // Isolated regression coverage for the dormant engine. No live skill book.
+            var book=new SkillBook(null);
             Assert(!Skill.Safe("open:shell") && !Skill.Safe("volume:900") && !Skill.Safe("timer:2|open:calc") && !Skill.Safe("Telegram"),"Reject unsafe skills");
             var test=new SkillBook(null);
             test.Observe("volume:20",0);test.Observe("timer:25",130);
@@ -164,30 +163,29 @@ namespace Orbit {
             Assert(!test.Items.Any(s=>s.Steps.Length>1),"Time limit");
             Skill learned=null;
             for(int i=0;i<3;i++) {
-                Book.Observe("volume:20",i*12);
-                learned=Book.Observe("timer:25",i*12+4);
+                book.Observe("volume:20",i*12);
+                learned=book.Observe("timer:25",i*12+4);
                 if(i<2) Assert(learned==null,"Wait for three");
             }
             Assert(learned!=null && learned.Code=="volume:20|timer:25","Pair learned");
-            Assert(Book.Name(learned,"Время писать",false) && Book.Lookup("Запусти навык время писать")==learned && !Book.Name(learned,"under|pipe",false),"Skill naming");
-            learned.Enabled=false;Assert(Book.Lookup("Время писать")==null,"Disabled skill");learned.Enabled=true;
-            SkillCreated(learned);Snapshot("new-skill");ClearBanner();
-            Book.BreakChain();
-            prefs.LearnSkills=true;
-            prefs.Brain="mini";
+            Assert(book.Name(learned,"Время писать",false) && book.Lookup("Запусти навык время писать")==learned && !book.Name(learned,"under|pipe",false),"Skill naming");
+            learned.Enabled=false;Assert(book.Lookup("Время писать")==null,"Disabled skill");learned.Enabled=true;
+            book.BreakChain();
+            prefs.Brain="Qwen3.5-4B";
             var view=new Center(this);
             foreach(Section section in Enum.GetValues(typeof(Section))) {
+                if(section==Section.Shield || section==Section.Skills) continue;
                 var bmp=RenderCenter(view,section,1);
                 var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
                 using(var output=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"raw-"+section.ToString()+".png"))) png.Save(output);
             }
             view.CheckNews();
             view.Close();
-            Book.Forget(learned);Assert(Book.Lookup("Время писать")==null,"Forgotten");
-            Book.Clear();prefs.LearnSkills=false;
+            book.Forget(learned);Assert(book.Lookup("Время писать")==null,"Forgotten");
+            book.Clear();prefs.LearnSkills=false;
             OpenPanel(Page.Agent);EditCommand();
             phraseBox.Text="Засеки 12 минут";Plan(phraseBox.Text,false);
-            Assert(description=="Таймер на 12 мин" && localAction!=null && flight==null,"Mini preview");
+            Assert(description=="Таймер на 12 мин" && localAction!=null && flight==null,"Local shortcut preview");
             Snapshot("mini");ClosePanel();
         }
         sealed partial class Center {
@@ -197,7 +195,7 @@ namespace Orbit {
                 zoomStory=true;
                 for(int n=0;n<News.Installed.highlights.Length;n++) {
                     RenderCenter(this,Section.Updates,1);
-                    host.Assert(artImage!=null && frames!=null && frames.Length>0 && (!host.Lite || frames.Length==1),"Release illustration "+n);
+                    host.Assert(artImage!=null && frames!=null && frames.Length>0,"Release illustration "+n);
                     ChangeStory(1);
                 }
                 host.Assert(story==0 && NewsKey(System.Windows.Input.Key.Escape) && !zoomStory,"Return from release gallery");

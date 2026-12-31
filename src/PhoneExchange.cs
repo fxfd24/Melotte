@@ -14,8 +14,8 @@ using IBuffer=Windows.Storage.Streams.IBuffer;
 using Windows.Security.Cryptography.Core;
 
 namespace Orbit {
-    // The random key only travels in the QR fragment. Neither transport
-    // receives it. Never use a room id, a comparison code or a PIN as a key.
+    // The random key travels in the QR fragment, outside the HTTP request.
+    // The session ID and the short comparison code are not keys.
     sealed class PhoneEnvelope {
         const string Request="Atleyra phone 1 request",Response="Atleyra phone 1 response ";
         readonly CryptographicKey key;

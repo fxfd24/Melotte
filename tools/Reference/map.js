@@ -4,7 +4,7 @@ const db=JSON.parse($('data').textContent);
 $('data').remove();
 const {groups,frames,scenes,spreads,rotation}=db;
 const ids=Object.keys(scenes);
-const cycles={'chat-home':rotation,'lite-chat':db.liteRotation};
+const cycles={'chat-home':rotation};
 const lastShot=new Map();
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const drawerMode=matchMedia('(max-width: 1030px)');
@@ -158,7 +158,7 @@ function detail(k){
  const cycle=cycles[k];
  if(cycle){
   const first=cycle.indexOf(lastShot.get(k));
-  activeShot=first<0?k:cycle[(first+(k==='lite-chat'?1:3))%cycle.length];
+  activeShot=first<0?k:cycle[(first+3)%cycle.length];
  }else activeShot=k;
  const scale=f.h<180?2:f.w>500?1.14:1.04;
  const size='--native:'+(f.w*scale)+'px;--ratio:'+(f.w/f.h);
@@ -206,7 +206,7 @@ function moveCards(auto,focusIndex=-1){
  const frame=$('frame'),cycle=cycles[route];
  if(!frame||!cycle||(auto&&route!=='chat-home'))return;
  if(auto&&held()){schedule();return;}
- const index=(cycle.indexOf(activeShot)+(auto||route==='lite-chat'?1:3))%cycle.length;
+ const index=(cycle.indexOf(activeShot)+(auto?1:3))%cycle.length;
  const next=cycle[index], request=changeRequest, img=frame.querySelector('img');
  const ready=new Image();
  ready.onload=()=>{
@@ -278,7 +278,7 @@ function detailEvents(){
 }
 let magnify=1;
 function playFilm(key){
- const title=key==='hintsMovie'?'Как меняются подсказки':'Из чата в настройки и обратно';
+ const title=key==='hintsMovie'?'Как меняются подсказки':'Тёмная тема, громкость и настройки';
  $('modal-heading').textContent=title;
  $('view').innerHTML='<video controls playsinline preload="metadata" src="'+source(key)+'" aria-label="'+title+'"></video>';
  for(const b of $('modal-foot').querySelectorAll('button')){
@@ -289,7 +289,7 @@ function playFilm(key){
 function openModal(movie){
  hold();
  if(movie){
-  const choices=[['hintsMovie','Подсказки · 17 с'],['movie','Настройки · 19 с']].filter(([key])=>db[key]);
+  const choices=[['hintsMovie','Подсказки · 17 с'],['movie','Островок · 16 с']].filter(([key])=>db[key]);
   $('modal-foot').innerHTML=choices.map(([key,title])=>'<button class="tool" data-movie="'+key+'">'+title+'</button>').join('');
   for(const b of $('modal-foot').querySelectorAll('button'))b.onclick=()=>playFilm(b.dataset.movie);
  }else{
@@ -303,7 +303,7 @@ function openModal(movie){
  modal.showModal();
  if(movie){
   const chat=route.startsWith('group-')?route.slice(6):scenes[route]?.group;
-  playFilm(db.hintsMovie&&['chat','hints','tour'].includes(chat)?'hintsMovie':'movie');
+  playFilm(db.hintsMovie&&(!db.movie||['chat','hints','tour'].includes(chat))?'hintsMovie':'movie');
  }
  else scale(0);
 }
@@ -369,7 +369,8 @@ function keys(e){
  if(scenes[route]&&step){e.preventDefault();go(ids[(ids.indexOf(route)+step+ids.length)%ids.length]);}
 }
 setup();
-$('watch').onclick=()=>openModal(true);
+if(db.movie||db.hintsMovie)$('watch').onclick=()=>openModal(true);
+else $('watch').remove();
 $('close').onclick=()=>modal.close();
 modal.onclose=closeMedia;
 $('hamburger').onclick=()=>menuOpen(!document.body.classList.contains('drawer'));

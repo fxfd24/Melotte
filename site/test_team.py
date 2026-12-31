@@ -39,6 +39,13 @@ class AuthorTest(unittest.TestCase):
         self.post = POSTS[0]
         self.first = self.data["releases"][self.post["version"]][0]
 
+    def test_phone_instructions_point_to_the_wifi_release(self):
+        previous = Document(OUT / "blog/2.6.0/index.html")
+        wifi = Document(OUT / "blog/2.7.0/index.html")
+        self.assertIn("../2.7.0/#wifi-27", previous.links)
+        self.assertIn("wifi-27", wifi.ids)
+        self.assertIn("https://github.com/fxfd24/Melotte/blob/v2.7.0/phone/README.md", wifi.links)
+
     def test_rename_keeps_feed_identity_and_active_downloads(self):
         old = "https://fxfd24.github.io/Orbit/"
         new = "https://fxfd24.github.io/Melotte/"
@@ -60,7 +67,7 @@ class AuthorTest(unittest.TestCase):
             for url in Document(path).links:
                 if "/releases/latest/download/" in url:
                     self.assertTrue(url.startswith("https://github.com/fxfd24/Melotte/"), (path, url))
-                    self.assertIn(url.rsplit("/", 1)[1], {"Atleyra.exe", "Atleyra-Lite.exe", "Atleyra-Setup.exe", "SHA256SUMS.txt",
+                    self.assertIn(url.rsplit("/", 1)[1], {"Atleyra.exe", "Atleyra-Setup.exe", "SHA256SUMS.txt",
                         "Atleyra-Linux-x86_64.tar.gz", "Atleyra-Linux-Lite-x86_64.tar.gz", "SHA256SUMS-Linux.txt"})
         self.assertEqual((OUT / PATH / "melotte-guides.zip").read_bytes(),
                          (OUT / PATH / "orbit-guides.zip").read_bytes())

@@ -11,7 +11,7 @@ namespace Orbit {
     enum Page { Music, Time, Files, Stats, Options, Agent }
 
     partial class Island {
-        const double Wide=394, Tall=334;
+        const double Wide=394, Tall=302;
         static readonly CultureInfo Russian=CultureInfo.GetCultureInfo("ru-RU");
         static readonly string[] TabNames={"Плеер","Время","Файлы","Система"};
         static readonly string[] TabIcons={"music","timer","folder","pulse"};
@@ -23,7 +23,9 @@ namespace Orbit {
         Page page=Page.Music, lastPage=Page.Music;
         Canvas panelHead,dashboard, work, options, timerPage, musicPage, filePage;
         IslandLayout placement=IslandLayout.Load(null);
-        Canvas navBar;
+        Canvas navBar,soundStrip;
+        Button soundButton;
+        bool soundOpen;
         Button[] playerControls;
         TextBlock date,clock,power,readout,track,artist,elapsed,remaining,lapText,volumeNumber;
         Button pin,mute,start,play,watchMode,timerMode;
@@ -48,10 +50,11 @@ namespace Orbit {
             head.Background=UI.Clear;
             DragHandle(head, false);
             panelFold=UI.Symbol(head,-3,1,34,prefs.Bottom?"down":"up","Свернуть  ·  Esc",ClosePanel,UI.Grey);
-            clock=UI.Text(head,"",38,5,55,18,UI.White,true);
-            date=UI.Text(head,"",95,9,78,13,UI.Grey);
-            power=UI.Text(head,"",172,9,54,13,Accent,true,TextAlignment.Right);
-            pin=UI.Symbol(head,235,1,34,"pin","Закрепить панель",delegate {pinned=!pinned;UpdatePin();});
+            clock=UI.Text(head,"",34,6,44,17,UI.White,true);
+            date=UI.Text(head,"",80,10,64,12,UI.Grey);
+            power=UI.Text(head,"",146,10,52,12.2,Accent,true,TextAlignment.Right);
+            pin=UI.Symbol(head,200,1,34,"pin","Закрепить панель",delegate {pinned=!pinned;UpdatePin();});
+            MakeSoundStrip(head);
             ArrangeHeader();
             UI.Symbol(head,272,1,34,"gear","Настройки",delegate{Switch(page==Page.Options?lastPage:Page.Options);},UI.Grey);
             var shortcut=UI.Box(head,312,-2,52,40);shortcut.Background=UI.Clear;
@@ -61,20 +64,14 @@ namespace Orbit {
             PlanetHandle(shortcut,"Открыть чат с Айлби");
             UpdatePin();
 
-            work=UI.Box(dashboard,17,placement.AtTop?102:56,360,214);
+            work=UI.Box(dashboard,17,placement.AtTop?112:60,360,172);
             MakeTime();
             MakeMusic();
             MakeStats();
             filePage=UI.Box(work,0,0,360,172);
             RefreshFiles();
 
-            mute=UI.Symbol(work,-3,176,36,"volume","Отключить звук",delegate{ChangeMute(!devices.Muted);});
-            volume=UI.Put(work,new Level(272,Accent,"Громкость",delegate(double val,bool final) {
-                if(final && devices.HasAudio) VolumeTo((int)Math.Round(val*100));
-                else devices.SetVolume((int)Math.Round(val*100));
-            }),38,181);
-            volumeNumber=UI.Text(work,"",311,184,45,14,UI.Grey,true,TextAlignment.Right);
-            navBar=UI.Box(dashboard,17,placement.AtTop?56:276,360,43);
+            navBar=UI.Box(dashboard,17,placement.AtTop?56:244,360,43);
             NavigationBase(navBar,placement);
             double cell=352.0/order.Length;
             for (int i=0;i<tabs.Length;i++) {
@@ -97,17 +94,50 @@ namespace Orbit {
             RefreshMusic();
             RefreshTime();
         }
+        void MakeSoundStrip(Canvas head) {
+            soundOpen=false;
+            soundStrip=UI.Box(head,34,0,201,36);
+            UI.Panel(soundStrip,0,0,201,36,18,UI.Surface(UI.Day));
+            mute=UI.Symbol(soundStrip,1,1,34,"volume","Выключить звук",delegate {ChangeMute(!devices.Muted);});
+            volume=UI.Put(soundStrip,new Level(117,Accent,"Громкость",delegate(double val,bool final) {
+                if(!devices.HasAudio) return;
+                int percent=(int)Math.Round(val*100);
+                if(final) VolumeTo(percent);else devices.SetVolume(percent);
+            }),35,5);
+            volumeNumber=UI.Text(soundStrip,"",152,9,40,13,UI.White,true,TextAlignment.Right);
+            soundButton=UI.Symbol(head,236,1,34,"volume","Громкость",delegate{ShowSound(!soundOpen,true);},UI.Grey);
+            UI.Show(soundStrip,false);
+        }
+        void SoundIcon(bool redraw=true) {
+            string label=soundOpen?"Скрыть громкость":devices.HasAudio?"Громкость · "+devices.Volume+"%":"Громкость · Нет аудиоустройства";
+            string glyph=soundOpen?"close":devices.Muted?"mute":"volume";
+            if(redraw) {
+                soundButton.Content=UI.Icon(glyph,19,soundOpen || devices.Muted?Accent:UI.Grey);
+                soundButton.Background=soundOpen?UI.Soft:UI.Clear;
+            }
+            if((soundButton.ToolTip as string)!=label) UI.Name(soundButton,label);
+        }
+        void ShowSound(bool show,bool focus=false) {
+            if(soundOpen==show) return;
+            soundOpen=show;
+            if(!show && volume.Scrubbing) volume.ReleaseMouseCapture();
+            UI.Show(soundStrip,show);ArrangeHeader();SoundIcon();
+            if(!focus) return;
+            if(show && volume.IsEnabled) volume.Focus();
+            else soundButton.Focus();
+        }
         void ArrangeHeader() {
             FrameworkElement[] fields={clock,date,power,pin};
             var order=placement.Visible(IslandLayout.Header);
-            double x=38;
+            double x=34;
             foreach(var field in fields) UI.Show(field,false);
+            if(soundOpen) return;
             foreach(int index in order) {
-                if(index==2 && !devices.HasBattery) continue;
+                if(index==2 && String.IsNullOrEmpty(power.Text)) continue;
                 var field=fields[index];
-                if(index==3 && order[order.Length-1]==3) x=235;
+                if(index==3 && order[order.Length-1]==3) x=200;
                 Canvas.SetLeft(field,x);
-                UI.Show(field,true);x+=field.Width+4;
+                UI.Show(field,true);x+=field.Width+2;
             }
         }
         static void NavigationBase(Canvas bar,IslandLayout style,bool? light=null) {
@@ -131,12 +161,14 @@ namespace Orbit {
             UI.Name(pin,pinned?"Открепить панель":"Закрепить панель");
         }
         void Switch(Page destination) {
+            ShowSound(false);
             if(destination==Page.Options && center==null) {OpenCenter(Section.Home);return;}
             bool entering=destination==Page.Agent && page!=Page.Agent && page!=Page.Options;
             if(page==Page.Agent && page!=destination) HoldHints();
             if(page==Page.Options && destination!=page) LeaveSettings();
             if (page==Page.Agent && destination!=page) CancelAssistant();
             page=destination;
+            if(destination==Page.Agent) {checkedBrain=null;CheckSavedOllama();}
             if(entering && phraseBox!=null && phraseBox.Text.Length==0) RefreshHints();
             else if(destination==Page.Agent) HoldHints();
             if (page!=Page.Options && page!=Page.Agent && Array.IndexOf(placement.Visible(IslandLayout.Dock),(int)page)>=0) lastPage=page;
@@ -214,11 +246,9 @@ namespace Orbit {
         }
         Counter Current {get{return watch?stopwatch:countdown;}}
         void ToggleTime() {
-            bool starting=!watch && !countdown.Running && (!countdown.Active || countdown.Finished);
             Current.Toggle(Now);
             if (!watch) ClearAlarm();
             RefreshTime();
-            if(starting && countdown.Running) Learn("timer:"+prefs.Minutes);
         }
         void ResetTime() {
             if (watch) {
@@ -260,8 +290,7 @@ namespace Orbit {
             album=UI.Picture(musicPage,logo,3,0,66,14);
             track=UI.Text(musicPage,"",84,7,231,18,UI.White,true);
             artist=UI.Text(musicPage,"",84,34,233,14,UI.Grey);
-            UI.Symbol(musicPage,319,-2,38,"gear","Музыка в свёрнутом островке",delegate {OpenCenter(Section.Player);},UI.Grey,null,17);
-            playerMeter=UI.Put(musicPage,new Meter(Accent),326,36);
+            playerMeter=UI.Put(musicPage,new Meter(Accent),328,21);
             timeline=UI.Put(musicPage,new Level(273,UI.White,"Перемотка",delegate(double fraction,bool final) {
                 elapsed.Text=Counter.Format(fraction*media.Duration,false);
                 if (final) media.Seek(fraction*media.Duration);
@@ -310,6 +339,7 @@ namespace Orbit {
         }
         void RefreshDevice() {
             int state=devices.Muted?1:0;
+            SoundIcon(state!=previousMute);
             if (state!=previousMute) {
                 mute.Content=UI.Icon(state==1?"mute":"volume",20,state==1?Accent:UI.White);
                 UI.Name(mute,state==1?"Включить звук":"Выключить звук");
@@ -320,10 +350,13 @@ namespace Orbit {
             volume.Opacity=devices.HasAudio&&!devices.Muted?1:.4;
             volume.ToolTip=devices.HasAudio?devices.OutputName:"Нет аудиоустройства";
             volumeNumber.Text=devices.HasAudio?devices.Volume+"%":"—";
-            power.Text=devices.HasBattery?(devices.OnAC?"⚡ ":"")+devices.Battery+"%":"";
-            if(hadBattery!=devices.HasBattery) {hadBattery=devices.HasBattery;ArrangeHeader();}
+            bool hadBattery=!String.IsNullOrEmpty(power.Text);
+            power.Text=devices.HasBattery?PowerText(devices.OnAC,devices.Battery):"";
+            if(hadBattery!=devices.HasBattery) ArrangeHeader();
         }
-        bool hadBattery;
+        static string PowerText(bool plugged,int percent) {
+            return (plugged?"⚡\u2009":"")+percent+"%";
+        }
         void RefreshClock() {
             var stamp=DateTime.Now;
             var label=stamp.ToString("HH:mm");

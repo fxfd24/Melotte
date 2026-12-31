@@ -1,4 +1,4 @@
-# Verify both editions with the real C# update reader. All writes are under build/.checks.
+# Verify the current client and the original readers shipped with older packages.
 [CmdletBinding(DefaultParameterSetName='Local')]
 param(
     [Parameter(Mandatory,ParameterSetName='Local')][string]$Manifest,
@@ -21,7 +21,8 @@ try {
         "/resource:releases\$version.json,Orbit.Notes")
     $sources=@('src\Transfer.cs','src\Release.cs','src\Distribution.cs')
 $readers=@(
-    [pscustomobject]@{Version='Atleyra'; Commit=''; Editions=@('FULL','LITE')}
+    [pscustomobject]@{Version='Atleyra'; Commit=''; Editions=@('CURRENT')}
+    [pscustomobject]@{Version='2.6.0'; Commit='1641ac984c2e703f6311fa95fd5ff6a66c1c811b'; Editions=@('FULL','LITE')}
     [pscustomobject]@{Version='2.5.0'; Commit='ceb9eb0d803a104125a696bf2dfa1d0139644ffc'; Editions=@('FULL','LITE')}
 )
 if ($Legacy) {
@@ -35,9 +36,11 @@ foreach ($generation in $readers) {
     $reader=$sources
     if ($generation.Commit) {
         Write-Host "Checking the original $($generation.Version) reader."
-        $reader=foreach ($name in 'Transfer.cs','Release.cs') {
+        $names=@('Transfer.cs','Release.cs')
+        if ($generation.Version -eq '2.6.0') { $names+='Distribution.cs' }
+        $reader=foreach ($name in $names) {
             $text=git show "$($generation.Commit):src/$name"
-            if ($LASTEXITCODE -ne 0) {throw "Fetch the v$($generation.Version) commit for compatibility checks."}
+            if ($LASTEXITCODE -ne 0) {throw "Fetch commit $($generation.Commit) for the $($generation.Version) compatibility check."}
             $path=Join-Path $temp "$($generation.Version)-$name"
             Set-Content -LiteralPath $path -Encoding utf8 -Value $text
             $path
@@ -48,7 +51,9 @@ foreach ($generation in $readers) {
         $file=Join-Path $base "$edition.exe"
         & "$fx\csc.exe" @refs "/define:$edition" "/out:$file" @reader tools\VerifyRelease.cs
         if($LASTEXITCODE) {throw 'Failed to build verifier'}
-        $from=if($edition -eq 'EARLY'){'1.1.0'}elseif (!$Legacy -and $generation.Commit){$generation.Version}else{$AsVersion}
+        # While developing at the last released VERSION, use its exact reader
+        # and simulate the older installed number required for an upgrade.
+        $from=if($edition -eq 'EARLY'){'1.1.0'}elseif (!$Legacy -and $generation.Commit -and [version]$generation.Version -lt [version]$version){$generation.Version}else{$AsVersion}
         & $file $from $Manifest $version $base
         if($LASTEXITCODE) {throw "Update reader failed for $edition"}
     }

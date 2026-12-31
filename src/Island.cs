@@ -26,13 +26,12 @@ namespace Orbit {
         static double Now {get{return Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;}}
         bool pinned,dialog,expanded,hoverOpened,animating,hidden,fullScreen,started;
         double lastFrame,nextWindowCheck,hoverDeadline,leaveDeadline,peekDeadline;
-        bool Motion {get{return !Lite && prefs.Animate && SystemParameters.ClientAreaAnimation;}}
+        string VersionLabel {get{return "Atleyra    "+ReleaseInfo.Version;}}
+        bool Motion {get{return prefs.Animate && SystemParameters.ClientAreaAnimation;}}
         public Island(bool check,bool trayStart) {
             checking=check;quiet=trayStart;nativeLayout=!check;
             prefs=check?new Preferences():Preferences.Load();
-            forcedLite=Release.LightEdition || !check && Array.IndexOf(Environment.GetCommandLineArgs(),"--lite")>=0;
-            smallDevice=!check && Hardware.SmallMachine();
-            night=Artwork.Night(Lite?1:3);
+            night=Artwork.Night(3);
             if (!check && !System.IO.File.Exists(Preferences.PathName)) {
                 prefs.Monitor=Array.FindIndex(System.Windows.Forms.Screen.AllScreens,s=>s.Primary);
                 // Leave the central slot free when an existing island is already running.
@@ -44,7 +43,7 @@ namespace Orbit {
                   catch (InvalidOperationException) { }
             }
             countdown=new Counter(prefs.Minutes*60);
-            Title=Lite?"Atleyra Lite":"Atleyra";
+            Title="Atleyra";
             WindowStyle=WindowStyle.None;
             ResizeMode=ResizeMode.NoResize;
             WindowStartupLocation=WindowStartupLocation.Manual;
@@ -98,6 +97,7 @@ namespace Orbit {
                     e.Handled=BeginGesture(surface,false,false);return;
                 }
                 if (e.ChangedButton==MouseButton.Left && expanded) {
+                    if(soundOpen && !panelHead.IsMouseOver) ShowSound(false);
                     hoverOpened=dragOpened=false;leaveDeadline=peekDeadline=0;
                 }
             };
@@ -118,6 +118,7 @@ namespace Orbit {
                 if(ReviewKey(e) || ChatShortcuts(e)) return;
                 if(e.Key==Key.Escape) {
                     if(gesture!=null) FinishGesture(true);
+                    else if(soundOpen) ShowSound(false,true);
                     else if(menuShown) CloseChatMenu(true);
                     else if(touring) EndTour();
                     else if(historyOpen) ShowHistory(false);
@@ -188,7 +189,7 @@ namespace Orbit {
             } else {
                 BeginChatGreeting();
                 OpenAssistant(false);
-                if(!prefs.MetOrbi && CursorMotion) StartTour(true);
+                if(AgentReady && !prefs.MetOrbi && CursorMotion) StartTour(true);
             }
             RefreshWeather();
             pulse.Start();
@@ -196,7 +197,7 @@ namespace Orbit {
             if(quiet) ShowGreeting(false);
         }
         void Stop() {
-            skyTimer.Stop();
+            StopSky();
             if(sleepMusic!=null) EndSleep(null,true);
             FinishGesture(false);
             StopReply();dwellTimer.Stop();
@@ -205,7 +206,6 @@ namespace Orbit {
             speech.Dispose();
             if (downloading!=null) downloading.Cancel();
             if (ai!=null) ai.Cancel();
-            if (writing!=null) writing.Cancel();
             if (modelDownload!=null) modelDownload.Cancel();
             if (updateCheck!=null) updateCheck.Cancel();
             if (updateFetch!=null) updateFetch.Cancel();
@@ -232,7 +232,7 @@ namespace Orbit {
             RefreshClock();RefreshTime();UpdateSeek();
         }
         void ClosePanel() {
-            HideToast();
+            ShowSound(false);
             FinishGesture(false);
             if(menuShown) CloseChatMenu(false);
             expanded=false;
@@ -282,10 +282,10 @@ namespace Orbit {
                 ?WindowMap.Clamp((w-68)/54,0,1):1;
             UI.Show(outline,!lone);outline.Opacity=paper;
             surface.Background=lone?UI.Clear:paper==1?islandBackground:GreetingPaper(paper);
-            UI.Show(scenery,!lone && (prefs.Wall!=0 || artwork!=null || expanded));
+            UI.Show(scenery,!lone);
             double backgroundLevel=expanded && page==Page.Options?0:expanded && page==Page.Agent?.48:paper;
             if(scenery.Opacity!=backgroundLevel) scenery.Opacity=backgroundLevel;
-            if(!lone && (prefs.Wall!=0 || artwork!=null || expanded)) scenery.Size(w,h,prefs.Wall,artwork);
+            if(!lone) scenery.Size(w,h,prefs.Wall,artwork);
             outline.Width=surface.Width=w;outline.Height=surface.Height=h;
             outline.CornerRadius=new CornerRadius(radius);
             clip.Rect=new Rect(0,0,w,h);clip.RadiusX=clip.RadiusY=radius;
@@ -318,7 +318,6 @@ namespace Orbit {
             if(quickIntroUntil>0) ExpireQuickIntro(now);
             if(quick && quickLeave!=0 && now>quickLeave && !surface.IsMouseOver && !movingWindow) QuickExit(true);
             if(hintUntil>0 && now>=hintUntil && !ChatBook.Broken) ChatStatus(null);
-            if(toast!=null && now>=toastUntil) HideToast();
             if (now>nextWindowCheck) {
                 nextWindowCheck=now+.65;
                 CheckFullscreen();
@@ -349,9 +348,9 @@ namespace Orbit {
             if (sleepMusic!=null) TickSleep(now);
             if (expanded && page==Page.Time) RefreshTime();
             if (expanded && page==Page.Music) UpdateSeek();
-            if (expanded && page==Page.Stats && now-lastCpuTime>=(Lite?2:1)) RefreshStats();
+            if (expanded && page==Page.Stats && now-lastCpuTime>=1) RefreshStats();
             bool rapid=expanded && watch && stopwatch.Running && page==Page.Time;
-            int interval=quick && quickLeave>0?60:rapid?(Lite?100:40):Lite && !expanded && !countdown.Running && !hasBanner && !prefs.Hover?850:Lite?250:200;
+            int interval=quick && quickLeave>0?60:rapid?40:200;
             if(pulse.Interval.TotalMilliseconds!=interval) pulse.Interval=TimeSpan.FromMilliseconds(interval);
             bool meters=Motion && media.Playing && IsVisible && (expanded?page==Page.Music:
                 !quick && (recordVisible?prefs.MusicLook!=0:prefs.Appearance==2) && !hasBanner && !alarm);

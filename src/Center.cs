@@ -13,7 +13,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 namespace Orbit {
-    enum Section {Models,Skills,Updates,Appearance,Performance,Shield,Player,About,Home,General,Weather,Chat,
+    enum Section {Models,Skills,Updates,Appearance,Shield,Player,About,Home,General,Weather,Chat,
         Phone,Tools,Desk,Studio,Goals,Game,Sleep,Shortcuts,Forecast,Startup}
     partial class Island {
         Center center;
@@ -22,8 +22,8 @@ namespace Orbit {
         int savedSelection,savedLength;
         bool InSettings {get{return expanded && page==Page.Options && center!=null;}}
         void OpenCenter(Section choice) {
-            if(flight!=null) return;
-            EndTour();CloseChatMenu(false);ClearBanner();HideToast();
+            if(flight!=null || choice==Section.Skills || choice==Section.Shield) return;
+            EndTour();CloseChatMenu(false);ClearBanner();
             if(!checking) {
                 if(!IsVisible) {hidden=fullScreen=false;if(hideItem!=null) hideItem.Text="Скрыть островок";Show();}
                 Activate();
@@ -49,7 +49,7 @@ namespace Orbit {
             OpenPanel(Page.Agent);EditCommand();ChatPaint(false);
             if(resume) phraseBox.Select(Math.Min(savedSelection,phraseBox.Text.Length),savedLength);
             if(!checking) Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(delegate {
-                if(IsChat && !historyOpen) phraseBox.Focus();
+                if(IsChat && !historyOpen) FocusChatEntry();
             }));
         }
         void LeaveSettings() {
@@ -67,12 +67,12 @@ namespace Orbit {
             if(BrainKey!=key) ClearChoices();
             else DismissHandoff();
             if(ai!=null) ai.Cancel();
-            if(writing!=null) writing.Cancel();
             if(brain!=null) brain.Stop();
             if(!stay && page==Orbit.Page.Agent) ClosePanel();
             actionMode=false;
-            prefs.Brain=key;Save();
-            Book.BreakChain();
+            modelSelection++;
+            prefs.Brain=key;checkedBrain=null;
+            ollamaAvailable=Model.Ollama(key);Save();
             AssistantStatus(null);
         }
         // One visual tree and one HWND. Resize the island for dense sections only.
@@ -225,7 +225,7 @@ namespace Orbit {
                 if(!String.IsNullOrEmpty(subtitle)) UI.Text(body,subtitle,3,2,body.Width-6,14,UI.Grey);
             }
             internal void Page(Section choice,bool animate=true) {
-                if(gone) return;
+                if(gone || choice==Section.Skills || choice==Section.Shield) return;
                 bool changed=!opened || choice!=active;
                 if(choice==Section.Home) trail.Clear();
                 else if(opened && changed && animate) {
@@ -246,9 +246,9 @@ namespace Orbit {
                 active=choice;
                 if(choice!=Section.Shield) {host.EndPreview();protectedView=null;previewOwner=null;}
                 body.Children.Clear();
-                bool wide=choice==Section.Models || choice==Section.Skills || choice==Section.Updates || choice==Section.Shield;
+                bool wide=choice==Section.Models || choice==Section.Updates;
                 body.Width=wide?640:360;
-                body.Height=wide?570:522;
+                body.Height=wide?570:choice==Section.General?405:choice==Section.Chat?396:522;
                 shell.Width=body.Width+34;shell.Height=body.Height+82;
                 Header();
                 switch(choice) {
@@ -256,14 +256,11 @@ namespace Orbit {
                     case Section.Chat: ChatPage();break;
                     case Section.General:
                         Heading("Основные",null);host.MakeOptions();
-                        UI.Put(body,host.options,0,0);break;
+                        host.options.Height=body.Height;UI.Put(body,host.options,0,0);break;
                     case Section.Models: ModelPage();break;
-                    case Section.Skills: SkillsPage();break;
                     case Section.Updates: UpdatesPage();break;
                     case Section.Appearance: AppearancePage();break;
                     case Section.Weather: WeatherPage();break;
-                    case Section.Performance: PerformancePage();break;
-                    case Section.Shield: ShieldPage();break;
                     case Section.Player: PlayerPage();break;
                     case Section.About: AboutPage();break;
                     case Section.Phone: PhonePage();break;

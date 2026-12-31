@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 
 namespace Orbit {
-    // Vector artwork shared by the daily goal and its still frame in Lite.
+    // Vector artwork shared by the daily goal and the still frame when motion is disabled.
     sealed class Sprout : FrameworkElement {
         readonly double growth;
         internal Sprout(double progress) {growth=Math.Max(0,Math.Min(1,progress));IsHitTestVisible=false;}

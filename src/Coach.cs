@@ -65,20 +65,8 @@ namespace Orbit {
             if(Regex.IsMatch(text,@"\b(навык\w*|скилл?\w*|обучени\w*|учись на повторах)\b")) return "skills";
             if(Regex.IsMatch(text,@"\b(обновлени\w*|автообновлени\w*|обнови " + Brand.Agent + @"|обнови " + Brand.App + @"|новая версия)\b")) return "updates";
             if(Regex.IsMatch(text,@"\b(закрепи\w*|открепи\w*|поверх окон)\b")) return "pin";
-            if(Regex.IsMatch(text,@"\b(lite|лайт|слаб\w* (?:пк|комп\w*|желез\w*)|режим производительности|режим работы|экономн\w*)\b")) return "lite";
             if(Regex.IsMatch(text,@"\b(выб\w* (?:нейросет\w*|модел\w*)|модели|модель выбрать|каталог|мозг\w*|какая (?:модель|нейросеть) (?:мне )?подойдет|подбери модель|скачай модель|подключи модель|большую модель|хочу общаться|хочу поговорить)\b")) return "models";
             if(Regex.IsMatch(text,@"\b(настрой\w*|помоги начать|в первый раз|под меня)\b")) return "setup";
-            return "";
-        }
-
-        static string MiniGuide(string input,string clean) {
-            if(input.Length>100 || clean.Split(' ').Length>6 || input.Contains("?")) return "";
-            string intent=Mini.Intent(input);
-            switch(intent) {
-                case "setup":case "design":case "privacy":case "weather":
-                case "creative":case "voice":case "lag":case "skills":case "updates":case "models":
-                    return intent;
-            }
             return "";
         }
 
@@ -97,31 +85,29 @@ namespace Orbit {
             case "lag":return Regex.IsMatch(clean,@"\b(комп\w*|ноут\w*|винд\w*|пк|озу|память|mem reduct|система)\b");
             case "creative":return Regex.IsMatch(clean,@"\b(хочу|сдела\w*|созда\w*|инструмент|софт|посоветуй|нужна|чем|помоги|моделирова\w*)\b");
             case "models":return Regex.IsMatch(clean,@"\b(нейросет\w*|модел\w* (?:мне )?подойдет|модель выбрать|для пк|хочу (?:общаться|поговорить)|каталог моделей|мозг для)\b");
+            case "skills":return Regex.IsMatch(clean,@"^(?:хочу |давай )?(?:создать |настроить |открыть |открой |включить |запусти |мои )?(?:навык\w*|скилл?\w*|обучение)\b");
             case "privacy":return Regex.IsMatch(clean,@"\b(защит\w*|пряч\w*|скр\w*|режим стример\w*|для стрим\w*|данные|приватн\w*)\b");
             case "music":return Regex.IsMatch(clean,@"коротк|режим|навед|удерж|кнопк|круж|круг|обложк|стрелк|плеер|винил|пластинк");
                 case "chatSize":case "chatZoom":return true;
                 case "position":return Regex.IsMatch(clean,@"перетащ|передвиг|двигать|перемест|внизу справа|снизу справа|по центру экрана|в центр экрана");
                 case "face":case "motion":return Regex.IsMatch(clean,@"глазк|не (?:двигай|моргай|следи|смотри)|анимаци");
                 case "about":return true;
-            default:return Regex.IsMatch(clean,@"^(?:хочу )?(?:погод[ау]|без часов|только планету|навыки|автозапуск|голос|диктовку|истори[яю] чат\w*|обновления|масштаб|lite|лайт|внизу справа|снизу справа|поменьше|покрупнее|мои навыки)$");
+            default:return Regex.IsMatch(clean,@"^(?:хочу )?(?:погод[ау]|без часов|только планету|навыки|автозапуск|голос|диктовку|истори[яю] чат\w*|обновления|масштаб|внизу справа|снизу справа|поменьше|покрупнее|мои навыки)$");
             }
         }
 
         bool Guide(string input,string clean,bool keepDraft=false) {
             if(WidgetGuide(input,clean,keepDraft)) return true;
             if(ToolHint(clean)!="") return false;
-            // The chosen language model owns ordinary chat. Mini may suggest
-            // a guide only in command-only mode, and can never infer a tour.
-            bool neural=Model.Neural(BrainKey);
+            // Local shortcuts only apply to explicit requests about the island.
             var topic=GuideTopic(input,clean);
-            if(topic=="" && !neural) topic=MiniGuide(input,clean);
-            if(topic=="" || neural && !RelevantToOrbit(topic,clean)) return false;
+            if(topic=="" || !RelevantToOrbit(topic,clean)) return false;
             Ask(input,keepDraft);
             switch(topic) {
                 case "hi":
                     Say("Привет! Я Айлби. Могу настроить островок, проверить нагрузку на ПК и подсказать модель для разговоров. С чего начнём?",
                     NextChoice("Настрой всё под меня",SetupHome),NextChoice("Покажи возможности",delegate{StartTour(false);}),
-                    NextChoice("Подобрать модель",delegate{SuggestModel("");}));break;
+                    NextChoice("Подобрать модель",delegate{SuggestModel();}));break;
             case "about":
                 Say("Atleyra "+ReleaseInfo.Version+" выпускает fxfd24. Сведения о компонентах, условиях моделей и обработке данных собраны в разделе «Об Atleyra».",
                     SectionButton("Об Atleyra",Section.About));break;
@@ -130,12 +116,12 @@ namespace Orbit {
                     Say("Покажу элементы чата. Нажми Esc или просто начни печатать, чтобы закончить.");
                     StartTour(false);break;
                 case "setup":SetupHome();break;
-                case "models":SuggestModel("");break;
+                case "models":SuggestModel();break;
                 case "creative":CreativeTip();break;
                 case "lag":ComputerTip();break;
                 case "music":MusicGuide(clean);break;
                 case "weather":WeatherGuide();break;
-                case "privacy":ShieldGuide();break;
+                case "privacy":Say("Защита эфира ещё в разработке. Захват экрана недоступен.");break;
                 case "voice":
                     Say(VoicePack.Ready?"Русская речь уже работает без интернета. После записи я покажу фразу. Для команд на ПК потребуется подтверждение.":
                         "Для диктовки скачаю Vosk и русскую модель, всего 61 МБ. После этого сможешь говорить без интернета. Запись включается только по нажатию.",
@@ -186,8 +172,7 @@ namespace Orbit {
             Say("Сейчас занято "+used+"% из "+Hardware.Format(total)+" ОЗУ."+(load>=0?" Загрузка процессора "+load+"%.":"")+"\n\n"+hint+
                 "\n\nMem Reduct показывает расход памяти и умеет очищать кэш. Ускорение не гарантировано. Сначала проверь причину.",
                 Pick("Открыть «Систему»",delegate {Switch(Page.Stats);},true),
-                ResourceButton("Mem Reduct на GitHub","https://github.com/henrypp/memreduct/releases/latest"),
-                Pick("Как облегчить Atleyra?",delegate {Setting("lite","");},true));
+                ResourceButton("Mem Reduct на GitHub","https://github.com/henrypp/memreduct/releases/latest"));
         }
     }
 }

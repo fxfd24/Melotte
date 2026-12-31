@@ -145,12 +145,13 @@ class PresetTest(unittest.TestCase):
         self.assertNotIn("Делаем Atleyra для Windows и Ubuntu", team)
         back = [a["href"] for el, a in Markup(team).tags if el == "a" and a.get("class") == "return-link"]
         self.assertEqual(back, ["../"])
+        self.assertNotIn("Atleyra-Lite.exe", self.homepage)
         for lang in ("ru", "en"):
             chunk = self.homepage.split(f'<template id="get-{lang}">')[1].split("</template>")[0]
             links = Markup(chunk).values("href")
             self.assertIn("linux/", links)
             self.assertIn("install-help", chunk)
-            for suffix in ("Atleyra-Setup.exe", "Atleyra.exe", "Atleyra-Lite.exe", "SHA256SUMS.txt",
+            for suffix in ("Atleyra-Setup.exe", "Atleyra.exe", "SHA256SUMS.txt",
                            "Atleyra-Linux-x86_64.tar.gz", "Atleyra-Linux-Lite-x86_64.tar.gz", "SHA256SUMS-Linux.txt"):
                 self.assertIn("https://github.com/fxfd24/Melotte/releases/latest/download/" + suffix, links)
 

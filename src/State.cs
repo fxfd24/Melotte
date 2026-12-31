@@ -33,7 +33,6 @@ namespace Orbit {
         }
         public bool Hover;
         public bool Animate = true,AnimateOrbi = true;
-        public int Performance;
         public bool FullScreen = true;
         public bool Greeting = true;
         public long LastTrayUtc;
@@ -48,10 +47,11 @@ namespace Orbit {
         public int PlayerDwell = 1;
         public int TrackIntro = 1;
         public bool Private = true;
-        public string Brain = "mini";
-        public bool LearnSkills=true;
+        public string Brain = "";
+        // Retired preference. Older profiles can contain true. Never restore it.
+        [XmlIgnore] public bool LearnSkills;
         public int Appearance;
-        public bool SaveChats;
+        public bool SaveChats=true;
         public bool MetOrbi;
         public string WeatherCity="";
         public double Latitude,Longitude;
@@ -91,6 +91,7 @@ namespace Orbit {
                     if (p.Anchor<0 || p.Anchor>1 || double.IsNaN(p.Anchor)) p.Anchor=.5;
                     if (p.Scale<0 || p.Scale>=3) p.Scale=0;
                     p.ValidateLayout();
+                    if(!Model.Neural(p.Brain)) p.Brain="";
                     if(!p.AutoUpdates) p.AutoDownload=false;
                     if(!Release.VersionNumber(p.HoldDownload)) p.HoldDownload="";
                     if(!Island.ValidKeys(p.ToolKeys)) p.ToolKeys="-----";
@@ -112,13 +113,12 @@ namespace Orbit {
                     if(IslandLook.Read(p.PreviousLook)==null) p.PreviousLook=null;
                     if(p.SavedLooks==null || p.SavedLooks.Length!=3) p.SavedLooks=new string[3];
                     for(int i=0;i<p.SavedLooks.Length;i++) if(IslandLook.Read(p.SavedLooks[i])==null) p.SavedLooks[i]=null;
-                    if (p.Performance<0 || p.Performance>2) p.Performance=0;
                     return p;
                 }
             } catch(FileNotFoundException) {return new Preferences();}
               catch(DirectoryNotFoundException) {return new Preferences();}
               catch(Exception) {
-                return new Preferences {ReadFailed=true,LearnSkills=false,AutoUpdates=false,MetOrbi=true};
+                return new Preferences {ReadFailed=true,SaveChats=false,AutoUpdates=false,MetOrbi=true};
             }
         }
 

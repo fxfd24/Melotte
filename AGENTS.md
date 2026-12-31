@@ -4,7 +4,7 @@
 
 | Документ | На какой вопрос отвечает |
 | --- | --- |
-| [PRODUCT.md](PRODUCT.md) | Какое действие станет проще, что должно работать в Lite и как проверить результат? |
+| [PRODUCT.md](PRODUCT.md) | Какое действие станет проще, что доступно без модели и как проверить результат? |
 | [BRAND.md](BRAND.md) | Как называются продукты, как устроены знак, карта, сцены и переходы? |
 | [DESIGN.md](DESIGN.md) | Где разместить действие, как Айлби показывает состояние и как остановить задачу? |
 | [SECURITY.md](SECURITY.md) | Какие данные можно читать, кто разрешает действие и что делать при отказе? |
@@ -31,15 +31,17 @@
 
 ## Что запустить
 
-Для Windows открой 64-разрядный PowerShell в корне проекта. Базовая проверка `.\build.ps1 -Check` собирает обычную версию и Lite. Добавь проверки затронутой части.
+Для Windows открой 64-разрядный PowerShell в корне проекта. Базовая проверка `.\build.ps1 -Check` собирает одну редакцию Атлейры и проверяет совместимость со старыми каналами обновления. `.\build.ps1 -Preview -Check` даёт отдельную сборку со своим профилем. Добавь проверки затронутой части.
 
 | Область | Где смотреть и чем проверять |
 | --- | --- |
 | Айлби и окна | `src/ChatLogic.cs`, `src/ChatAnswers.cs`, `src/ChatHandoff.cs`, `src/AgentPlan.cs`, `src/ControlContext.cs`, `src/ObserveTask.cs`, `src/PlaybackGoal.cs`, `src/PlaybackChecks.cs`, `src/WindowPermit.cs`, `src/Flight.cs`, `src/AgentWindows.cs`, `src/AgentOverlay.cs`, `src/ReviewKeys.cs` и `src/WindowChecks.cs`. Проверь неоднозначность, смену окна, точную цитату, повтор Enter и «Стоп». Интерактивный `-WindowLab` оставь изолированному Windows CI |
 | Интерфейс | `src/WindowMap.cs`, `src/ChatLayout.cs`, `src/Orbi.cs`, `src/RingPointer.cs`, `src/Tour.cs` и `src/ReplyMarkup.cs`. Проверь перетаскивание, фокус, длинные ответы, статичный режим и отмену в `src/LayoutChecks.cs`, `src/InteractionChecks.cs` и `src/ReplyChecks.cs`. Генераторы галереи перезаписывают иллюстрации |
-| Защита эфира | `src/ShieldCapture.cs`, `src/Shield.cs`, `src/OrbitChecks.cs`. Проверь маски на синтетическом кадре, потерю источника и отказ OCR |
+| Темы и звук | `src/IslandScene.cs`, `src/CarbonLight.cs`, `src/Panel.cs`. Проверь компактный вид, открытие и закрытие звука, отключение движения. `.\tools\SceneLab.ps1` измеряет такты WPF, отдельно укажи границы замера |
+| Телефон | `src/PhoneNetwork.cs`, `src/PhonePage.cs`, `src/PhoneChecks.cs` и [инструкция](phone/README.md). Выполни `.\build.ps1 -PhoneLab`, `.\build\PhoneLab.exe --profiles` и `node tools/test-phone.mjs`. Различай обнаружение Wi-Fi, проверку в браузере через loopback и опыт с реальным телефоном. Не открывай порт при поиске сети |
+| Защита эфира | Для Windows раздел пока закрыт. Проверь отсутствие входа, горячей клавиши и запуска захвата. Для изменений движка проверь маски на синтетическом кадре, потерю источника и отказ OCR |
 | Музыка | `src/QuickMusic.cs`, `src/PlayerPage.cs`. Проверь название при смене трека, отмену удержания, паузу и временное скрытие подсказки |
-| Модели и навыки | [Модели](models/README.md), `src/LocalBrain.cs`, `src/SkillBook.cs`. Запусти `python -X utf8 tools/verify_catalog.py`. Проверь отказ от загрузки, отключение обучения и сохранение отказа после обновления |
+| Модели и навыки | [Модели](models/README.md), `src/ModelWelcome.cs`, `src/LocalBrain.cs`, `src/SkillBook.cs`. Запусти `python -X utf8 tools/verify_catalog.py`. Проверь выбор и отмену загрузки, работу виджетов без модели и сохранение выбора истории. Навыки и обучение пока недоступны на Windows, в том числе после миграции |
 | Установка и обновления | После базовой сборки выполни `.\installer\build.ps1 -Check` и `.\tools\Roundtrip.ps1`. Порядок выпуска в [RELEASING.md](RELEASING.md) |
 | Сайт и статьи | `node --check site/static/site.js` и `python -X utf8 site/build.py`, затем `python -X utf8 site/test_team.py` и `python -X utf8 site/test_presets.py`. Статья, карточки и описание выпуска берутся из `releases/<версия>.json` |
 | Правила для агентов | `python -X utf8 tools/guides.py`. Источник правил находится в корне Melotte. Для работы над приложением достаточно этих файлов |

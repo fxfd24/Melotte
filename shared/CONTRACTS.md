@@ -29,7 +29,7 @@
 | --- | --- |
 | `fxfd24/Orbit` и `releases/latest/download/Orbit.update.json` | До 2.3.0 клиент строит запрос по этому пути и сверяет прежний идентификатор. Не занимай старое имя на GitHub. Новая версия обращается к `fxfd24/Melotte` за `Atleyra.update.json` |
 | `https://fxfd24.github.io/Orbit/` | Старые ссылки на демо, архив и профили ведут на соответствующие страницы `/Melotte/` через сайт владельца |
-| `Orbit.exe`, `Orbit-Lite.exe`, `Orbit-Setup.exe`, `Orbit-News.zip` и имя продукта `Orbit` в метаданных старого канала | Старые модули обновления проверяют имена и метаданные. Основные загрузки называются `Atleyra.exe`, `Atleyra-Lite.exe`, `Atleyra-Setup.exe`, `Atleyra-News.zip` |
+| `Orbit.exe`, `Orbit-Lite.exe`, `Orbit-Setup.exe`, `Orbit-News.zip` и имя продукта `Orbit` в метаданных старого канала | Старые модули обновления проверяют имена и метаданные. В Windows одна редакция. `Atleyra-Lite.exe` и `Orbit-Lite.exe` содержат те же возможности, что и основные файлы, и нужны только для прежних проверок имён при обновлении. Для новых установок предлагаем `Atleyra-Setup.exe` и `Atleyra.exe`, иллюстрации поставляем в `Atleyra-News.zip` |
 | `OrbitIsland` в профиле Windows и реестре запуска и удаления | Не теряем настройки, модели, навыки и историю. Обновление сохраняет прежний путь к EXE. Новая установка использует `Programs\Atleyra\Atleyra.exe` |
 | Имена «Орби» и «Orbi» в командах, «Orbit Mini» в истории чата | Предыдущие обращения продолжат работать. Не заменяй текст человека в цитатах, именах контактов и сообщениях |
 | `Local\Orbit.Island.App.1`, `Local\Orbit.Island.Reopen.1`, `Local\Orbit.Island.Setup.1` | Клиент и установщик распознают работающий экземпляр. См. `src/Program.cs` и `installer/Setup.cs` |

@@ -24,7 +24,6 @@ ORIGINAL = "https://fxfd24.github.io/Orbit/"
 GIT = "https://github.com/fxfd24/Melotte"
 SETUP = GIT + "/releases/latest/download/Atleyra-Setup.exe"
 EXE = GIT + "/releases/latest/download/Atleyra.exe"
-LITE = GIT + "/releases/latest/download/Atleyra-Lite.exe"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 MONTHS = "января февраля марта апреля мая июня июля августа сентября октября ноября декабря".split()
 escape = html.escape
@@ -140,7 +139,7 @@ def write(url, title, description, main, page_class="", share_image=atlas.SHARE_
 
 def homepage(posts):
     files = f"{GIT}/releases/latest/download/"
-    links = {"git": GIT, "url": BASE, "version": VERSION, "setup": SETUP, "exe": EXE, "lite": LITE,
+    links = {"git": GIT, "url": BASE, "version": VERSION, "setup": SETUP, "exe": EXE,
              "ubuntu": files + "Atleyra-Linux-x86_64.tar.gz", "small": files + "Atleyra-Linux-Lite-x86_64.tar.gz",
              "sums": files + "SHA256SUMS-Linux.txt", "windows_sums": files + "SHA256SUMS.txt",
              "blog": article(posts[0])}
@@ -197,8 +196,10 @@ def blog(posts, team):
         related_links = {
             "themes-26.png": ('../../style/#v2-212000-11001-0123-0173-012-012', "Примерить «Сияние» в браузере"),
             "paint-26.png": ('../../style/#v3-102000-00000-0123-0123-012-012-01413327001937', "Открыть пример своего фона"),
-            "phone-26.png": (f'{GIT}/blob/v2.6.0/phone/README.md', "Как соединить телефон и компьютер"),
+            "phone-26.png": ('../2.7.0/#wifi-27', "С версии 2.7.0 телефон подключается только по Wi-Fi. Открыть инструкцию"),
         } if version == "2.6.0" else {}
+        if version == "2.7.0":
+            related_links["wifi-27.png"] = (f'{GIT}/blob/v2.7.0/phone/README.md', "Как подключить телефон и что проверить, если QR не открывается")
         for feature in post["highlights"]:
             link = ""
             if feature["media"] in related_links:
@@ -213,7 +214,7 @@ def blog(posts, team):
                 f'<li id="change-{n}">{escape(text)}{team.section_credit(version, f"change-{n}", multiple)}</li>'
                 for n, text in enumerate(post["fixes"], 1)) + "</ul></section>"
         story += f'''<div class="byline">{download("Скачать последнюю версию")}
-            <a href="{LITE}">Lite для Windows</a><a href="../../linux/">Ubuntu</a>
+            <a href="{EXE}">Без установки</a><a href="../../linux/">Ubuntu</a>
             <a href="{GIT}/releases/tag/v{post["version"]}">Файлы версии {post["version"]}</a></div></article>'''
         related = posts[idx+1:idx+2] or posts[:1]
         if related and related[0] != post:
@@ -253,7 +254,7 @@ def feed(posts, team):
 
 def markdown(post):
     url = f'{GIT}/releases/download/v{post["version"]}'
-    lite = f' · [Lite для слабых ПК]({url}/Atleyra-Lite.exe)' if number(post["version"]) >= (1, 2, 0) else ''
+    lite = f' · [Lite для слабых ПК]({url}/Atleyra-Lite.exe)' if (1, 2, 0) <= number(post["version"]) <= (2, 6, 0) else ''
     body = [f'## {post["title"]}', post["summary"],
             f'[Скачать для Windows x64]({url}/Atleyra-Setup.exe){lite} · [Без установки]({url}/Atleyra.exe) · [Подробности в блоге]({BASE}{article(post)})']
     body.append(f'[Ubuntu x86_64 · предварительная версия]({BASE}linux/) · [Обычная]({url}/Atleyra-Linux-x86_64.tar.gz) · [Lite]({url}/Atleyra-Linux-Lite-x86_64.tar.gz) · [SHA-256 для Linux]({url}/SHA256SUMS-Linux.txt)')

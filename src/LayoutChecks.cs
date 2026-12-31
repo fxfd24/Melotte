@@ -55,7 +55,7 @@ namespace Orbit {
             foreach(double y in new[]{0,.25,.5,.83,1}) {
                 var p=new Preferences {Floating=true,Scale=scale,FloatX=x,FloatY=y,ChatWidth=980,ChatHeight=1280};
                 var layout=new WindowMap(p,area);
-                var panels=new[]{new Size(68,48),new Size(165,48),new Size(366,60),new Size(394,334),
+                var panels=new[]{new Size(68,48),new Size(165,48),new Size(366,60),new Size(Wide,Tall),
                     new Size(394,604),new Size(342,450),new Size(layout.ChatW,layout.ChatH)};
                 foreach(var panel in panels) {
                     var point=layout.Origin(panel.Width,panel.Height);
@@ -152,9 +152,9 @@ namespace Orbit {
             Snapshot("narrow-tour");EndTour();
             ToggleChatMenu();Snapshot("chat-tools");
             Assert(menuShown && toolsTour.IsEnabled && toolsSettings.IsEnabled,"Menu accessible in narrow chat");
-            formats[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert(menuShown && width.Target==640 && height.Target==792,"Menu preset resizes the visible window");
             CloseChatMenu(false);
+            SetChatDimensions(640,792);
+            Assert(width.Target==640 && height.Target==792,"Free resize changes the visible window");
             string draft="Здесь остался мой черновик";
             phraseBox.Text=draft;
             var thread=ChatBook.Current;
@@ -177,7 +177,7 @@ namespace Orbit {
             Assert(chatArea.Height==space-42,"Status only borrows space on demand");
             AssistantStatus(null);Snapshot("small-chat");
             ToggleChatMenu();ZoomChat(10);
-            Assert(prefs.ChatZoom==80 && !textLess.IsEnabled && textMore.IsEnabled && !String.IsNullOrEmpty(sizeLabel.Text),"Lower zoom bound");
+            Assert(prefs.ChatZoom==80 && !textLess.IsEnabled && textMore.IsEnabled,"Lower zoom bound");
             textReset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(prefs.ChatZoom==100 && prefs.Scale==0,"Reset only the text");
             ToggleChatMenu();ShowHistory(true);SetChatDimensions(542,520);
@@ -203,14 +203,9 @@ namespace Orbit {
         }
         void CheckSizeGuide() {
             Request("Сделай чат шире");
-            Assert(map.ChatW==394 && choices[0].Label=="Широкий","Chat resize waits for a decision");
-            Request("Нет");Assert(map.ChatW==394,"Decline resize");
-            Request("Сделай чат шире");Request("Да");
-            Assert(map.ChatW==640 && map.ChatH==792 && prefs.Scale==0,"Spoken window preset");
+            Assert(map.ChatW==394 && ChatBook.Current.Messages.Last().Text.Contains("угол"),"Explain free resizing");
             Request("Увеличь шрифт в чате до 130%");Request("Да");
-            Assert(prefs.ChatZoom==130 && map.ChatW==640,"Spoken text size is independent");
-            Request("Настрой размер чата");Request("Поуже");
-            Assert(map.ChatW==342 && prefs.ChatZoom==130,"Narrow preset by name");
+            Assert(prefs.ChatZoom==130 && map.ChatW==394,"Spoken text size is independent");
             Request("Поставь островок в центр экрана");Request("В центр");
             Assert(prefs.Floating && map.X==.5 && map.Y==.5,"Go to centre");
             Request("Поставь островок внизу справа");Request("Первый");

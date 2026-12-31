@@ -10,6 +10,7 @@ namespace Orbit {
         void CheckDrafts() {
             var previous=chats;
             string previousBrain=prefs.Brain;
+            bool saveBefore=prefs.SaveChats;
             string file=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"draft-"+Guid.NewGuid().ToString("N")+".dat");
             try {
                 ClosePanel();chats=new Dialogues(file,false);
@@ -57,8 +58,24 @@ namespace Orbit {
                 Assert(memory.History.Count()==Dialogues.Limit && memory.Items.Count==0,"Bounded unsent history");
                 var erase=memory.History.First();memory.Forget(erase);
                 Assert(!erase.HasDraft && !memory.History.Contains(erase),"Removed draft cannot reappear");
+
+                // In a check run the real model never starts. Reopen the file
+                // between submitting the question and receiving its first token.
+                chats=new Dialogues(file,false);prefs.SaveChats=true;
+                NewChat();
+                const string question="Почему небо голубое?";
+                phraseBox.Text=question;SendChat();
+                var beforeReply=new Dialogues(file,true);
+                Assert(!beforeReply.Broken && beforeReply.Items.Count==1 && beforeReply.Items[0].Messages.Count==1 &&
+                    beforeReply.Items[0].Messages[0].User && beforeReply.Items[0].Messages[0].Text==question,
+                    "Keep the submitted question if Atleyra closes before the first token");
+                Say("Из-за рассеяния света.");
+                Assert(new Dialogues(file,true).Items.Single().Messages.Count==2,"Keep the reply with the same question");
+                Assert(ChatBook.EraseSaved(),"Clear the history before opting out");
+                prefs.SaveChats=false;NewChat();phraseBox.Text=question;SendChat();
+                Assert(!File.Exists(file),"Submitting a question respects the storage opt-out");
             } finally {
-                ClosePanel();chats=previous;prefs.Brain=previousBrain;
+                ClosePanel();chats=previous;prefs.Brain=previousBrain;prefs.SaveChats=saveBefore;
                 if(File.Exists(file)) File.Delete(file);
                 if(File.Exists(file+".tmp")) File.Delete(file+".tmp");
             }

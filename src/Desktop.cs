@@ -108,13 +108,11 @@ namespace Orbit {
             menu.Closed+=delegate{menuOpen=false;};
             menu.Items.Add("Чат с Айлби",null,delegate{OpenAssistant(false);});
             menu.Items.Add("Плеер и таймер",null,delegate{BringBack();Switch(lastPage);});
-            menu.Items.Add("Защита эфира",null,delegate{OpenCenter(Section.Shield);});
             menu.Items.Add("Телефон",null,delegate{OpenCenter(Section.Phone);});
             menu.Items.Add("Продолжить позже",null,delegate{OpenCenter(Section.Desk);});
             menu.Items.Add("Виджеты",null,delegate{OpenCenter(Section.Tools);});
             menu.Items.Add("Внешний вид",null,delegate{OpenCenter(Section.Appearance);});
-            menu.Items.Add("Модели и навыки",null,delegate{OpenCenter(Section.Models);});
-            menu.Items.Add("Режим работы",null,delegate{OpenCenter(Section.Performance);});
+            menu.Items.Add("Модели",null,delegate{OpenCenter(Section.Models);});
             menu.Items.Add("Обновления  ·  "+ReleaseInfo.Version,null,delegate{OpenCenter(Section.Updates);});
             menu.Items.Add("Настройки",null,delegate{OpenCenter(Section.Home);});
             menu.Items.Add("Вернуть в центр",null,delegate{

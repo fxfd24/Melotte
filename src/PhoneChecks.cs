@@ -3,11 +3,17 @@ using System.Text;
 using System.IO;
 using System.Windows.Input;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Linq;
 
 namespace Orbit {
     partial class Island {
         sealed partial class Center {
+            internal void WifiFixture(params PhoneNetwork[] choices) {
+                if(!host.checking) throw new InvalidOperationException();
+                interfaces=choices;interfaceIndex=0;
+                PhoneShow(PhoneStep.Network);
+            }
             internal void PhoneFixture(PhoneExchange simulated,string testUrl) {
                 if(!host.checking) throw new InvalidOperationException();
                 session=simulated;purpose=simulated.Purpose;
@@ -43,11 +49,18 @@ namespace Orbit {
             const string a="aaaaaaaaaaaaaaaaaaaaaa ",b="bbbbbbbbbbbbbbbbbbbbbb ";
             const string synthetic="ATLEYRA-PREVIEW-DEMO-NO-CONNECTION";
             var time=DateTime.UtcNow;
-            var lan=new PhoneNetwork(IPAddress.Parse("192.168.2.11"),IPAddress.Parse("255.255.255.0"),false);
+            var lan=new PhoneNetwork(IPAddress.Parse("192.168.2.11"),IPAddress.Parse("255.255.255.0"));
             Assert(lan.Allows(IPAddress.Parse("192.168.2.5")) && !lan.Allows(IPAddress.Parse("192.168.3.5")) &&
                 !lan.Allows(IPAddress.Parse("203.0.113.1")) && !lan.Allows(IPAddress.IPv6Loopback),"Subnet boundary");
-            Assert(!PhoneRelay.ValidOrigin("http://host.test") && !PhoneRelay.ValidOrigin("https://host.test/a") &&
-                !PhoneRelay.ValidOrigin("https://host.test@elsewhere.org") && PhoneRelay.ValidOrigin("https://demo.example.org"),"Relay origin");
+            Assert(PhoneNetwork.Eligible(NetworkInterfaceType.Wireless80211,OperationalStatus.Up,lan.Address,lan.Mask) &&
+                !PhoneNetwork.Eligible(NetworkInterfaceType.Wireless80211,OperationalStatus.Down,lan.Address,lan.Mask) &&
+                !PhoneNetwork.Eligible(NetworkInterfaceType.Tunnel,OperationalStatus.Up,lan.Address,lan.Mask) &&
+                !PhoneNetwork.Eligible(NetworkInterfaceType.Ethernet,OperationalStatus.Up,lan.Address,lan.Mask),"Only active Wi-Fi");
+            foreach(string ip in new[]{"192.168.2.0","192.168.2.255","192.168.2.11","100.70.2.1","127.0.0.1","169.254.1.1"})
+                Assert(!lan.Allows(IPAddress.Parse(ip)),"Do not accept self, a broadcast or a different network");
+            foreach(string mask in new[]{"255.0.0.0","255.0.255.0","255.255.255.255","255.255.255.254"})
+                Assert(!PhoneNetwork.Eligible(NetworkInterfaceType.Wireless80211,OperationalStatus.Up,lan.Address,IPAddress.Parse(mask)),"Reject unusable masks");
+            Assert(!PhoneNetwork.Eligible(NetworkInterfaceType.Wireless80211,OperationalStatus.Up,IPAddress.Parse("203.0.113.45"),lan.Mask),"Do not expose a routable address");
             foreach(string name in new[]{"..\\doc.txt","a:b.jpg","A.hta","clock.exe","NUL.jpg","con .png","..","x\u202eby.jpg","x.PDF.lnk","clip.svg"})
                 Assert(!PhoneItem.SafeName(name),"Inert files and safe names");
             Assert(PhoneItem.SafeName("Закат 01.Jpg") && !PhoneItem.ValidNote("\0"),"Russian filename and plain text");
@@ -61,7 +74,9 @@ namespace Orbit {
                 Assert(refused && File.ReadAllBytes(attachment).SequenceEqual(file.Bytes),"No overwrite on attachment save");
             } finally {if(File.Exists(attachment)) File.Delete(attachment);}
             ClickSetting("Телефон");CheckSettingsPage(Section.Phone);Snapshot("phone-start");
-            ClickSetting("Через интернет");CheckSettingsPage(Section.Phone);Snapshot("phone-internet");
+            center.WifiFixture();CheckSettingsPage(Section.Phone);Snapshot("phone-no-wifi");
+            center.WifiFixture(lan,new PhoneNetwork(IPAddress.Parse("10.1.2.5"),lan.Mask));CheckSettingsPage(Section.Phone);
+            Snapshot("phone-multiple");
             center.HandleKey(Key.Escape);CheckSettingsPage(Section.Phone);
             var one=new PhoneExchange("http://127.0.0.1:9876",()=>time);
             var make=TestPacket(one);

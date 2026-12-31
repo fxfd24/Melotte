@@ -5,7 +5,7 @@ using System.Windows.Media.Imaging;
 
 namespace Orbit {
     // QR Model 2, version 6, error correction M. One ASCII byte segment
-    // fits a direct or relayed URL with a session key. No network renderer.
+    // fits a local URL with a session key. No network renderer.
     static class PhoneCode {
         const int Side=41, Data=108, Blocks=4, Length=Data/Blocks, Parity=16;
         static int Product(int a,int b) {

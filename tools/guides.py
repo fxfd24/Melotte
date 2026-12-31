@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = {
-    "PRODUCT.md": ("Продукт", "Опиши задачу человека, границы Lite и наблюдаемый результат."),
+    "PRODUCT.md": ("Продукт", "Опиши задачу человека, возможности без модели и наблюдаемый результат."),
     "DESIGN.md": ("Дизайн", "Покажи основной экран, ошибку и состояние без анимации."),
     "SECURITY.md": ("Безопасность", "Назови данные, необходимые разрешения и поведение при отказе."),
 }
@@ -22,6 +22,8 @@ HANDOFF = ("CONCEPT.md", "AGENTS.md", "CLAUDE.md", *GUIDES, "BRAND.md", DESIGN_S
            "linux/README.md", "linux/AGENTS.md", "linux/CLAUDE.md", "linux/PARITY.md",
            "linux/docs/PR.md", "linux/docs/adr/0001-rust.md", "macos/README.md", "shared/README.md", "shared/scenarios.json",
            "phone/README.md", "store/README.md", "store/Privacy.md", "promo/README.md", "themes/ARTWORK.md", "docs/review-26.md",
+           "docs/review-one-island.md", "docs/windows/player-live.png", "docs/windows/sound-header.png",
+           "docs/windows/pref-home.png", "docs/windows/model-welcome.png", "docs/windows/pref-chat.png",
            "RELEASING.md", "THIRD_PARTY.md", "models/README.md", "models/catalog.json", "docs/aylbi-windows-25.md",
            "models/runtimes.json", "site/team.json", "site/AGENTS.md", "site/CLAUDE.md",
            "site/presets/AGENTS.md", "site/presets/CLAUDE.md", "site/presets/README.md",

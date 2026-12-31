@@ -7,12 +7,12 @@ using System.Windows.Controls;
 
 namespace Orbit {
     partial class Island {
-        void CheckHintDeck(bool lite) {
-            var pool=ChatHint.Ready.Where(h=>!lite || !h.Full).ToArray();
+        void CheckHintDeck() {
+            var pool=ChatHint.Ready;
             Assert(pool.Length>=2*HintDeck.Rows && pool.Select(h=>h.Topic).Distinct().Count()==pool.Length &&
                 pool.Select(h=>h.Label).Distinct().Count()==pool.Length,"Enough unique tested hints");
-            var deck=new HintDeck(lite,new Random(541));
-            var refreshing=new HintDeck(lite,new Random(130));
+            var deck=new HintDeck(new Random(541));
+            var refreshing=new HintDeck(new Random(130));
             for(int rotation=0;rotation<100;rotation++) {
                 var previous=refreshing.Visible.ToArray();
                 for(int row=0;row<HintDeck.Rows;row++) {
@@ -37,7 +37,7 @@ namespace Orbit {
             }
         }
         void CheckChatHints() {
-            CheckHintDeck(false);CheckHintDeck(true);
+            CheckHintDeck();
             var brainBefore=prefs.Brain;
             OpenPanel(Page.Agent);EditCommand();NewChat();
             var old=hintDeck.Visible.ToArray();
@@ -83,11 +83,11 @@ namespace Orbit {
             Assert(!HintsIdle && tips.All(t=>t.Visibility!=Visibility.Visible) && ChatBook.Current.Messages.Count==0,
                 "No starter commands during a PC task");
             actionMode=false;ChatStatus(null);
-            var modes=Lite?new[]{"mini","rules"}:new[]{"mini","rules","Qwen3.5-4B"};
+            var modes=new[]{"Qwen3.5-2B","Qwen3.5-4B"};
             foreach(string mode in modes) {
                 prefs.Brain=mode;
                 var tested=new HashSet<ChatHint>();
-                int wanted=ChatHint.Ready.Count(h=>!Lite || !h.Full);
+                int wanted=ChatHint.Ready.Length;
                 for(int n=0;n<wanted*3 && tested.Count<wanted;n++) {
                     NewChat();
                     int i=Array.FindIndex(hintDeck.Visible,h=>!tested.Contains(h));

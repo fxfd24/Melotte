@@ -58,7 +58,7 @@ namespace Orbit {
         void Say(string text,params Choice[] buttons) {
             var d=ChatBook.Current;
             ChatBook.Touch(d);
-            d.Add(new Message(false,text,"Aylbi Mini","guide"));
+            d.Add(new Message(false,text,"Атлейра","guide"));
             ClearChoices();choices.AddRange(buttons);
             ChatPaint();SaveDialogues();
         }
@@ -69,6 +69,7 @@ namespace Orbit {
             ClearChoices();if(!keepDraft) phraseBox.Clear();
         }
         void Request(string text) {
+            if(!RequireModel()) return;
             if(chatGeneration!=null || speech.Busy || ai!=null || historyOpen) return;
             EndTour();
             string keep=phraseBox.Text;
@@ -76,91 +77,40 @@ namespace Orbit {
             if(keep.Length!=0 && phraseBox.Text.Length==0) phraseBox.Text=keep;
         }
         void ToggleActions() {
+            if(!RequireModel()) return;
             if(chatGeneration!=null || speech.Busy || ai!=null) return;
             EndTour();DismissHandoff();actionMode=!actionMode;
-            if(actionMode && !Model.PC(BrainKey)) {
-                actionMode=false;OfferActions(phraseBox.Text.Trim());return;
-            }
-            AssistantStatus(actionMode?(Model.Neural(BrainKey)?
+            AssistantStatus(actionMode?
                 "Для задачи Айлби увидит список программ и выбранное окно. Действия требуют подтверждения.":
-                "Команды Windows. Например, «Открой Калькулятор»."):"Снова в чате. Айлби не видит окна.");
+                "Снова в чате. Айлби не видит окна.");
             if(actionMode) CueActions();
             phraseBox.Focus();
         }
         void OfferActions(string prompt) {
             actionMode=false;
             EndTour();
-            if(Model.Neural(BrainKey)) {
-                Say("Это похоже на задачу для ПК. В режиме «Действия» я смогу изучить список программ и выбранное окно. Перед важными шагами попрошу подтверждение.",
-                    Pick("Подготовить задачу",delegate {PrepareTask(prompt);},proposedDraft:prompt),
-                    Pick("Только обсудить",delegate {if(prompt.Length>0) Reply(prompt);}));
-            } else if(prompt.Length<=900 && new TaskText(prompt).Addressed) {
-                if(forcedLite) {
-                    Say("Чтобы подготовить сообщение в окне, открой обычную версию Атлейры и выбери локальную модель. В Lite я могу открыть приложение.");
-                    return;
-                }
-                Say(Lite?"Для сообщений внутри приложений включи обычный режим и выбери локальную модель.":
-                    "Чтобы найти чат и подготовить сообщение, выбери локальную модель. Текст просьбы останется в поле ввода.",
-                    Pick(Lite?"Режим работы":"Выбрать модель",delegate {
-                        if(phraseBox.Text.Length==0) phraseBox.Text=prompt;
-                        OpenCenter(Lite?Section.Performance:Section.Models);
-                    },proposedDraft:prompt));
-            } else if(prompt.Length<=900 && (PlaybackGoal.WindowRequest(prompt) ||
-                PlaybackGoal.Read(prompt)!=null || BrainKey=="rules" && prompt.Length>0)) {
-                SuggestActionModel(prompt);
-            } else {
-                Say((BrainKey=="rules"?"Такая команда не входит в базовый набор. ":"")+
-                    "Что нужно делать? Открывать программы и переключать окна я умею без загрузок. Для работы внутри приложений понадобится модель.",
-                    Pick("Команды Windows",delegate {
-                        if(BrainKey!="rules") SelectBrain("rules",true);
-                        actionMode=true;phraseBox.Text=prompt;CueActions();
-                        AssistantStatus("Включил команды Windows. Проверь фразу и нажми Enter.");phraseBox.Focus();
-                    },proposedDraft:prompt),Pick("Подобрать модель для ПК",delegate {SuggestActionModel(prompt);},proposedDraft:prompt),
-                    Pick("Как это работает?",delegate{StartTour(false);},true));
-            }
+            if(!RequireModel()) return;
+            Say("Это похоже на задачу для ПК. В режиме «Действия» я смогу изучить список программ и выбранное окно. Перед важными шагами попрошу подтверждение.",
+                Pick("Подготовить задачу",delegate {PrepareTask(prompt);},proposedDraft:prompt),
+                Pick("Только обсудить",delegate {if(prompt.Length>0) Reply(prompt);}));
         }
         void PrepareTask(string prompt) {
+            if(!RequireModel()) return;
             actionMode=true;phraseBox.Text=prompt;CueActions();
             AssistantStatus(prompt.Length==0?"Опиши задачу. Перед доступом к окну я спрошу.":"Проверь задачу. По Enter Айлби начнёт выбирать программу.");phraseBox.Focus();
-        }
-        void SuggestActionModel(string prompt) {
-            if(Lite) {
-                if(forcedLite) Say("В Lite я открываю программы. Для действий внутри окна нужна обычная версия Атлейры и локальная модель.");
-                else Say("Для действий внутри окна включи обычный режим и выбери локальную модель.",SectionButton("Режим работы",Section.Performance));
-                return;
-            }
-            if(prompt.Length>900) {Say("Сократи задачу до 900 символов. Текст остался в поле ввода.");return;}
-            var store=Models;
-            if(!checking) store.Machine.RefreshMemory();
-            var best=store.ForActions();
-            var buttons=new List<Choice>();
-            string info="Для работы в окне нужна локальная модель. ";
-            if(best!=null) {
-                info+=(store.Ready(best)?"На ПК уже есть ":"Предлагаю ")+best.name+". "+
-                    store.Machine.Fit(best)+" · около "+Hardware.Format(best.Need)+" памяти.\n\n"+
-                    (best.key=="Qwen3.5-2B"?"Это облегчённый вариант. В сложных задачах он чаще ошибается. ":"")+
-                    "После выбора проверь задачу. Доступ к окну я запрошу отдельно.";
-                buttons.Add(ChatModelButton(best,prompt,true));
-            } else info+="Проверь свободную память и место на диске. Можно выбрать модель вручную.";
-            buttons.Add(Pick("Все модели",delegate {
-                if(phraseBox.Text.Length==0) phraseBox.Text=prompt;
-                OpenCenter(Section.Models);
-            },proposedDraft:prompt));
-            buttons.Add(Pick("Не сейчас",delegate {AssistantStatus("Задача не запущена.");}));
-            Say(info,buttons.ToArray());
         }
         static readonly Regex TaskStart=new Regex(@"^(?:" + Brand.Agent + @" )?(?:пожалуйста )?(?:открой|запусти|включи программу|переключись|сверни|разверни|отправь|напиши (?:в|через|[^ ]+ (?:в|через))|заполни|перейди в|найди (?:в|на пк)|нажми|вставь)\b");
         void SendChat() {
             if(chatGeneration!=null) {StopReply();return;}
             if(speech.Busy) {Talk();return;}
-            if(ai!=null || historyOpen || reviewPage.Visibility==Visibility.Visible) return;
+            if(ai!=null || historyOpen || reviewPage.Visibility==Visibility.Visible || !RequireModel()) return;
             EndTour();
             string input=phraseBox.Text.Trim();
             if(input.Length==0) {AssistantStatus("Напиши сообщение или нажми микрофон.");phraseBox.Focus();return;}
             if(actionMode) {Plan(input,true);return;}
             // A quoted payload is data, even when it names a tour, a skill or a timer.
             if(input.Length<=900 && (new TaskText(input).Addressed || PlaybackGoal.WindowRequest(input) ||
-                !Lite && !media.Available && PlaybackGoal.Read(input)!=null)) {
+                !media.Available && PlaybackGoal.Read(input)!=null)) {
                 Ask(input);OfferActions(input);return;
             }
             string clean=Mini.Clean(input);
@@ -170,58 +120,48 @@ namespace Orbit {
             if(pendingCity && input.Length<=70 && City.ValidQuery(input)) {
                 Ask(input);ChatFindCity(input);return;
             }
-            if(Book.Lookup(input)!=null) {Plan(input,false);return;}
             if(Guide(input,clean)) return;
-            bool neural=Model.Neural(BrainKey);
-            if((!neural || ClearLocalCommand(clean)) && ClassicIntent(Mini.Intent(input))) {
+            if(ClearLocalCommand(clean) && ClassicIntent(Mini.Intent(input))) {
                 Plan(input,false);return;
             }
             if(input.Length<=900 && TaskStart.IsMatch(clean) && !clean.StartsWith("напиши код")) {
-                if(BrainKey=="rules" && DesktopActions.Describe(input,commandTarget)!=null) Plan(input,false);
-                else {Ask(input);OfferActions(input);}
+                Ask(input);OfferActions(input);
                 return;
             }
             Ask(input);
-            if(!neural) {SuggestModel(input);return;}
+            // Loading the local model can take a while. Commit the question
+            // before creating the temporary streaming answer, even on exit.
+            SaveDialogues();
             Reply(input);
         }
-        void SuggestModel(string prompt) {
-            if(Lite) {
-                Say("В Lite я настраиваю Atleyra и понимаю короткие команды. Для свободного разговора нужна обычная версия и локальная модель.",
-                    SectionButton("Режим работы",Section.Performance),Pick("Настроить Atleyra",SetupHome,true));
-                return;
-            }
+        void SuggestModel() {
             var store=Models;
             var hw=store.Machine;
             var suggested=Model.Find(hw.Recommended);
             var ready=Model.All.Where(m=>hw.Fits(m) && store.Ready(m)).OrderByDescending(m=>m==suggested).FirstOrDefault();
             var m1=ready??suggested;
             var options=new List<Choice>();
-            string intro=prompt.Length==0?"Для длинных задач и общения нужна локальная модель.":
-                "Я пока работаю на Aylbi Mini. Для свободного разговора подключи локальную модель.";
+            string intro="Подберём локальную модель для чата и действий на ПК.";
             if(m1!=null) {
                 intro+="\n\n"+(ready!=null?"Уже установлена ": "Для этого ПК подойдёт ")+m1.name+
                     ". "+hw.Fit(m1)+" · около "+Hardware.Format(m1.Need)+" памяти. Модель может ошибаться.";
-                if(ready!=null || store.Space(m1)) options.Add(ChatModelButton(m1,prompt));
+                if(ready!=null || store.Space(m1)) options.Add(ChatModelButton(m1));
                 else intro+=" На диске мало места.";
                 var small=Model.Find("Qwen3-0.6B");
                 if(ready==null && small!=null && small!=m1 && small.Size<m1.Size && hw.Fits(small) && store.Space(small))
-                    options.Add(ChatModelButton(small,prompt));
+                    options.Add(ChatModelButton(small));
             } else intro+=" Сейчас мало свободной памяти. Сначала закрой тяжёлые программы.";
             options.Add(SectionButton("Все модели  ·  "+Model.All.Length,Section.Models));
             Say(intro,options.ToArray());
         }
-        Choice ChatModelButton(Model model,string prompt,bool forTask=false) {
+        Choice ChatModelButton(Model model) {
             bool installed=Models.Ready(model);
-            return Pick(installed?"Включить "+model.name:(forTask?"Скачать":model.name)+"  ·  "+Hardware.Bytes(Models.Missing(model)),
-                delegate {
-                    if(installed && Models.Ready(model) && !Lite && Models.Machine.Fits(model)) {
-                        SelectBrain(model.key,true);
-                        if(forTask) PrepareTask(prompt);
-                        else if(prompt.Length==0) Say("Выбрана "+model.name+". Что обсудим?");
-                        else Reply(prompt);
-                    } else BeginChatDownload(model,prompt,forTask);
-                },!forTask,proposedDraft:forTask?prompt:null);
+            return Pick(installed?"Включить "+model.name:model.name+"  ·  "+Hardware.Bytes(Models.Missing(model)),delegate {
+                if(installed && Models.Ready(model) && Models.Machine.Fits(model)) {
+                    SelectBrain(model.key,true);
+                    Say("Выбрана "+model.name+". Что обсудим?");
+                } else BeginChatDownload(model);
+            },true);
         }
         void StopReply() {
             if(chatGeneration==null) return;
@@ -283,7 +223,8 @@ namespace Orbit {
             } finally {
                 answer.Complete=true;
                 chatGeneration=null;replyStarted=false;cts.Dispose();streamHint=null;
-                if(d==ChatBook.Current) {ChatPaint(following);SaveDialogues();}
+                if(d==ChatBook.Current) ChatPaint(following);
+                if(ChatBook.Items.Contains(d)) SaveDialogues();
                 if(expanded && page==Page.Agent && IsActive && !historyOpen) phraseBox.Focus();
             }
         }

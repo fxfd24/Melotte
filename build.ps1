@@ -131,26 +131,24 @@ if ($TestWindow) {
 }
 & $compiler @refs /target:winexe /win32icon:build\Atleyra.ico /out:build\Atleyra.exe build\Version.g.cs src\*.cs
 if ($LASTEXITCODE) {throw 'Compilation failed'}
-& .\tools\News.ps1 -Version $version -Lite
-$liteRefs=$refs -replace 'Atleyra-News\.zip,Orbit.Art','Atleyra-News-Lite.zip,Orbit.Art'
-& $compiler @liteRefs /define:LITE /target:winexe /win32icon:build\Atleyra.ico /out:build\Atleyra-Lite.exe build\Version.g.cs src\*.cs
-if ($LASTEXITCODE) {throw 'Lite compilation failed'}
+# Keep the PE OriginalFilename expected by older signed manifests.
+# Both old names now contain the same client, artwork and features.
+& $compiler @refs /target:winexe /win32icon:build\Atleyra.ico /out:build\Atleyra-Lite.exe build\Version.g.cs src\*.cs
+if ($LASTEXITCODE) {throw 'Legacy filename compilation failed'}
 # Older signed clients enforce both OriginalFilename and ProductName.
 # Compatibility binaries run the same UI and switch to the new feed after installation.
 & $compiler @refs /define:ORBIT_PACKAGE /target:winexe /win32icon:build\Atleyra.ico /out:build\Orbit.exe build\Version.g.cs src\*.cs
 if ($LASTEXITCODE) {throw 'Legacy full package compilation failed'}
-& $compiler @liteRefs /define:LITE /define:ORBIT_PACKAGE /target:winexe /win32icon:build\Atleyra.ico /out:build\Orbit-Lite.exe build\Version.g.cs src\*.cs
+& $compiler @refs /define:ORBIT_PACKAGE /target:winexe /win32icon:build\Atleyra.ico /out:build\Orbit-Lite.exe build\Version.g.cs src\*.cs
 if ($LASTEXITCODE) {throw 'Legacy Lite package compilation failed'}
 if ($Check) {
     $proc = Start-Process -FilePath '.\build\Atleyra-Lite.exe' -ArgumentList '--check' -WindowStyle Hidden -PassThru -Wait
-    if ($proc.ExitCode -ne 0) {throw 'Lite checks failed. See build\check.log'}
+    if ($proc.ExitCode -ne 0) {throw 'Legacy filename checks failed. See build\check.log'}
     Copy-Item build\check.log build\lite-check.log -Force
-    Copy-Item build\raw-Performance.png build\lite-mode.png -Force
     Get-Content build\lite-check.log -Encoding UTF8
     $proc = Start-Process -FilePath '.\build\Atleyra.exe' -ArgumentList '--check' -WindowStyle Hidden -PassThru -Wait
     if ($proc.ExitCode -ne 0) {throw 'Checks failed. See build\check.log'}
     Get-Content build\check.log -Encoding UTF8
 }
 Copy-Item -LiteralPath 'build\Atleyra.exe' -Destination 'Atleyra.exe' -Force
-Copy-Item -LiteralPath 'build\Atleyra-Lite.exe' -Destination 'Atleyra-Lite.exe' -Force
-Write-Host 'Ready: Atleyra.exe and Atleyra-Lite.exe'
+Write-Host 'Ready: Atleyra.exe'

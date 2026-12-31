@@ -15,11 +15,12 @@ namespace Orbit {
             string rootPath=AppDomain.CurrentDomain.BaseDirectory;
             string docs=Path.GetFullPath(Path.Combine(rootPath,"../docs"));
             prefs.Bottom=false;prefs.Floating=false;prefs.Anchor=.5;prefs.Appearance=0;prefs.Scale=0;prefs.Accent=0;
-            prefs.Animate=true;prefs.AnimateOrbi=true;prefs.Brain="mini";prefs.LearnSkills=true;
+            prefs.Animate=true;prefs.AnimateOrbi=true;prefs.Brain="Qwen3.5-4B";
+            testModelFiles=delegate(Model m) {return m.key=="Qwen3.5-4B";};
             Rebuild();NewChat();GalleryState(Page.Agent);
             SetChatDimensions(394,604);ZoomChat(100);
             ReviewIllustration(rootPath,docs,"В приложении Пример отправь ❤️ в чат „Роман“","❤️","message-23.png",false);
-            prefs.Brain="mini";Rebuild();NewChat();GalleryState(Page.Agent);
+            prefs.Brain="Qwen3.5-4B";Rebuild();NewChat();GalleryState(Page.Agent);
             headerPlanet.Frame(1.25);
             headerPlanet.AdvancePose(.32,Orbi.Target(-190,180,64));
             var chat=View(2);

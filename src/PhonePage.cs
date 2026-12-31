@@ -8,16 +8,16 @@ using System.Windows.Media.Imaging;
 namespace Orbit {
     partial class Island {
         sealed partial class Center {
-            enum PhoneStep { Start, Network, Relay, Link, Access, Text, Slides, Snip, Paper, Read, Busy, Small }
+            enum PhoneStep { Start, Network, Link, Access, Text, Slides, Snip, Paper, Read, Busy, Small }
             PhoneStep phoneStep;
             PhonePurpose purpose;
             int phoneChoice,interfaceIndex,meetingLength=1;
             static readonly int[] TalkMinutes={5,10,20,30};
             bool withNotes;
-            string phoneHint,relayAddress="",typedNote="",ocrText;
+            string phoneHint,typedNote="",ocrText;
             TextBlock linkTime,uploadStatus;
             PhoneNetwork[] interfaces=new PhoneNetwork[0];
-            IPhoneRoute route;
+            PhoneDirect route;
             PhoneExchange session;
             PhoneItem[] papers=new PhoneItem[0];
             PhoneItem snip;
@@ -35,7 +35,7 @@ namespace Orbit {
             bool PhoneBack() {
                 if(phoneStep==PhoneStep.Start) return false;
                 if(phoneStep==PhoneStep.Busy && phoneWork!=null) {phoneWork.Cancel();return true;}
-                if(phoneStep==PhoneStep.Network || phoneStep==PhoneStep.Relay || phoneStep==PhoneStep.Link || phoneStep==PhoneStep.Small) {
+                if(phoneStep==PhoneStep.Network || phoneStep==PhoneStep.Link || phoneStep==PhoneStep.Small) {
                     ClosePhone();PhoneShow(PhoneStep.Start);return true;
                 }
                 if(phoneStep==PhoneStep.Read) {ocrText=null;PhoneShow(PhoneStep.Paper);return true;}
@@ -52,7 +52,6 @@ namespace Orbit {
                 switch(phoneStep) {
                     case PhoneStep.Start: PhoneStart();break;
                     case PhoneStep.Network: NetworkPage();break;
-                    case PhoneStep.Relay: RelayPage();break;
                     case PhoneStep.Access: AccessPage();break;
                     case PhoneStep.Slides: SlidesPage();break;
                     case PhoneStep.Snip:
@@ -100,49 +99,32 @@ namespace Orbit {
                     purpose==PhonePurpose.Guest?"Один гость, один файл на ПК. Сверь код перед приёмом. Пульт и файлы ПК недоступны.":
                     "До 20 фото за 10 минут. Любой с QR может добавить снимок. Видит подборку только хозяин ПК.";
                 Paragraph(body,5,182,350,62,caption,14.2);
-                Entry(251,"device","Общая сеть","Домашний Wi-Fi или Tailscale",FindNetwork);
-                Entry(324,"cloud","Через интернет","Свой сервер с HTTPS",delegate {PhoneShow(PhoneStep.Relay);},violet);
-                if(String.IsNullOrEmpty(phoneHint)) Paragraph(body,5,414,350,83,
-                    "Соединение откроется, когда создашь QR. Выход из раздела закроет сеанс. Новому телефону понадобится новый код.",14);
+                UI.Panel(body,0,247,360,127,19,card);
+                UI.Put(body,UI.Icon("device",21,cyan),14,261);
+                UI.Text(body,"Одна сеть Wi-Fi",44,260,303,16,UI.White,true);
+                Paragraph(body,15,291,330,76,"Подключи оба устройства к одному Wi-Fi. Страница откроется по HTTP. Создавай QR только в сети, которой доверяешь.",14);
+                Btn(body,0,388,360,"Создать QR-код",FindNetwork,true,null,49);
+                if(String.IsNullOrEmpty(phoneHint)) Paragraph(body,5,453,350,62,
+                    "Сеанс закроется при выходе из раздела. Чтобы подключиться снова, создай новый QR.",13.6);
             }
             void NetworkPage() {
                 if(loading) {
-                    UI.Text(body,"Ищу подходящее подключение…",0,147,360,17,UI.White,true,TextAlignment.Center);
+                    UI.Text(body,"Ищу подключение по Wi-Fi…",0,147,360,17,UI.White,true,TextAlignment.Center);
                     Btn(body,60,236,240,"Отмена",delegate{PhoneBack();});return;
                 }
-                bool available=interfaces.Length!=0,tail=available && interfaces[interfaceIndex].Tailnet;
-                UI.Put(body,UI.Icon("device",42,available?cyan:amber),159,22);
-                UI.Text(body,available?(tail?"Tailscale":"Домашняя сеть"):"Нет частной сети",0,84,360,23,UI.White,true,TextAlignment.Center);
-                if(available) {
-                    var net=interfaces[interfaceIndex];
-                    var pick=Btn(body,0,133,360,net.Address+(interfaces.Length>1?"     ·     Сменить сеть":""),delegate{
+                bool found=interfaces.Length>0;
+                UI.Put(body,UI.Icon("device",42,found?cyan:amber),159,30);
+                UI.Text(body,found?"Выбери сеть Wi-Fi":"Не вижу сеть Wi-Fi",0,92,360,23,UI.White,true,TextAlignment.Center);
+                if(found) {
+                    Btn(body,0,152,360,interfaces[interfaceIndex].Address+"     ·     Сменить сеть",delegate{
                         interfaceIndex=(interfaceIndex+1)%interfaces.Length;PhoneShow(PhoneStep.Network);
                     },false,cyan,45);
-                    pick.IsEnabled=interfaces.Length>1;
                 }
-                Paragraph(body,8,194,344,152,!available?
-                    "Атлейра не открывает порт в общедоступной сети. Выбери доверенную частную сеть Windows. Для разных сетей подойдут Tailscale или свой сервер.":
-                    tail?"Открой Tailscale на обеих сторонах. Устройства могут быть в разных сетях. Разрешай подключение только в своей сети Tailscale.":
-                    "Подключи телефон к тому же роутеру. Данные шифруются, но страница загружается по HTTP. Используй только доверенную сеть. Разреши доступ в брандмауэре только для частных сетей.",15);
-                Btn(body,0,356,360,available?"Создать QR-код":"Проверить снова",delegate {if(available) StartDirect();else FindNetwork();},true,null,47);
-                Btn(body,0,411,360,"Через интернет",delegate {PhoneShow(PhoneStep.Relay);},false,null,41);
-            }
-            void RelayPage() {
-                Heading("Интернет",null);
-                Paragraph(body,3,0,351,90,"Подойдёт мобильная сеть. Нужен сервер Атлейры, которому ты доверяешь. Он раздаёт страницу телефона и передаёт зашифрованные пакеты.",14.5);
-                UI.Text(body,"Адрес сервера с https://",4,103,350,14,UI.White,true);
-                var site=InputField(0,130,360,46,"Адрес сервера",45,relayAddress);
-                UI.Text(body,"Ключ владельца сервера",4,190,350,14,UI.White,true);
-                var frame=UI.Panel(body,0,216,360,46,14,card);
-                var invite=new PasswordBox {MaxLength=96,Background=UI.Clear,Foreground=UI.White,BorderThickness=new Thickness(0),
-                    Padding=new Thickness(12,10,12,8),VerticalContentAlignment=VerticalAlignment.Center,FontSize=15};
-                frame.Child=invite;UI.Name(invite,"Ключ сервера");
-                Paragraph(body,4,280,350,68,"Сервер увидит IP и объём трафика. Ключ не сохраняется на ПК. Если своего сервера нет, выбери общую сеть.",14);
-                Btn(body,0,354,360,loading?"Подключаюсь…":"Создать QR-код",delegate {
-                    relayAddress=site.Text.Trim().TrimEnd('/').ToLowerInvariant();
-                    string code=invite.Password;invite.Clear();StartRelay(code);
-                },true,null,46).IsEnabled=!loading;
-                Btn(body,0,410,360,loading?"Отмена":"К выбору сети",delegate {PhoneBack();},false,null,42);
+                Paragraph(body,10,found?218:152,340,157,found?
+                    "На компьютере несколько адресов Wi-Fi. Выбери адрес своей доверенной сети. Телефон должен быть подключён к той же сети.":
+                    "Проверь, что на ноутбуке включён Wi-Fi и оба устройства подключены к одному роутеру. Для обмена нужен локальный адрес IPv4. Интернет не требуется.",15);
+                Btn(body,0,350,360,found?"Создать QR-код":"Проверить снова",delegate {if(found) StartDirect();else FindNetwork();},true,null,47);
+                Btn(body,0,408,360,"Назад",delegate {PhoneBack();},false,null,41);
             }
             void StatusBar(PhoneView v,string message) {
                 UI.Panel(body,0,0,360,45,15,card);
@@ -166,8 +148,8 @@ namespace Orbit {
                     Btn(body,0,416,113,"Отмена",EndPhone,false,null,43);
                     Btn(body,122,416,238,"Завершить сбор",FinishCollection,true,null,43).IsEnabled=papers.Length>0;
                 } else Btn(body,0,416,360,"Закрыть QR",EndPhone,false,null,43);
-                if(String.IsNullOrEmpty(phoneHint)) Paragraph(body,5,476,350,45,route is PhoneRelay?
-                    "Сервер передаёт данные до конца сеанса.":"Если страница не открылась, проверь общую сеть и разрешение Windows.",13.2);
+                if(String.IsNullOrEmpty(phoneHint)) Paragraph(body,5,471,350,51,
+                    "Не открывается? Проверь доступ в брандмауэре Windows и отключи гостевой Wi-Fi на телефоне.",13.1);
             }
             void ComparePage(PhoneView v) {
                 codeImage=null;

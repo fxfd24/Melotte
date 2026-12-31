@@ -124,7 +124,7 @@ namespace Orbit {
                 body.Children.Clear();
                 Heading("Выбери одно окно","В списке только видимые окна. Предпросмотр начнётся после подтверждения.");
                 var list=new StackPanel();
-                var sources=CaptureSource.Windows(host.Lite);
+                var sources=CaptureSource.Windows();
                 foreach(var source in sources) {
                     var row=UI.Box(null,0,0,640,62);list.Children.Add(row);
                     var face=UI.Box(null,0,0,636,55);face.IsHitTestVisible=false;
@@ -140,7 +140,7 @@ namespace Orbit {
                 }
                 List(body,list,43,401);
                 if(sources.Length==0) Paragraph(body,8,178,602,97,"Нет подходящих окон. Разверни нужное приложение, уменьши его размер и обнови список.",15);
-                Paragraph(body,5,456,625,44,host.Lite?"В Lite подойдут окна до 2,4 млн пикселей. Не выбирай менеджер паролей.":"Не выбирай менеджер паролей и окна с секретами. Сначала попробуй учебный пример.",13.5);
+                Paragraph(body,5,456,625,44,"Не выбирай менеджер паролей и окна с секретами. Сначала попробуй учебный пример.",13.5);
                 Btn(body,0,510,153,"Назад",RefreshShield);
                 Btn(body,164,510,175,"Обновить список",ShieldWindows,true);
             }
