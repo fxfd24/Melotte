@@ -96,14 +96,16 @@ namespace Orbit {
             trackBanner=icon=="music";
             banner.Width=sound?242:306;banner.Height=sound?48:66;
             bool greeting=icon=="welcome";
-            bannerIcon.Width=greeting?69:sound?28:40;
-            bannerIcon.Height=greeting?48:sound?28:40;
-            Canvas.SetLeft(bannerIcon,greeting?224:sound?10:13);Canvas.SetTop(bannerIcon,greeting?9:sound?10:13);
+            foldingGreeting=false;
+            bannerIcon.Width=greeting?60:sound?28:40;
+            bannerIcon.Height=greeting?44:sound?28:40;
+            Canvas.SetLeft(bannerIcon,greeting?224:sound?10:13);Canvas.SetTop(bannerIcon,greeting?11:sound?10:13);
             Canvas.SetLeft(bannerTitle,greeting?20:64);Canvas.SetLeft(bannerBody,greeting?20:64);
-            bannerTitle.Width=bannerBody.Width=greeting?201:225;
+            bannerTitle.Width=bannerBody.Width=greeting?Double.NaN:225;
+            bannerTitle.Opacity=bannerBody.Opacity=greeting?0:1;
             bannerIcon.Background=sound||greeting?UI.Clear:UI.Well;
             if(greeting) {
-                var face=new Orbi(true){Width=69,Height=48};
+                var face=new Orbi(true){RenderTransform=greetingScale};
                 face.Set(Model.Neural(BrainKey),Orbi.Mood.Done,FaceMotion);
                 bannerIcon.Child=face;
             } else bannerIcon.Child=icon=="music" && media.Cover!=null?
@@ -112,6 +114,7 @@ namespace Orbit {
             UI.Show(bannerTitle,!sound);UI.Show(bannerBody,!sound);
             UI.Show(bannerValue,sound);UI.Show(indicator,sound);
             bannerTitle.Text=title;bannerBody.Text=body;
+            if(greeting) MeasureGreeting();
             indicator.Value=devices.Muted?0:devices.Volume/100.0;
             bannerValue.Text=devices.Muted?"0%":devices.Volume+"%";
             hasBanner=true;bannerUntil=Now+seconds;
@@ -123,7 +126,10 @@ namespace Orbit {
             if (!hasBanner) return;
             bannerLink=null;
             hasBanner=noticeActive=trackBanner=false;
-            if(bannerIcon.Child is Orbi) bannerIcon.Child=null;
+            if(bannerIcon.Child is Orbi) {
+                foldingGreeting=!expanded && !recordVisible && !quick;
+                bannerIcon.Child=null;
+            }
             bannerTitle.Text=bannerBody.Text="";
             Retarget();
         }
