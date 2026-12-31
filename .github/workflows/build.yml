@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # Compile the original 1.1.0 and 2.2.1 readers by commit.
+          fetch-depth: 0 # Compile the original Orbit and Atleyra readers by commit.
 
       - name: Check pinned models and multi-file weights offline
         run: python -X utf8 tools/verify_catalog.py
@@ -38,7 +38,7 @@ jobs:
       - name: Build Atleyra and run offline checks
         run: .\build.ps1 -Check
 
-      - name: Measure Atleyra Lite idle memory and CPU on one logical processor
+      - name: Measure Atleyra idle memory and CPU on one logical processor
         run: .\tools\IdleLab.ps1
 
       - name: Build the installer

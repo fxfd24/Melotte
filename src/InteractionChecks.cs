@@ -65,56 +65,53 @@ namespace Orbit {
             phraseBox.Text="Другой вопрос";Assert(!touring && !tourTimer.IsEnabled,"Typing ends a requested tour");
             NewChat();
             SetChatDimensions(394,604);ZoomChat(100);
-            prefs.Brain="mini";
-            const string playerGoal="Включи музыку в этом окне";
-            Request(playerGoal);
-            Assert(!actionMode && flight==null && modelDownload==null && localAction==null,"A model offer never grants access");
-            if(!Lite) {
-                Snapshot("action-model");
-                AnswerChoice("да");
-                Assert(choices.Count==3 && choices[0].Label.StartsWith("Скачать") && ChatBook.Current.Messages.Last().Text.Contains("4B") &&
-                    modelDownload==null && !actionMode && BrainKey=="mini",
-                    "Offer a tested model directly, never treat a conversational yes as download consent");
-                var download=choices.First();phraseBox.Text="другой черновик";
-                Choose(download);
-                Assert(choices.Contains(download) && phraseBox.Text=="другой черновик","Keep a newer draft before model selection");
-                phraseBox.Clear();Choose(download);
-                Assert(choices[0].Label=="Скачать и выбрать" && ChatBook.Current.Messages.Last().Text.Contains("SHA-256") &&
-                    modelDownload==null && !actionMode,"Show the source, license and separate download prompt");
-                Choose(choices.Last());
-                Assert(choices.Count==0 && BrainKey=="mini" && !actionMode && modelDownload==null && flight==null,
-                    "Declining a model offer leaves no pending task");
-                NewChat();Request(playerGoal);Choose(choices[1]);
-                Assert(InSettings && phraseBox.Text==playerGoal,"Manual model browsing preserves the task");
-                SettingsBack();
-                Assert(IsChat && !actionMode && phraseBox.Text==playerGoal,"Returning from the catalog cannot run the task");
-            } else Assert(choices.All(c=>!c.Label.Contains("4B")),"No model download in Lite");
             const string sample="Найди чат с Нико и отправь ей «Таймер на 10 минут»";
-            foreach(var local in new[]{"mini","rules"}) {
+            foreach(var local in new[]{"","mini","rules","Qwen3-0.6B"}) {
                 prefs.Brain=local;
-                CheckWidgetGuide();
-                NewChat();Request(sample);
-                Assert(!actionMode && flight==null && !touring && localAction==null && !InSettings &&
-                    choices.All(c=>c.Label!="Команды Windows" && c.Label!="Подготовить задачу"),
-                    "Short local commands never attempt a multi-step message");
-                if(forcedLite) {
-                    Assert(choices.Count==0 && ChatBook.Current.Messages.Last().Text.Contains("Lite"),"Explain the Lite boundary");
-                } else {
-                    var route=choices.Single();
-                    phraseBox.Text="свежий текст";Choose(route);
-                    Assert(!InSettings && phraseBox.Text=="свежий текст","Model suggestion keeps a newer draft");
-                    phraseBox.Clear();Choose(route);
-                    Assert(InSettings && phraseBox.Text==sample && !actionMode && ai==null,"Model choice stays inside the island");
-                    SettingsBack();
-                    Assert(!InSettings && IsChat && phraseBox.Text==sample && flight==null,"Offer can be cancelled with draft intact");
-                }
+                NewChat();ChatPaint(false);ArrangeTestSurface();
+                Assert(!AgentReady && modelEntry.Visibility==Visibility.Visible && composer.Visibility!=Visibility.Visible &&
+                    !touring && !actionMode,"Missing, legacy or unavailable model needs a choice");
+                Request(sample);ToggleActions();Talk();Plan(sample,true);StartTour(false);
+                Assert(!actionMode && !touring && !speech.Busy && flight==null && modelDownload==null && ai==null &&
+                    choices.Count==0 && ChatBook.Current.Messages.Count==0,"No model means no recording, download, action, or tutorial");
             }
-            if(!Lite) {
-                prefs.Brain="Qwen3.5-4B";
+            Snapshot("model-missing");
+            prefs.Brain="";ChatPaint(false);
+            Assert(welcomeTitle.Text.Contains("Айлби") && heroNote.Text.Contains("локальная модель") &&
+                tips.All(t=>t.Visibility!=Visibility.Visible),"First use explains the local model without command examples");
+            Snapshot("model-welcome");
+            SetChatDimensions(342,450);Snapshot("model-welcome-small");
+            CheckControlHit(chooseLocal);CheckControlHit(continueIsland);
+            Assert(Canvas.GetTop(heroNote)+heroNote.ActualHeight<=chatArea.Height,"Intro fits at minimum height");
+            SetChatDimensions(394,604);ArrangeTestSurface();
+            CheckControlHit(chooseLocal);CheckControlHit(continueIsland);
+            var fixtureModels=testModelFiles;
+            testModelFiles=delegate {return false;};
+            chooseLocal.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));CheckSettingsPage(Section.Models);
+            Snapshot("model-catalog-first");
+            int startingSelection=modelSelection;
+            var suggested=Model.Find("Qwen3.5-4B");
+            Assert(!SelectDownloaded(suggested,startingSelection),"Missing files never activate a model");
+            SettingsBack();
+            Assert(IsChat && !AgentReady && modelDownload==null,"Closing the catalog skips setup");
+            continueIsland.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(!IsChat && expanded && flight==null,"Widgets work without a model");
+            testModelFiles=fixtureModels;
+            Assert(SelectDownloaded(suggested,startingSelection) && AgentReady && !actionMode && flight==null,
+                "A confirmed first setup can choose a complete model without granting access to the desktop");
+            SelectBrain("Qwen3.5-2B",true);
+            Assert(!SelectDownloaded(suggested,startingSelection) && BrainKey=="Qwen3.5-2B","A late transfer cannot replace a later choice");
+            OpenPanel(Page.Agent);NewChat();
+            testModelFiles=delegate {return false;};
+            phraseBox.Text="Открыть тестовое окно";SendChat();
+            Assert(!AgentReady && !actionMode && flight==null && phraseBox.Text=="Открыть тестовое окно" &&
+                modelEntry.Visibility==Visibility.Visible && ChatBook.Current.Messages.Count==0,"Missing files leave the draft untouched");
+            testModelFiles=fixtureModels;SelectBrain(suggested.key,true);NewChat();CheckWidgetGuide();
+            {
                 NewChat();Request(sample);
                 var stale=choices.First();
                 phraseBox.Text="другой вопрос";
-                OpenCenter(Section.Models);ClickSetting("Aylbi Mini");Choose(stale);
+                SelectBrain("Qwen3.5-2B",true);Choose(stale);
                 Assert(IsChat && !actionMode && phraseBox.Text=="другой вопрос" && choices.Count==0 && flight==null,
                     "Changing model in the island cancels previous action offers");
                 prefs.Brain="Qwen3.5-4B";
@@ -317,7 +314,7 @@ namespace Orbit {
             Assert(run.Stop.IsCancellationRequested && flight==null && !permit.Submitted && !progressTimer.IsEnabled && IsChat &&
                 !touring && !workPlanet.Running,"Stop cancels task and motion");
             run.Stop.Dispose();NewChat();
-            if(!Lite) CheckPlayerPermissionCard();
+            CheckPlayerPermissionCard();
             CheckPointerArtwork();
         }
         void CheckPlayerPermissionCard() {

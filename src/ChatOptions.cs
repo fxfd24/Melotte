@@ -11,26 +11,17 @@ namespace Orbit {
             void ChatPage() {
                 Heading("Чат и история",null);
                 var p=host.prefs;
-                UI.Panel(body,0,0,360,104,17,card);
-                UI.Text(body,"Размер окна",15,13,170,15,UI.White,true);
-                UI.Text(body,host.map.ChatW+" × "+host.map.ChatH,190,14,154,14,UI.Grey,false,TextAlignment.Right);
-                int selected=Array.FindIndex(chatWidths,w=>w==p.ChatWidth);
-                if(selected>=0 && chatHeights[selected]!=p.ChatHeight) selected=-1;
-                Segment(body,9,48,342,"Размер чата",chatFormats,selected,delegate(int i) {
-                    host.SetChatDimensions(chatWidths[i],chatHeights[i]);Page(Section.Chat,false);
-                },!confirmHistory,true);
-
-                UI.Panel(body,0,116,360,128,17,card);
-                UI.Text(body,"Размер текста",15,135,156,15,UI.White,true);
-                var less=UI.Symbol(body,187,127,37,"minus","Уменьшить текст",null,UI.White,line,16);
-                var reset=Btn(body,228,127,67,p.ChatZoom+"%",null,false,cyan,37);
+                UI.Panel(body,0,0,360,128,17,card);
+                UI.Text(body,"Размер текста",15,19,156,15,UI.White,true);
+                var less=UI.Symbol(body,187,11,37,"minus","Уменьшить текст",null,UI.White,line,16);
+                var reset=Btn(body,228,11,67,p.ChatZoom+"%",null,false,cyan,37);
                 UI.Name(reset,"Вернуть размер текста 100%");
-                var more=UI.Symbol(body,299,127,37,"plus","Увеличить текст",null,UI.White,line,16);
-                var sample=UI.Text(body,"Так выглядит ответ Айлби",10,184,340,host.MessageSize,UI.White,false,TextAlignment.Center);
+                var more=UI.Symbol(body,299,11,37,"plus","Увеличить текст",null,UI.White,line,16);
+                var sample=UI.Text(body,"Так выглядит ответ Айлби",10,68,340,host.MessageSize,UI.White,false,TextAlignment.Center);
                 Action<int> zoom=delegate(int value) {
                     host.ZoomChat(value);
                     reset.Content=p.ChatZoom+"%";sample.FontSize=host.MessageSize;
-                    Canvas.SetTop(sample,201-Math.Round(host.MessageSize*.7));
+                    Canvas.SetTop(sample,85-Math.Round(host.MessageSize*.7));
                     less.IsEnabled=!confirmHistory && p.ChatZoom>80;more.IsEnabled=!confirmHistory && p.ChatZoom<160;
                     reset.IsEnabled=!confirmHistory;
                 };
@@ -43,7 +34,7 @@ namespace Orbit {
             void HistoryCard() {
                 var p=host.prefs;
                 bool erase=p.SaveChats || host.ChatBook.Broken;
-                var panel=UI.Box(body,0,256,360,confirmHistory?254:198);
+                var panel=UI.Box(body,0,140,360,confirmHistory?254:198);
                 UI.Panel(panel,0,0,360,panel.Height,17,card);
                 if(confirmHistory) {
                     UI.Text(panel,erase?"Удалить сохранённые чаты?":"Сохранять историю?",15,13,331,15.5,UI.White,true);
@@ -64,13 +55,13 @@ namespace Orbit {
                     136,14,208,14,host.ChatBook.Broken?amber:cyan,true,TextAlignment.Right);
                 string info=p.ReadFailed?"Нет доступа к настройкам. Сохранение отключено.":host.ChatBook.Broken?
                     "Не удалось открыть историю. Проверь доступ к файлу чатов и перезапусти Атлейру.":p.SaveChats?
-                    "Переписка хранится в твоём профиле Windows. Черновики исчезнут при выходе.":
+                    "В профиле Windows хранится до 24 чатов по 80 сообщений. Черновики исчезнут при выходе.":
                     "Разговоры и черновики исчезнут, когда ты закроешь Атлейру.";
                 Paragraph(panel,15,46,330,81,storageError??info,14,storageError==null?UI.Grey:amber);
                 Btn(panel,14,139,332,erase?"Отключить и удалить с ПК":"Сохранять чаты на ПК",delegate {
                     confirmHistory=true;storageError=null;Page(active,false);
                 },false,erase?amber:cyan,43).IsEnabled=!p.ReadFailed;
-                var link=UI.Button(body,0,465,360,45,"Открыть историю","Открыть историю чатов",delegate {
+                var link=UI.Button(body,0,349,360,45,"Открыть историю","Открыть историю чатов",delegate {
                     host.SettingsChat();host.ShowHistory(true);
                 },UI.Soft,15);
                 link.FontSize=14;

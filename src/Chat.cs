@@ -69,7 +69,7 @@ namespace Orbit {
             historyButton=UI.Symbol(head,135,3,39,"history","История чатов",delegate{ShowHistory(!historyOpen);},UI.Grey);
             createChat=UI.Symbol(head,177,3,39,"plus","Новый чат",NewChat,UI.Grey);
             chatPin=UI.Symbol(head,219,3,39,"pin","Закрепить чат",delegate {pinned=!pinned;UpdatePin();ChatStatus(null);},UI.Grey);
-            chatOptions=UI.Symbol(head,261,3,39,"more","Ещё  ·  инструменты и размер чата",ToggleChatMenu,UI.Grey,null,21);
+            chatOptions=UI.Symbol(head,261,3,39,"more","Ещё  ·  инструменты и текст",ToggleChatMenu,UI.Grey,null,21);
             chatFace=UI.Box(head,-8,0,54,46);chatFace.Background=UI.Clear;
             headerPlanet=UI.Put(chatFace,new Orbi(true),-1,2);
             headerPlanet.RenderTransform=new ScaleTransform(.94,.94);
@@ -141,6 +141,7 @@ namespace Orbit {
             AutomationProperties.SetLiveSetting(agentHint,AutomationLiveSetting.Polite);
 
             history=UI.Box(commandPage,0,63,360,522);
+            BuildModelEntry();
             ShowVoiceKey();
             MakeGrips();
             MakeChatMenu();
@@ -152,19 +153,20 @@ namespace Orbit {
         void UpdateChatNote() {
             bool tiny=topNote.Width<89;
             topNote.Text=speech.Recording?(tiny?"Запись":"Идёт запись"):chatGeneration!=null?(replyStarted?"Пишу…":"Думаю…"):
-                touring?"Обзор":actionMode?"Действия":shield!=null?(tiny?"Эфир":"Защита эфира"):
-                chatGreetingUntil>Now && welcome.Visibility!=Visibility.Visible?"Привет!":Lite?"Atleyra Lite":tiny?"Локально":"На этом ПК";
+                touring?"Обзор":actionMode?"Действия":
+                chatGreetingUntil>Now && welcome.Visibility!=Visibility.Visible?"Привет!":tiny?"Локально":"На этом ПК";
         }
         void ChatStatus(string text) {
             bool streaming=chatGeneration!=null,recording=speech.Recording,voiceBusy=speech.Busy;
             bool available=!streaming && !voiceBusy && ai==null;
             bool cancel=streaming || voiceBusy;
+            bool ready=AgentReady;
             string name=Model.Display(BrainKey);
-            modeLabel.Text=name=="Команды Windows"?"Windows":name;
+            modeLabel.Text=name;
             UI.Name(modeButton,"Выбрать модель. Сейчас "+name);
-            heroNote.Text=actionMode?"Открывай программы и управляй окнами":Model.Neural(BrainKey)?"Общаемся на твоём компьютере":"Помогу настроить Atleyra под тебя";
+            ModelEntryText(ready);
             UpdateChatNote();
-            placeholder.Text=recording?"Говори…":actionMode?"Что сделать на компьютере?":Model.Neural(BrainKey)?"Напиши Айлби…":"Спроси или попроси настроить…";
+            placeholder.Text=recording?"Говори…":actionMode?"Что сделать на компьютере?":"Напиши Айлби…";
             UpdateActionLabel();
             ShowHints();
             actionToggle.Background=actionMode?UI.Tone("#40365F","#E2DCFF"):UI.Soft;
@@ -177,11 +179,12 @@ namespace Orbit {
             UI.Name(microphone,downloading!=null?"Отменить загрузку":recording?"Завершить запись":voiceBusy?"Отменить":
                 VoicePack.Ready?"Говорить":"Скачать голос · 61 МБ");
             if(!voiceBusy && downloading==null) ShowVoiceKey();
-            microphone.IsEnabled=!streaming && ai==null;
+            microphone.IsEnabled=ready && !streaming && ai==null;
             sendChat.Content=UI.Icon(cancel?"stop":"send",22,UI.Dark);
             UI.Name(sendChat,streaming?"Остановить ответ":recording?"Завершить запись":voiceBusy?"Отменить":actionMode?"Проверить задачу":"Отправить сообщение");
-            phraseBox.IsEnabled=available;
-            modeButton.IsEnabled=actionToggle.IsEnabled=createChat.IsEnabled=historyButton.IsEnabled=available;
+            phraseBox.IsEnabled=actionToggle.IsEnabled=ready && available;
+            sendChat.IsEnabled=ready || cancel;
+            createChat.IsEnabled=historyButton.IsEnabled=modeButton.IsEnabled=available;
             if(ChatBook.Broken && String.IsNullOrEmpty(text)) text="Не удалось прочитать историю. Проверь настройки чатов.";
             if(text==null && streaming) text=streamHint;
             bool has=!String.IsNullOrWhiteSpace(text);
@@ -190,7 +193,9 @@ namespace Orbit {
             hintUntil=has && available && downloading==null?Now+6:0;
             bool resize=(agentHint.Visibility==Visibility.Visible)!=(has && !historyOpen);
             UI.Show(agentHint,has && !historyOpen);
-            UI.Show(composer,!historyOpen);UI.Show(chatArea,!historyOpen);UI.Show(history,historyOpen);
+            resize|=(modelEntry.Visibility==Visibility.Visible)!=(!historyOpen && !ready);
+            UI.Show(modelEntry,!historyOpen && !ready);
+            UI.Show(composer,!historyOpen && ready);UI.Show(chatArea,!historyOpen);UI.Show(history,historyOpen);
             if(resize) LayoutChat();
             if(menuShown) SyncChatMenu();
         }
@@ -271,7 +276,7 @@ namespace Orbit {
             phraseBox.CaretIndex=phraseBox.Text.Length;
             ShowHistory(false);ChatPaint();
             if(d.Messages.Count==0 && phraseBox.Text.Length==0) RefreshHints();
-            phraseBox.Focus();
+            FocusChatEntry();
         }
         void ShowHistory(bool show) {
             if(history==null) return;
@@ -315,7 +320,7 @@ namespace Orbit {
                 LayoutChat();
             }
             ChatStatus(null);AnimateAgent();
-            if(!show && expanded && page==Page.Agent) phraseBox.Focus();
+            if(!show && expanded && page==Page.Agent) FocusChatEntry();
         }
         string StorageQuestion {
             get {

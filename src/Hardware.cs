@@ -23,13 +23,15 @@ namespace Orbit {
         public double Need {get{return Math.Ceiling((Size/Hardware.GiB*1.12+.85)*10)/10;}}
         public string Url(ModelFile file) {return "https://huggingface.co/"+id+"/resolve/"+sha+"/"+file.rfilename;}
         public static readonly Model[] All=Embedded.Json<Model[]>("Catalog");
-        public static Model Find(string key) {return All.FirstOrDefault(m=>m.key==key);}
+        public static Model Find(string key) {
+            return String.IsNullOrEmpty(key)?null:All.FirstOrDefault(m=>m.key==key);
+        }
         public static bool Ollama(string key) {return key=="ollama:qwen3.5:4b";}
-        public static bool PC(string key) {return key=="rules" || Ollama(key) || Find(key)!=null;}
+        public static bool PC(string key) {return Neural(key);}
         public static bool Neural(string key) {return Ollama(key) || Find(key)!=null;}
         public static string Display(string key) {
             var model=Find(key);
-            return model!=null?model.name:Ollama(key)?"Ollama · Qwen 3.5 4B":key=="rules"?"Команды Windows":"Aylbi Mini";
+            return model!=null?model.name:Ollama(key)?"Ollama · Qwen 3.5 4B":"Выбрать модель";
         }
     }
 
@@ -74,11 +76,6 @@ namespace Orbit {
             var cpu=candidates.FirstOrDefault(m=>OnCPU(m) && m.Need<=Math.Min(FreeRam*.8,Threads>=12?4.7:2.2));
             var choice=fast??cpu??candidates.LastOrDefault(m=>OnCPU(m) && FreeRam>=m.Need+.25);
             Recommended=choice==null?"":choice.key;
-        }
-        public static bool PreferLight(double ram,int threads) {return threads<=2 || ram>0 && ram<6;}
-        public static bool SmallMachine() {
-            var mem=new MemoryStatus {Length=(uint)Marshal.SizeOf(typeof(MemoryStatus))};
-            return PreferLight(GlobalMemoryStatusEx(ref mem)?mem.Total/GiB:0,Environment.ProcessorCount);
         }
         public void RefreshMemory() {
             var mem=new MemoryStatus {Length=(uint)Marshal.SizeOf(typeof(MemoryStatus))};

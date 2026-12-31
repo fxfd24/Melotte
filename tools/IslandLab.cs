@@ -15,6 +15,8 @@ namespace Orbit {
             // Use the display and the actual transparent HWND, with synthetic
             // preferences. Leave hotkeys, storage, media and the tray disconnected.
             nativeLayout=true;
+            testModelFiles=delegate(Model m) {return m.key=="Qwen3.5-4B";};
+            prefs.Brain="Qwen3.5-4B";
             Topmost=false;ShowActivated=true;pinned=true;
             Place();
         }
@@ -46,7 +48,6 @@ namespace Orbit {
             try {
                 window.Topmost=true;window.Show();window.Activate();
                 window.hwnd=new WindowInteropHelper(window).Handle;
-                window.prefs.Brain="Qwen3.5-4B";
                 window.OpenPanel(Page.Agent);window.NewChat();window.PumpLayout();
                 window.PlayerTask(browser,false);
                 window.PlayerTask(browser,true);
@@ -188,16 +189,16 @@ namespace Orbit {
             OpenPanel(Page.Agent);NewChat();
             foreach(double corner in new[]{0.0,1.0,.5}) {
                 prefs.Floating=true;prefs.FloatX=corner;prefs.FloatY=corner;prefs.ValidateLayout();
-                foreach(int format in new[]{0,2,1}) {
-                    SetChatDimensions(chatWidths[format],chatHeights[format]);PumpLayout();
+                foreach(var dimensions in new[]{new Size(342,476),new Size(640,792),new Size(394,604)}) {
+                    SetChatDimensions((int)dimensions.Width,(int)dimensions.Height);PumpLayout();
                     Hit(chatHead,"drag title",64,19);Hit(chatFace,"Aylbi");Hit(chatOptions,"more");Hit(chatFold,"fold");
                     Hit(historyButton,"history");Hit(createChat,"new");Hit(chatPin,"pin");
                     Hit(phraseBox,"composer");Hit(sendChat,"send");Hit(modeButton,"model");
                     Hit(microphone,"voice");Hit(actionToggle,"PC");
                     Hit(resizeSide,"side grip");Hit(resizeEnd,"end grip");Hit(resizeCorner,"corner grip");
                     ToggleChatMenu();PumpLayout();
-                    Hit(chatWidgets,"widgets");Hit(toolsSkills,"skills");Hit(toolsStream,"stream");
-                    Hit(toolsTour,"tour");Hit(formats[2],"wide");Hit(textMore,"zoom");
+                    Hit(chatWidgets,"widgets");Hit(toolsSettings,"settings");
+                    Hit(toolsTour,"tour");Hit(textMore,"zoom");
                     CloseChatMenu(false);
                 }
             }
@@ -207,7 +208,6 @@ namespace Orbit {
             Hit(chatOptions,"menu after resize");
             phraseBox.Text="Черновик";
             ToggleChatMenu();PumpLayout();
-            formats[2].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             textMore.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));PumpLayout();
             Hit(textReset,"reset zoom");
             Assert(prefs.ChatZoom==110 && phraseBox.Text=="Черновик","Zoom preserves input");

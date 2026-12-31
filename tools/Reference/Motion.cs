@@ -30,12 +30,114 @@ namespace Orbit {
         static double PulseAt(double seconds) {
             return seconds<0 || seconds>.34?0:Ease(seconds/.34);
         }
+        // Replay WPF controls and the real carbon scene on a time line. 60
+        // samples/s in this silent illustration are independent of SceneLab's
+        // live WPF cadence. Actions never reach media devices or the desktop.
+        public void IslandFilm(string encoder) {
+            Assert(checking && !IsVisible,"Only synthetic data on an off-screen test island");
+            const int fps=60;
+            prefs.Appearance=1;prefs.MusicLook=3;prefs.Wall=0;prefs.Scale=1;
+            prefs.Brain="";temperature="+18°";sky="Ясно";lastPage=Page.Music;
+            Place();Rebuild();ClosePanel();Retarget();ArrangeTestSurface();
+            var back=Paint(FilmW,FilmH,2,delegate(DrawingContext d) {
+                d.DrawRectangle(Artwork.Ink("#0B1020"),null,new Rect(0,0,FilmW,FilmH));
+                Backdrop(d,FilmW,FilmH,0);
+            });
+            var clipBrush=new VisualBrush(stage) {AutoLayoutContent=false,ViewboxUnits=BrushMappingMode.Absolute,Stretch=Stretch.Fill};
+            var pixels=new byte[FilmW*2*FilmH*2*4];
+            var layer=new DrawingVisual();
+            var frame=new RenderTargetBitmap(FilmW*2,FilmH*2,192,192,PixelFormats.Pbgra32);
+            var launch=new ProcessStartInfo {
+                FileName=encoder,WorkingDirectory=AppDomain.CurrentDomain.BaseDirectory,
+                Arguments="-v error -y -f rawvideo -pix_fmt bgra -s 948x1368 -r 60 -i pipe:0 "+
+                    "-an -vcodec libx264 -crf 16 -preset veryfast -threads 3 -pix_fmt yuv420p -movflags +faststart Atleyra-island.mp4",
+                UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true
+            };
+            var planet=new Point(288,341);
+            var widgets=new Point(241,573);
+            var speaker=new Point(309,69);
+            var gear=new Point(345,69);
+            double y=0;
+            using(var movie=Process.Start(launch)) {
+                try {
+                    var stream=movie.StandardInput.BaseStream;
+                    for(int i=0;i<fps*16;i++) {
+                        double t=i/(double)fps;
+                        if(i==fps*6) {
+                            double oldW=width.Value,oldH=height.Value;
+                            OpenPanel(Page.Agent);NewChat();ArrangeTestSurface();
+                            widgets=DemoTarget(continueIsland,.58)+new Vector(Inset,Inset);
+                            width.Value=oldW;height.Value=oldH;openness.Value=0;
+                        }
+                        if(i==fps*9) {
+                            HitDemoButton(continueIsland);
+                            Assert(page==Page.Music,"Widgets without a model");
+                            GalleryState(Page.Music);ArrangeTestSurface();
+                            speaker=DemoTarget(soundButton,.5)+new Vector(Inset,Inset);
+                        }
+                        if(i==fps*10 || i==fps*12) HitDemoButton(soundButton);
+                        if(i==fps*13) {
+                            HitDemoButton(VisibleButtons(panelHead).Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Настройки"));
+                            Assert(InSettings && center.Current==Section.Home,"Settings stay in the island");
+                        }
+                        if(i>=fps*6 && i<fps*9) {
+                            width.Step(1d/fps,true);height.Step(1d/fps,true);openness.Step(1d/fps,true);
+                            LayoutSurface();
+                            welcomeSky.Run(t-6,false);
+                        }
+                        if(page==Page.Music && expanded) {
+                            playerMeter.Update(.52+.26*Math.Sin(4*t),t,true);
+                            double level=.62-.35*Ease((t-10.65)/.67);
+                            volume.Value=level;volumeNumber.Text=Math.Round(level*100)+"%";
+                        }
+                        double w=width.Value,h=height.Value;
+                        double zoom=t<6?1+1.16*(1-Ease((t-4.25)/1.18)):1;
+                        double x=(FilmW-w*zoom)/2;
+                        y=Inset+(FilmH-2*Inset-h*zoom)*.5*(1-Ease((t-5.16)/.84));
+                        double alpha=Ease((t-4.8)/.58)*(1-Ease((t-13.4)/.55));
+                        planet=new Point(FilmW*.5+48,Inset+24);
+                        Point startLevel=new Point(197,69),endLevel=new Point(156,69);
+                        Point pointer=t<6?Glide(new Point(445,290),planet,t,5.08,.87,-22):
+                            t<9?Glide(planet,widgets,t,7.82,.95,81):
+                            t<10?Glide(widgets,speaker,t,9,.84,-58):
+                            t<10.65?Glide(speaker,startLevel,t,10.02,.58,7):
+                            t<11.32?Glide(startLevel,endLevel,t,10.65,.67,0):
+                            t<12?Glide(endLevel,speaker,t,11.37,.56,-2):
+                            t<13?Glide(speaker,gear,t,12.4,.43,0):Glide(gear,new Point(429,176),t,13.2,.74,-17);
+                        smallPlanet.AdvancePose(1d/fps,Orbi.Target(Math.Sin(1.3*t)*85,Math.Cos(t)*55,65));
+                        headerPlanet.AdvancePose(1d/fps,Orbi.Target(pointer.X-62,pointer.Y-72,80));
+                        panelPlanet.AdvancePose(1d/fps,Orbi.Target(pointer.X-390,pointer.Y-69,80));
+                        if(!InSettings) scenery.Frame(t);
+                        root.UpdateLayout();
+                        clipBrush.Viewbox=new Rect(Canvas.GetLeft(surface),Canvas.GetTop(surface),w,h);
+                        using(var dc=layer.RenderOpen()) {
+                            dc.DrawImage(back,new Rect(0,0,FilmW,FilmH));
+                            double r=Math.Min(h/2,31)*zoom;
+                            var rect=new Rect(x,y,w*zoom,h*zoom);
+                            for(int j=1;j<=9;j++) dc.DrawRoundedRectangle(Artwork.Ink("#0B01020A"),null,
+                                new Rect(rect.X-j,rect.Y+7-j,rect.Width+j*2,rect.Height+j*2),r+j,r+j);
+                            dc.DrawRectangle(clipBrush,null,rect);
+                            dc.DrawRoundedRectangle(null,new Pen(Artwork.Ink("#63848EA8"),1.08),rect,r,r);
+                            if(alpha>0) {
+                                dc.PushOpacity(alpha);
+                                Pointer(dc,pointer.X,pointer.Y,PulseAt(t-6)+PulseAt(t-9)+PulseAt(t-10)+PulseAt(t-10.65)+PulseAt(t-12)+PulseAt(t-13));
+                                dc.Pop();
+                            }
+                        }
+                        frame.Render(layer);frame.CopyPixels(pixels,FilmW*8,0);stream.Write(pixels,0,pixels.Length);
+                    }
+                } finally {movie.StandardInput.Close();movie.WaitForExit();}
+                Assert(movie.ExitCode==0 && !IsVisible && flight==null && modelDownload==null,"Safe offline island demo");
+            }
+            Console.WriteLine("Island: 960 WPF samples in 16 seconds");
+        }
         public void ReferenceFilm(string encoder) {
-            Assert(checking && !Lite && !IsVisible,"Normal Windows demo with no real window");
+            Assert(checking && !IsVisible,"Normal Windows demo with no real window");
             hotKey=voiceKey=true;ShowVoiceKey();
-            prefs.Brain="mini";prefs.Appearance=0;Rebuild();
+            testModelFiles=delegate(Model m) {return m.key=="Qwen3.5-4B";};
+            prefs.Brain="Qwen3.5-4B";prefs.Appearance=0;Rebuild();
             OpenPanel(Page.Agent);EditCommand();NewChat();SetChatDimensions(394,604);ZoomChat(100);
-            hintDeck=new HintDeck(false,new Random(137));
+            hintDeck=new HintDeck(new Random(137));
             for(int j=0;j<HintDeck.Rows;j++) PaintHint(j);
             LayoutWelcome(chatArea.Width,chatArea.Height);Settle();ArrangeTestSurface();
             var opening=hintDeck.Visible.ToArray();

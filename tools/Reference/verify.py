@@ -1,4 +1,4 @@
-"""Check both native prompt sequences and the published-to-disk reference.
+"""Check the native prompt sequence and the published-to-disk reference.
 
 Run on the same Windows machine as capture.ps1. No browser or desktop input.
 """
@@ -12,15 +12,14 @@ from PIL import Image
 from pypdf import PdfReader
 
 from catalog import hints, scenes, sections, spreads
-from generate import FILM, HERE, OUT, ROOT, data, shot
+from generate import FILM, ISLAND, HERE, OUT, ROOT, data, shot
 from routes import home, hint_links
 
 
-def check_rotation(db, lite):
-    keys = db['liteRotation' if lite else 'rotation']
-    assert keys[0] == ('lite-chat' if lite else 'chat-home')
-    expected = {'hint-' + tag for tag, (_, mode) in hints.items()
-                if not lite or mode == 'all'}
+def check_rotation(db):
+    keys = db['rotation']
+    assert keys[0] == 'chat-home'
+    expected = {'hint-' + tag for tag in hints}
     seen = set()
     screens = []
     for key in keys:
@@ -36,16 +35,14 @@ def check_rotation(db, lite):
     for i, current in enumerate(screens):
         # Auto-advance replaces one card. Manual refresh replaces all three.
         n = len(set(current) - set(screens[i - 1]))
-        assert n == (3 if lite else 1), keys[i]
-        if not lite:
-            assert sum(a != b for a, b in zip(current, screens[i - 1])) == 1
-            assert not set(current).intersection(screens[i - 3]), keys[i]
+        assert n == 1, keys[i]
+        assert sum(a != b for a, b in zip(current, screens[i - 1])) == 1
+        assert not set(current).intersection(screens[i - 3]), keys[i]
         assert all(v in expected for v in current)
-    if not lite:
-        sequence = [*screens[0]]
-        for before, after in zip(screens, screens[1:]):
-            sequence += [name for name in after if name not in before]
-        assert len(set(sequence[:len(expected)])) == len(expected)
+    sequence = [*screens[0]]
+    for before, after in zip(screens, screens[1:]):
+        sequence += [name for name in after if name not in before]
+    assert len(set(sequence[:len(expected)])) == len(expected)
     print(f"{keys[0]}: {len(expected)} commands, {len(screens)} native frames, cyclic")
 
 
@@ -62,10 +59,9 @@ def check_viewer():
     assert list(scenes) == [k for g in sections for k in g['ids']]
     assert list(scenes) == [k for s in spreads for k in s['ids']]
     assert set(scenes) == set(db['scenes'])
-    assert set(db['frames']) == set(scenes) | set(db['rotation']) | set(db['liteRotation'])
+    assert set(db['frames']) == set(scenes) | set(db['rotation'])
     assert all(s['note'] and s['back'] and s['path'] for s in scenes.values())
-    check_rotation(db, False)
-    check_rotation(db, True)
+    check_rotation(db)
     required = {
         'alone': ('chat-home',),
         'chat-home': ('chat-menu', 'recent', 'tour-1', 'chat-home', 'chat-refresh'),
@@ -73,8 +69,16 @@ def check_viewer():
         'pref-Home': (*home.values(), 'chat-home'),
         'pref-Appearance': ('pref-Home', 'pref-classic', 'pref-Weather', 'pref-scale'),
         'pref-Chat': ('pref-Home', 'history-confirm'),
+        'pref-Phone': ('wifi-code',),
+        'wifi-code': ('wifi-compare', 'pref-Phone'),
+        'wifi-compare': ('wifi-linked', 'pref-Phone'),
+        'wifi-linked': ('wifi-player', 'pref-Phone'),
+        'wifi-player': ('wifi-linked', 'wifi-playback'),
+        'wifi-playback': ('pref-Phone',),
+        'wifi-missing': ('wifi-code', 'pref-Phone'),
         'history-confirm': ('pref-Chat',),
-        'player-live': ('player-pause', 'system', 'files', 'time-dial'),
+        'player-live': ('player-pause', 'system', 'files', 'time-dial', 'sound-header'),
+        'sound-header': ('player-live',),
         'track-controls': ('track-pause', 'track-swap'),
         'time-dial': ('count-running',),
         'count-running': ('count-paused',),
@@ -82,9 +86,7 @@ def check_viewer():
         'goal': ('window-access',),
         'window-access': ('looking', 'stopped'),
         'looking': ('stopped',),
-        'lite-Home': ('lite-chat', 'lite-Models', 'lite-Performance'),
-        'lite-Performance': ('lite-Home',),
-        'lite-Models': ('lite-Home',),
+        'model-welcome': ('model-catalog-first','player-live'),
     }
     for i in range(1, 7):
         required['tour-' + str(i)] = ('tour-' + str(i + 1) if i < 6 else 'chat-home',)
@@ -103,7 +105,8 @@ def check_viewer():
             for other, _, left, top, width, height in f['links'][i+1:]:
                 assert not (left <= x+w/2 <= left+width and top <= y+h/2 <= top+height), (k, dest, other)
             count += 1
-    assert base64.b64decode(db['movie'], validate=True) == (ROOT / 'docs' / 'atleyra-settings.mp4').read_bytes()
+    if db['movie']:
+        assert base64.b64decode(db['movie'], validate=True) == (OUT / ISLAND.name).read_bytes()
     if db['hintsMovie']:
         assert base64.b64decode(db['hintsMovie'], validate=True) == (OUT / FILM.name).read_bytes()
     print(f"Viewer: {len(scenes)} states, {len(sections)} sections, {count} local transitions")

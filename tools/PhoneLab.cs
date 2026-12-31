@@ -30,22 +30,14 @@ namespace Orbit {
         }
         static int Main(string[] args) {
             if(args.Length==1 && args[0]=="--profiles") {
-                int total;
-                var privateProfiles=PhoneNetwork.PrivateProfiles(out total);
-                Console.WriteLine("Profiles read: {0}, private: {1}, eligible addresses: {2}",total,privateProfiles.Count,PhoneNetwork.Available().Length);
-                return total>=0?0:1;
+                var available=PhoneNetwork.Available();
+                Console.WriteLine("Eligible Wi-Fi addresses: {0}",available.Length);
+                foreach(var net in available) if(!net.Current()) return 1;
+                return 0;
             }
             var mode=(PhonePurpose)Enum.Parse(typeof(PhonePurpose),args[0]);
             DateTime now=DateTime.UtcNow;
-            IPhoneRoute route;
-            if(args.Length==2) {
-                int port=Int32.Parse(args[1]);
-                if(port<1024 || port>65535) return 2;
-                var relay=new PhoneRelay("http://127.0.0.1:"+port,mode);
-                relay.Register("lab-only-not-a-production-invite").GetAwaiter().GetResult();
-                route=relay;
-            } else route=new PhoneDirect(new PhoneNetwork(IPAddress.Loopback,IPAddress.Loopback,false),mode);
-            using(route) {
+            using(var route=new PhoneDirect(new PhoneNetwork(IPAddress.Loopback,IPAddress.Loopback),mode)) {
                 var s=route.Session;
                 var json=new JavaScriptSerializer();
                 string action="";

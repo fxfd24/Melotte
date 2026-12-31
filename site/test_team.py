@@ -60,7 +60,7 @@ class AuthorTest(unittest.TestCase):
             for url in Document(path).links:
                 if "/releases/latest/download/" in url:
                     self.assertTrue(url.startswith("https://github.com/fxfd24/Melotte/"), (path, url))
-                    self.assertIn(url.rsplit("/", 1)[1], {"Atleyra.exe", "Atleyra-Lite.exe", "Atleyra-Setup.exe", "SHA256SUMS.txt",
+                    self.assertIn(url.rsplit("/", 1)[1], {"Atleyra.exe", "Atleyra-Setup.exe", "SHA256SUMS.txt",
                         "Atleyra-Linux-x86_64.tar.gz", "Atleyra-Linux-Lite-x86_64.tar.gz", "SHA256SUMS-Linux.txt"})
         self.assertEqual((OUT / PATH / "melotte-guides.zip").read_bytes(),
                          (OUT / PATH / "orbit-guides.zip").read_bytes())

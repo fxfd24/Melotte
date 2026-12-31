@@ -14,32 +14,28 @@ namespace Orbit {
         void MakeOptions() {
             options.Children.Clear();
             UI.Panel(options,0,0,360,92,16,UI.Well);
-            UI.Panel(options,0,102,360,92,16,UI.Well);
-            UI.Panel(options,0,204,360,92,16,UI.Well);
+            UI.Panel(options,0,104,360,92,16,UI.Well);
             ToggleRow(0,"Открывать при наведении",prefs.Hover,delegate{prefs.Hover=!prefs.Hover;},
                 "Открывать при наведении мыши");
-            ToggleRow(46,"Анимации",!Lite && prefs.Animate,delegate{if(Lite) OpenCenter(Section.Performance);else {prefs.Animate=!prefs.Animate;RefreshFaces();}},
-                Lite?"В Lite анимации отключены. Выбрать режим":"Учитываются эффекты Windows");
-            ToggleRow(102,"Изменение громкости",prefs.ShowVolume,delegate{prefs.ShowVolume=!prefs.ShowVolume;},"Показывать изменение громкости");
-            ToggleRow(148,"Название нового трека",prefs.ShowTrack,delegate{prefs.ShowTrack=!prefs.ShowTrack;},"Показывать смену трека");
-            UI.Text(options,"Автозапуск",13,217,140,15,UI.White,true);
-            UI.Button(options,166,209,182,35,"При запуске  ›","Настроить автозапуск и приветствие",delegate {OpenCenter(Section.Startup);},UI.Soft);
-            ToggleRow(250,"Скрывать в играх",prefs.FullScreen,delegate{prefs.FullScreen=!prefs.FullScreen;},
+            ToggleRow(46,"Анимации",prefs.Animate,delegate{prefs.Animate=!prefs.Animate;RefreshFaces();ScenePulse();},
+                "Учитываются эффекты Windows");
+            ToggleRow(104,"Показывать громкость",prefs.ShowVolume,delegate{prefs.ShowVolume=!prefs.ShowVolume;},"Показывать изменение громкости");
+            ToggleRow(150,"Скрывать в играх",prefs.FullScreen,delegate{prefs.FullScreen=!prefs.FullScreen;},
                 "Скрывать в полноэкранных играх и видео");
-            UI.Panel(options,0,306,360,95,16,UI.Well);
-            UI.Text(options,"Уведомления Windows",13,320,182,14,UI.White);
-            noticeSwitch=UI.Button(options,195,313,153,35,notices.Status,"Включить или отключить доступ к новым уведомлениям",delegate{
+            UI.Panel(options,0,208,360,95,16,UI.Well);
+            UI.Text(options,"Уведомления Windows",13,222,182,14,UI.White);
+            noticeSwitch=UI.Button(options,195,215,153,35,notices.Status,"Включить или отключить доступ к новым уведомлениям",delegate{
                 if (notices.Enabled) notices.Disable();
                 else notices.Enable(true);
             },UI.Soft);
             UpdateNoticeSwitch();
-            var privacy=UI.Button(options,6,354,348,38,prefs.Private?"Текст сообщений скрыт":"Показывать текст сообщений",
+            var privacy=UI.Button(options,6,256,348,38,prefs.Private?"Текст сообщений скрыт":"Показывать текст сообщений",
                 "Изменить видимость содержимого уведомлений",delegate {
                     prefs.Private=!prefs.Private;ClearNotice();Save();MakeOptions();
                 });
             privacy.Foreground=UI.Grey;
-            hint=UI.Text(options,hotKey?"Ctrl + Alt + O    ·    Открыть Атлейру":"Сочетание Ctrl + Alt + O занято",6,423,348,13,UI.Grey,false,TextAlignment.Center);
-            UI.Button(options,0,466,360,42,"Выйти из Атлейры","Завершить Атлейру",Close,UI.Soft,15);
+            hint=UI.Text(options,hotKey?"Ctrl + Alt + O    ·    Открыть Атлейру":"Сочетание Ctrl + Alt + O занято",6,324,348,13,UI.Grey,false,TextAlignment.Center);
+            UI.Button(options,0,362,360,42,"Выйти из Атлейры","Завершить Атлейру",Close,UI.Soft,15);
         }
         void ToggleRow(double y,string label,bool active,Action toggle,string tip) {
             var c=UI.Box(null,0,0,360,46);

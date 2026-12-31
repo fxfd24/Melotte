@@ -15,7 +15,7 @@ namespace Orbit {
         double nextUpdate;
         CancellationTokenSource updateCheck,updateFetch,artFetch;
         string updateStatus,prepared,newsPath;
-        bool newsBalloon,backgroundDownload;
+        bool newsBalloon,backgroundDownload,checkedCurrent;
         double checkCostAt;
         void AllowChecks(bool allow) {
             prefs.AutoUpdates=allow;
@@ -55,7 +55,7 @@ namespace Orbit {
         async void CheckUpdate(bool manual) {
             if(Distribution.Store || checking || updateCheck!=null || updateFetch!=null) return;
             nextUpdate=Now+6*3600;
-            bool verified=false;
+            bool verified=false;checkedCurrent=false;
             var cts=updateCheck=new CancellationTokenSource(TimeSpan.FromSeconds(60));
             updateStatus="Проверяю стабильную версию…";
             if(center!=null) center.RefreshUpdate();
@@ -67,7 +67,7 @@ namespace Orbit {
                     newsPath=prepared=null;
                 }
                 release=found.Available?found:null;
-                verified=true;
+                verified=true;checkedCurrent=!found.Available;
                 updateStatus=release==null?"У тебя последняя версия":prepared==found.Number?"Обновление готово · "+found.Number:"Доступна версия "+found.Number;
                 if(release!=null && prefs.AutoUpdates && !manual && prefs.SkipVersion!=found.Number && prefs.LastNotice!=found.Number) {
                     prefs.LastNotice=found.Number;Save();
@@ -112,14 +112,14 @@ namespace Orbit {
             if(prepared==source.Number) {
                 try {
                     if(setup) {
-                        if(!AskUser("Atleyra закроется и запустит установщик "+source.Number+". Настройки и навыки сохранятся. Таймер, секундомер и полка сбросятся. Продолжить?",
+                        if(!AskUser("Atleyra закроется и запустит установщик "+source.Number+". Настройки и сохранённые чаты останутся на ПК. Таймер, секундомер и полка сбросятся. Продолжить?",
                             "Установить обновление?")) return;
                         using(var verified=source.VerifyBinary(true)) {
                             Process.Start(new ProcessStartInfo(verified.Name){UseShellExecute=false,WorkingDirectory=source.DirectoryName,Arguments="--upgrade"});
                         }
                         Close();
                     } else {
-                        var picker=new SaveFileDialog {Filter="Приложение Atleyra|*.exe",FileName=(Release.LightEdition?"Atleyra-Lite-":"Atleyra-")+source.Number+".exe",DefaultExt=".exe",OverwritePrompt=false};
+                        var picker=new SaveFileDialog {Filter="Приложение Atleyra|*.exe",FileName="Atleyra-"+source.Number+".exe",DefaultExt=".exe",OverwritePrompt=false};
                         dialog=true;
                         try {if(picker.ShowDialog(this)!=true) return;}
                         finally {dialog=false;}
@@ -183,7 +183,11 @@ namespace Orbit {
                 if(artImage!=null) artImage.Source=null;
                 artImage=null;frames=null;
             }
-            internal void RefreshUpdate() {if(!gone && active==Section.Updates) Page(active,false);}
+            internal void RefreshUpdate() {
+                if(gone) return;
+                if(active==Section.Updates) Page(active,false);
+                else if(active==Section.Home) RefreshUpdateButton();
+            }
             internal void UpdateProgress(string text){if(active==Section.Updates && !gone && updateLine!=null) updateLine.Text=text;}
             void ChangeStory(int direction) {
                 var news=host.release!=null && host.release.Available?host.release.notes:News.Installed;
@@ -268,7 +272,7 @@ namespace Orbit {
                 var feature=news.highlights[story];
                 int count=news.highlights.Length;
                 if(zoomStory) {StoryFocus(feature,newer,count);return;}
-                Heading("Обновления",host.ModeLabel+"   ·   "+(Distribution.Store?"Microsoft Store":Distribution.Preview?"Пробная сборка":"Стабильный канал")+"   ·   Windows x64");
+                Heading("Обновления",host.VersionLabel+"   ·   "+(Distribution.Store?"Microsoft Store":Distribution.Preview?"Пробная сборка":"Стабильный канал")+"   ·   Windows x64");
                 var top=Card(body,37,77,newer?UI.Tone("#163039","#CCF2EC"):card);
                 string state=Distribution.Store?"Обновления из Microsoft Store":host.updateStatus??"Проверяй обновления здесь";
                 updateLine=UI.Text(top,state,16,12,394,15,UI.White,true);

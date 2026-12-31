@@ -76,6 +76,7 @@ namespace Orbit {
             using (var file=File.Create(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name+".png"))) enc.Save(file);
         }
         public void Check() {
+            testModelFiles=delegate(Model m) {return m.key=="Qwen3.5-4B" || m.key=="Qwen3.5-2B";};
             var test=new Counter(60);
             test.Toggle(2);test.Toggle(13);test.Toggle(16);
             Assert(test.Read(17)==48 && !test.FinishIfDue(64) && test.FinishIfDue(65) && !test.FinishIfDue(66),"Countdown");
@@ -100,6 +101,7 @@ namespace Orbit {
             track.Text="Дорога к перевалу";artist.Text="Полевая запись";album.Source=night;
             timeline.IsEnabled=true;timeline.Opacity=1;timeline.Value=.42;elapsed.Text="01:37";remaining.Text="03:52";
             Snapshot("player");
+            CheckSoundHeader();
             Switch(Page.Files);Snapshot("shelf");
             AddFiles(new[]{@"C:\Фото\Горы.jpg",@"C:\Фото\горы.JPG",@"C:\Работа\Статья.docx"});
             Assert(shelf.Items.Count==2,"File duplicates");Snapshot("files");
@@ -113,7 +115,7 @@ namespace Orbit {
             Assert(LocalCommands.Minutes("таймер на 500 минут")==0,"Timer range");
             phraseBox.Text="Открой Telegram и отправь Роману «Привет, как дела?»";
             Plan(phraseBox.Text,false);
-            Assert(reviewPage.Visibility!=Visibility.Visible,"Mini isolation");
+            Assert(!AgentReady && reviewPage.Visibility!=Visibility.Visible && flight==null && ai==null,"A missing model blocks a plan");
             prefs.Brain="Qwen3.5-4B";AssistantStatus(null);
             Snapshot("agent");CheckWindowPlan();
             Snapshot("draft");EditCommand();
@@ -127,7 +129,7 @@ namespace Orbit {
             DeviceChanged();Assert(bannerTitle.Text=="Время вышло","Alarm precedence");ClearAlarm();
             CheckRelease();CheckAgent();CheckOrbit2();
             File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"check.log"),
-                "OK "+ModeLabel+" | timer, spring, shelf, privacy, alarm, commands, scoped window actions, Mini, models, skills, signed releases, local chat, model search, weather, rotating hints, agent tour, adaptive player, masked preview, free placement, chat sizing, mascot gaze, embedded settings, WPF renders");
+                "OK "+VersionLabel+" | timer, spring, shelf, privacy, alarm, commands, scoped window actions, model onboarding, disabled skills, signed releases, local chat, model search, weather, rotating hints, agent tour, adaptive player, masked preview, free placement, chat sizing, mascot gaze, embedded settings, WPF renders");
         }
     }
 }

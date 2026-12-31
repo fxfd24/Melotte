@@ -41,7 +41,7 @@ namespace Orbit {
             return field;
         }
         void VoicePhrase(string text) {
-            if(!IsChat || historyOpen || speech.Busy || String.IsNullOrWhiteSpace(text)) return;
+            if(!AgentReady || !IsChat || historyOpen || speech.Busy || String.IsNullOrWhiteSpace(text)) return;
             EndTour();
             bool append=phraseBox.Text.Length>0;
             string addition=(append?" ":"")+text;
@@ -118,6 +118,7 @@ namespace Orbit {
             commandTarget=previousApp;
             Activate();OpenPanel(Page.Agent);EditCommand();
             ChatPaint();
+            if(!AgentReady) {FocusChatEntry();return;}
             if(listen && !VoicePack.Ready) AssistantStatus("Голос пока не установлен. Нажми микрофон для настройки.");
             if(listen && VoicePack.Ready && downloading==null) Talk();
             else Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(delegate {if(page==Page.Agent) phraseBox.Focus();}));
@@ -155,6 +156,7 @@ namespace Orbit {
                 return;
             }
             if (downloading!=null) {downloading.Cancel();return;}
+            if(!RequireModel()) return;
             if (!VoicePack.Ready) {
                 if(!AskUser("Для речи нужны Vosk и русская модель. Скачаю 61 МБ с GitHub и сайта Vosk. Голос останется на ПК. После установки нажми микрофон, чтобы начать запись.","Скачать голос?")) return;
                 using (var download=new CancellationTokenSource()) {
@@ -190,7 +192,7 @@ namespace Orbit {
             FocusReview(ask);
         }
         void Plan(string command,bool model) {
-            if(speech.Busy || ai!=null || page!=Page.Agent) return;
+            if(speech.Busy || ai!=null || page!=Page.Agent || !RequireModel()) return;
             planned=command.Trim();original=phraseBox.Text;
             if(planned.Length==0) {AssistantStatus("Сначала напиши или произнеси команду.");return;}
             if(planned.Length>900) {AssistantStatus("Сократи фразу до 900 символов.");return;}
@@ -204,23 +206,14 @@ namespace Orbit {
             if(request.UnclearSymbol) {
                 AssistantStatus("Не начинаю задачу. Укажи одного адресата и точный текст сообщения.");return;
             }
-            bool message=model && request.Addressed;
-            if(message && !Model.Neural(BrainKey)) {OfferActions(planned);return;}
-            var skill=model?null:Book.Lookup(planned);
-            if(skill!=null) {
-                if(skill.PC && !pc) {AssistantStatus("Для этого навыка нужен доступ к приложениям.");return;}
-                if(!PrepareSkill(skill)) {AssistantStatus("Проверь шаги в разделе «Навыки».");return;}
-            } else {
-                // A task in a specific window must not turn into a global media key
-                // or an island settings shortcut because Mini recognized one noun.
-                string intent=message || model && Model.Neural(BrainKey) || PlaybackGoal.WindowRequest(planned)?null:Mini.Intent(planned);
-                if(intent!=null) PrepareIsland(intent);
-                if(description==null && model && Model.Neural(BrainKey)) {
-                    if(!checking) StartFlight(planned);
-                    return;
-                }
-                if(description==null && pc) description=DesktopActions.Describe(planned,commandTarget);
+            // An explicit desktop request always belongs to the selected model.
+            if(model) {
+                if(!checking) StartFlight(planned);
+                return;
             }
+            string intent=PlaybackGoal.WindowRequest(planned)?null:Mini.Intent(planned);
+            if(intent!=null) PrepareIsland(intent);
+            if(description==null && pc) description=DesktopActions.Describe(planned,commandTarget);
             if(String.IsNullOrWhiteSpace(description)) {
                 OfferActions(planned);
                 return;
@@ -244,7 +237,6 @@ namespace Orbit {
                 ClosePanel();
                 string status=DesktopActions.Execute(cmd,target);
                 if(!String.IsNullOrEmpty(status)) Banner("check","Ассистент",status,3.8);
-                if(status=="Запускаю приложение.") Learn(Skill.OpenedApp(cmd));
             } catch(Exception) {
                 if(page==Page.Agent) preview.Text="Действие недоступно.";
                 else Balloon("Ассистент","Действие недоступно.");

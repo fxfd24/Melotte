@@ -79,8 +79,9 @@ namespace Orbit {
         }
         void GalleryState(Page p) {
             OpenPanel(p);
-            clock.Text="18:42";date.Text="пт, 14 авг";power.Text="⚡ 84%";
+            clock.Text="18:42";date.Text="пт, 14 авг";power.Text=PowerText(true,84);ArrangeHeader();
             volumeNumber.Text="62%";volume.Value=.62;volume.Opacity=1;volume.IsEnabled=mute.IsEnabled=true;
+            UI.Name(soundButton,"Громкость · 62%");
             if (p==Page.Music) {
                 track.Text="Дорога к перевалу";artist.Text="Полевая запись";
                 album.Source=new CroppedBitmap(night,new Int32Rect(515,0,390,390));
@@ -212,7 +213,8 @@ namespace Orbit {
             string docs=Path.GetFullPath(Path.Combine(rootPath,"../docs"));
             prefs.Minutes=25;countdown.Reset(1500);watch=false;TimeMode();
             prefs.Bottom=false;prefs.Anchor=.5;prefs.Appearance=0;prefs.Scale=0;prefs.Accent=0;
-            prefs.Brain="mini";prefs.LearnSkills=true;
+            testModelFiles=delegate(Model m) {return m.key=="Qwen3.5-4B";};
+            prefs.Brain="Qwen3.5-4B";
             Rebuild();
             var badge=new Orbi(true);badge.Set(false,Orbi.Mood.Ready,false);
             SavePng(Raster(badge,60,44,6),Path.Combine(docs,"aylbi-badge-23.png"));
@@ -242,21 +244,15 @@ namespace Orbit {
             for(int i=0;i<4;i++) {
                 GalleryState((Page)i);
                 var shot=View();
-                SavePng(Paint(458,398,2,delegate(DrawingContext dc){
-                    Backdrop(dc,458,398,i+1);DrawPanelShot(dc,shot,32,32,Wide,Tall);
+                const int frameWidth=(int)Wide+64,frameHeight=(int)Tall+64;
+                SavePng(Paint(frameWidth,frameHeight,2,delegate(DrawingContext dc){
+                    Backdrop(dc,frameWidth,frameHeight,i+1);DrawPanelShot(dc,shot,32,32,Wide,Tall);
                 }),Path.Combine(docs,names[i]+".png"));
             }
             ClosePanel();
             OpenCenter(Section.Home);
-            var example=new Skill {Name="Время писать",Code="volume:20|timer:25",Enabled=true};
-            Book.Items.Add(example);
-            foreach(Section section in new[]{Section.Models,Section.Skills,Section.Appearance,Section.Performance,Section.Player,Section.Shield}) {
+            foreach(Section section in new[]{Section.Models,Section.Appearance,Section.Player}) {
                 center.Page(Section.Home,false);
-                if(section==Section.Shield) {
-                    var src=new CaptureSource();
-                    var sample=Masker.Snapshot(src,true,new System.Drawing.Rectangle[0],System.Threading.CancellationToken.None);
-                    shield=new Shield {Source=src,Frame=sample,Status="Учебный пример   ·   маски наложены"};
-                }
                 // Capture the same clipped island and background the user sees, at its own aspect ratio.
                 center.Page(section);
                 CheckSettingsPage(section);

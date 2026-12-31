@@ -63,27 +63,23 @@ namespace Orbit {
         public const string Root="https://github.com/"+Repo+"/releases/";
         public const string Latest=Root+"latest/download/Atleyra.update.json";
         public const string Setup="Atleyra-Setup.exe",Full="Atleyra.exe",Light="Atleyra-Lite.exe",Art="Atleyra-News.zip";
-#if LITE
-        public const string Portable=Light;
-        public static readonly bool LightEdition=true;
-#else
+        // Older clients validate a separate filename on download. Once
+        // updated every portable installation uses the same package.
         public const string Portable=Full;
-        public static readonly bool LightEdition=false;
-#endif
         public int schema {get;set;}
         public string repository {get;set;}
         public News notes {get;set;}
         public Package installer {get;set;}
         public Package portable {get;set;}
         public Package lite {get;set;}
-        [ScriptIgnore] public Package PortableFile {get{return LightEdition?lite:portable;}}
+        [ScriptIgnore] public Package PortableFile {get{return portable;}}
         public Package art {get;set;}
         [ScriptIgnore] public string Number {get{return notes.version;}}
         [ScriptIgnore] public bool Available {get{return IsNewer(Number,ReleaseInfo.Version);}}
         [ScriptIgnore] public string DirectoryName {get{return Path.Combine(Path.GetDirectoryName(Preferences.PathName),"updates",Number);}}
         public static bool Installed {
             get {
-                if(LightEdition || Distribution.Store || Distribution.Preview) return false;
+                if(Distribution.Store || Distribution.Preview) return false;
                 var app=System.Reflection.Assembly.GetExecutingAssembly().Location;
                 var programs=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs");
                 return String.Equals(app,Path.Combine(programs,"Atleyra","Atleyra.exe"),StringComparison.OrdinalIgnoreCase)
@@ -123,8 +119,7 @@ namespace Orbit {
             if(result==null || result.schema!=1 || result.repository!=Repo || result.notes==null || !VersionNumber(result.Number) ||
                 result.installer==null || result.portable==null || result.art==null || !result.installer.Valid(250*1024*1024)
                 || !result.portable.Valid(200*1024*1024) || !result.art.Valid(10*1024*1024)
-                || result.lite!=null && !result.lite.Valid(200*1024*1024)
-                || LightEdition && result.Available && result.lite==null) throw new InvalidDataException();
+                || result.lite!=null && !result.lite.Valid(200*1024*1024)) throw new InvalidDataException();
             result.notes.Validate(result.Number);
             return result;
         }

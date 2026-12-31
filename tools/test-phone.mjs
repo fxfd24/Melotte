@@ -1,6 +1,5 @@
 // Run after build.ps1 -PhoneLab, with playwright-core in a throwaway prefix.
 // Browser and PC fixtures use only loopback, no extensions or personal data.
-import {makeRelay} from '../phone/relay.mjs'
 import {createRequire} from 'node:module'
 import {readFileSync,existsSync,writeFileSync} from 'node:fs'
 import {createInterface} from 'node:readline'
@@ -14,9 +13,6 @@ const out=resolve('build/.checks/phone-lab')
 const browser=await chromium.launch({headless:true,executablePath:[process.env.ATLEYRA_TEST_BROWSER,
   'C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(p=>p&&existsSync(p)),
   args:['--disable-background-networking','--disable-component-update','--no-first-run']})
-const relay=makeRelay({origin:'http://127.0.0.1:0',invite:'lab-only-not-a-production-invite',loopbackLab:true})
-relay.listen(0,'127.0.0.1')
-await once(relay,'listening')
 const errors=[]
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 async function until(fn,timeout=7000){
@@ -28,8 +24,8 @@ async function until(fn,timeout=7000){
   }
   throw new Error('Timed out waiting for '+fn.toString().slice(0,150))
 }
-async function lab(mode,remote,test) {
-  const p=spawn(resolve('build/PhoneLab.exe'),[mode,...(remote?[String(relay.address().port)]:[])],{windowsHide:true})
+async function lab(mode,test,{plainHttp=false}={}) {
+  const p=spawn(resolve('build/PhoneLab.exe'),[mode],{windowsHide:true})
   const contexts=[]
   p.stderr.on('data',d=>console.error(String(d).replace(/#[A-Za-z0-9_-]+/g,'#test')))
   const lines=createInterface({input:p.stdout})[Symbol.asyncIterator]()
@@ -43,8 +39,25 @@ async function lab(mode,remote,test) {
     page.setDefaultTimeout(8500)
     page.on('pageerror',e=>errors.push(e.message))
     page.on('console',msg=>{if(msg.type()==='error') errors.push(msg.text().replace(/#.*/,'#lab'))})
-    await page.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort())
-    await page.goto(url)
+    const source=new URL(url)
+    assert.equal(source.hostname,'127.0.0.1')
+    // Chromium treats localhost as secure. Give the browser an ordinary HTTP
+    // origin as well. All resources and messages still go only to the lab.
+    const origin=plainHttp?'http://atleyra.test':source.origin
+    await page.route('**/*',async route=>{
+      const req=route.request(),target=new URL(req.url())
+      if(target.origin!==origin||target.search||target.hash)return route.abort()
+      if(!plainHttp)return route.continue()
+      const headers={...req.headers()}
+      if(headers.origin) {
+        assert.equal(headers.origin,origin)
+        headers.origin=source.origin
+      }
+      const response=await route.fetch({url:source.origin+target.pathname,headers,maxRedirects:0})
+      await route.fulfill({response})
+    })
+    await page.goto(origin+'/'+source.hash)
+    assert.equal(await page.evaluate(()=>isSecureContext),!plainHttp)
     await page.waitForFunction(()=>location.hash==='')
     return page
   }
@@ -59,13 +72,13 @@ async function lab(mode,remote,test) {
       assert.equal(s.stage,'Compare');assert.equal(s.pin,pin)
       assert.equal((await ask('offer')).ok,false)
       assert.equal(s.controls,0)
-      if(!remote) await snap('phone-compare')
+      await snap('phone-compare')
       await must('approve')
     }
     await page.locator('#home').waitFor()
     assert.equal(await page.locator('#player').isVisible(),false)
     await test({ask,must,page,snap,url,phone})
-    console.log('PASS',remote?'relay':'direct',mode)
+    console.log('PASS',plainHttp?'HTTP origin (simulated via loopback)':'Wi-Fi protocol (loopback)',mode)
   } catch(e) {
     if(contexts[0]?.pages().length) {
       const a=contexts[0].pages()[0]
@@ -79,7 +92,7 @@ async function lab(mode,remote,test) {
   }
 }
 try {
-  await lab('Personal',false,async({page,must,snap})=>{
+  await lab('Personal',async({page,must,snap})=>{
     await snap('phone-transfer')
     await page.click('#noteToggle')
     const note='Конспект\n<em>Остаться текстом</em> ❤️'
@@ -142,7 +155,7 @@ try {
     await page.click('#stop')
     await until(async()=>(await must('view')).stage==='Ended')
   })
-  await lab('Guest',false,async({page,must,ask})=>{
+  await lab('Guest',async({page,must,ask})=>{
     assert.equal((await ask('full')).ok,false)
     assert.equal((await ask('offer')).ok,false)
     assert.ok(!await page.isVisible('#noteToggle'))
@@ -151,7 +164,7 @@ try {
     await until(async()=>(await must('view')).bytes===900000)
     assert.equal((await must('take')).stage,'Ended')
   })
-  await lab('Group',false,async({page,must,url,phone,snap})=>{
+  await lab('Group',async({page,must,url,phone,snap})=>{
     const b=await phone(url,320)
     await b.locator('#home').waitFor()
     for(const a of [page,b]){
@@ -171,7 +184,7 @@ try {
     assert.ok(readFileSync(join(out,'book.pdf')).includes(Buffer.from('/Count 2')))
     await must('stop')
   })
-  await lab('Group',true,async({page,phone,url,must,ask})=>{
+  await lab('Group',async({page,phone,url,must,ask})=>{
     const b=await phone(url,320)
     await b.locator('#home').waitFor()
     assert.equal((await ask('full')).ok,false)
@@ -186,16 +199,16 @@ try {
     assert.ok(readFileSync(join(out,'book.pdf')).includes(Buffer.from('/Count 2')))
     await must('stop')
   })
-  await lab('Personal',true,async({page,must})=>{
+  await lab('Personal',async({page,must})=>{
     await page.click('#noteToggle')
-    await page.fill('#note','Файл через ретранслятор')
+    await page.fill('#note','Текст по Wi-Fi')
     await page.click('#sendNote')
-    await until(async()=>(await must('view')).text==='Файл через ретранслятор')
+    await until(async()=>(await must('view')).text==='Текст по Wi-Fi')
     await must('take')
     await must('offer');await page.click('#download')
     await page.locator('#result').waitFor()
     await page.click('#stop')
     await until(async()=>(await must('view')).stage==='Ended')
-  })
+  },{plainHttp:true})
   assert.deepEqual(errors,[])
-} finally {await browser.close();relay.closeAllConnections();relay.close()}
+} finally {await browser.close()}

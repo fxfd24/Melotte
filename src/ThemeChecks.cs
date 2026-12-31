@@ -85,12 +85,12 @@ namespace Orbit {
             Assert(IslandLook.From(prefs).Link==original.Link,"No auto-apply on navigation");
             ClickSetting("Фоны · Игры");ClickSetting("Фон · Майами");Snapshot("style-games");
             ClickSetting("Фоны · Ещё");ClickSetting("Фон · Сакура");ClickSetting("Сбросить");
-            ClickSetting("Создать с Айлби");CheckSettingsPage(Section.Studio);Snapshot("theme-create");
+            ClickSetting("Создать тему");CheckSettingsPage(Section.Studio);Snapshot("theme-create");
             ToolInput("Светлые горы, розовое небо и медленные лепестки");ClickSetting("Создать");
             CheckSettingsPage(Section.Studio);Snapshot("theme-generated");
             ClickSetting("Ещё вариант");ClickSetting("Отмена");
             Assert(IslandLook.From(prefs).Link==original.Link,"Discard artwork");
-            ClickSetting("Создать с Айлби");ToolInput("Тёмный город с бирюзовым небом и дождём");ClickSetting("Создать");
+            ClickSetting("Создать тему");ToolInput("Тёмный город с бирюзовым небом и дождём");ClickSetting("Создать");
             ClickSetting("К примерке");ClickSetting("Поделиться оформлением");
             var url=VisibleParts<TextBox>(center.shell).Single().Text;
             Assert(!url.Contains("город") && IslandLook.Read(url).Paint.Kind==1,"Local generation and share");

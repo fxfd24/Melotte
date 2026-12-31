@@ -9,26 +9,9 @@ namespace Orbit {
                 DockAt(.5,false);prefs.Floating=true;prefs.FloatX=prefs.FloatY=.5;
             },"Теперь я по центру экрана.",true);
         }
-        Choice SizeChoice(int i,bool suggested) {
-            return Pick(chatFormats[i],delegate {
-                SetChatDimensions(chatWidths[i],chatHeights[i]);
-                Say("Размер окна теперь "+map.ChatW+" × "+map.ChatH+". Текст можно изменить отдельно.",
-                    Menu("Размер текста","chatZoom"),Menu("Место на экране","position"));
-            },false,true,suggested);
-        }
         void ChatSizeGuide(string clean) {
-            int recommended=Regex.IsMatch(clean,"шире|широк|расшир|больше|увелич|растян|крупн")?2:
-                Regex.IsMatch(clean,"уже|узк|сузь|поменьше|меньше|уменьш")?0:
-                Regex.IsMatch(clean,"верн|сбро|как было|стандарт|исходн|обычн")?1:-1;
-            var options=new List<Choice>();
-            string intro="Сейчас окно "+map.ChatW+" × "+map.ChatH+". ";
-            if(recommended>=0) {
-                intro+="Выбрать вариант «"+chatFormats[recommended]+"»? ";
-                options.Add(SizeChoice(recommended,true));
-            }
-            for(int i=0;i<3;i++) if(i!=recommended) options.Add(SizeChoice(i,false));
-            options.Add(Menu("Размер текста","chatZoom"));
-            Say(intro+"Потяни за угол с тремя точками для точной настройки или выбери готовый размер в меню «…».",options.ToArray());
+            Say("Потяни за угол с точками. Я запомню новый размер чата. Если передумаешь, нажми Esc, пока держишь угол.",
+                Menu("Размер текста","chatZoom"),Menu("Положение островка","position"));
         }
         Choice TextChoice(int value,string label,bool suggested) {
             return Pick(label,delegate {

@@ -28,6 +28,59 @@ namespace Orbit {
             var size=new Size(stage.Width,stage.Height);
             root.Measure(size);root.Arrange(new Rect(size));root.UpdateLayout();
         }
+        void CheckHeaderText(TextBlock field,string text) {
+            var measure=new TextBlock {Text=text,FontSize=field.FontSize,FontFamily=field.FontFamily,FontWeight=field.FontWeight};
+            System.Windows.Documents.Typography.SetNumeralAlignment(measure,FontNumeralAlignment.Tabular);
+            measure.Measure(new Size(Double.PositiveInfinity,Double.PositiveInfinity));
+            Assert(measure.DesiredSize.Width<=field.Width,"Header would truncate "+text);
+        }
+        void CheckHeaderLayout() {
+            CheckHeaderText(clock,"23:59");
+            CheckHeaderText(power,PowerText(true,100));
+            CheckHeaderText(volumeNumber,"100%");
+            for(int month=1;month<=12;month++) for(int day=10;day<=16;day++)
+                CheckHeaderText(date,new DateTime(2026,month,day).ToString("ddd, d MMM",Russian).TrimEnd('.'));
+            var old=placement;
+            var original=new[]{clock.Text,date.Text,power.Text};
+            var fields=new FrameworkElement[]{clock,date,power,pin};
+            try {
+                clock.Text="23:59";date.Text="пн, 10 июн";power.Text=PowerText(true,100);
+                ArrangeHeader();ArrangeTestSurface();Snapshot("player-battery");
+                foreach(var a in "0123") foreach(var b in "0123") foreach(var c in "0123") foreach(var d in "0123") {
+                    string order=new string(new[]{a,b,c,d});
+                    if(order.Distinct().Count()!=4) continue;
+                    placement=IslandLayout.Decode(IslandLayout.Standard.Substring(0,11)+order+IslandLayout.Standard.Substring(15));
+                    ArrangeHeader();
+                    double edge=Canvas.GetLeft(panelFold)+panelFold.Width;
+                    foreach(char n in order) {
+                        var field=fields[n-'0'];
+                        Assert(field.Visibility==Visibility.Visible && Canvas.GetLeft(field)>=edge,"Header order "+order);
+                        edge=Canvas.GetLeft(field)+field.Width;
+                    }
+                    Assert(edge<=Canvas.GetLeft(soundButton),"Sound stays clear of the header "+order);
+                }
+            } finally {
+                placement=old;clock.Text=original[0];date.Text=original[1];power.Text=original[2];
+                ArrangeHeader();ArrangeTestSurface();
+            }
+        }
+        void CheckSoundHeader() {
+            CheckHeaderLayout();
+            Assert(VisibleButtons(dashboard).Count(b=>AutomationProperties.GetName(b)=="Настройки")==1 &&
+                !VisibleButtons(musicPage).Any(b=>AutomationProperties.GetName(b).Contains("свёрнутом")),"One settings entry in the dashboard");
+            CheckControlHit(soundButton);
+            soundButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ArrangeTestSurface();
+            Assert(soundOpen && soundStrip.Visibility==Visibility.Visible && clock.Visibility!=Visibility.Visible &&
+                volume.Parent==soundStrip && page==Page.Music,"Sound occupies the header, keeping the player available");
+            CheckControlHit(mute);CheckControlHit(soundButton);
+            Snapshot("player-volume");
+            soundButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert(!soundOpen && soundStrip.Visibility!=Visibility.Visible && clock.Visibility==Visibility.Visible,"Restore header");
+            ShowSound(true);Switch(Page.Time);
+            Assert(!soundOpen && page==Page.Time,"Changing tab closes volume");
+            Switch(Page.Music);
+        }
         void ClickSetting(string name) {
             ArrangeTestSurface();
             var b=VisibleButtons(center.shell).FirstOrDefault(x=>AutomationProperties.GetName(x).StartsWith(name+" ·",StringComparison.Ordinal) || AutomationProperties.GetName(x)==name);
@@ -80,16 +133,18 @@ namespace Orbit {
             string file=Path.Combine(root,"preferences.xml");
             try {
                 var fresh=Preferences.Load(file);
-                Assert(fresh.Scale==0 && fresh.LearnSkills && !fresh.SaveChats && fresh.Greeting && fresh.LastTrayUtc==0,"Fresh installation defaults");
+                Assert(fresh.Scale==0 && !fresh.LearnSkills && fresh.SaveChats && fresh.Greeting && fresh.LastTrayUtc==0,"Fresh installation defaults");
                 fresh.Greeting=false;fresh.LastTrayUtc=12345;
                 fresh.LearnSkills=false;fresh.AutoUpdates=false;fresh.MetOrbi=true;
-                fresh.Appearance=2;fresh.Scale=1;fresh.ChatZoom=130;fresh.Floating=true;fresh.FloatX=.8;fresh.FloatY=.7;
+                fresh.Appearance=2;fresh.Scale=1;fresh.ChatWidth=529;fresh.ChatHeight=733;fresh.ChatZoom=130;fresh.Floating=true;fresh.FloatX=.8;fresh.FloatY=.7;
                 Assert(fresh.Save(file),"Create a profile at first launch");
                 fresh.Accent=2;fresh.Controls=IslandTheme.All[2].Layout;fresh.Wall=4;
                 fresh.SavedLooks[2]=IslandLook.From(fresh).Link;
                 fresh.PreviousLook=IslandLook.Prefix+"620120";
                 Assert(fresh.Save(file),"Update a profile atomically");
                 var again=Preferences.Load(file);
+                Assert(again.ChatWidth==529 && again.ChatHeight==733 && again.SaveChats && again.Brain=="",
+                    "Custom chat dimensions and default history survive a restart without a selected model");
                 Assert(!again.Greeting && again.LastTrayUtc==12345,"Greeting opt-out and last background start survive update");
                 Assert(again.Controls==fresh.Controls && again.Wall==4 && again.SavedLooks[2]==fresh.SavedLooks[2] &&
                     again.PreviousLook==fresh.PreviousLook,"Custom theme and rollback survive restart");
@@ -106,6 +161,18 @@ namespace Orbit {
                 var recovered=Preferences.Load(file);
                 Assert(!recovered.ReadFailed && recovered.Controls==fresh.Controls,"Unlocked file still contains the original layout");
                 Assert(recovered.Save(file),"A clean restart recovers an unlocked profile");
+                foreach(var retired in new[]{"mini","rules"}) {
+                    File.WriteAllText(file,"<Preferences><Brain>"+retired+"</Brain><LearnSkills>true</LearnSkills>"+
+                        "<Performance>1</Performance><SaveChats>false</SaveChats><ChatWidth>511</ChatWidth><ChatHeight>644</ChatHeight></Preferences>");
+                    var migrated=Preferences.Load(file);
+                    Assert(!migrated.ReadFailed && !migrated.SaveChats && !migrated.LearnSkills && migrated.Brain=="" &&
+                        migrated.ChatWidth==511 && migrated.ChatHeight==644 && migrated.Save(file),"Legacy choices migrate without enabling learning or chat storage");
+                    var xml=File.ReadAllText(file);
+                    Assert(!xml.Contains("<Performance>") && !xml.Contains("<LearnSkills>"),"Retired settings are not persisted");
+                }
+                File.WriteAllText(file,"<Preferences><Brain>Qwen3.5-4B</Brain><Performance>1</Performance><SaveChats>true</SaveChats></Preferences>");
+                var chosen=Preferences.Load(file);
+                Assert(!chosen.ReadFailed && chosen.Brain=="Qwen3.5-4B" && chosen.SaveChats,"Keep a real model selected in a previous build");
                 const string broken="<Preferences><LearnSkills>false</LearnSkills>";
                 File.WriteAllText(file,broken);
                 var malformed=Preferences.Load(file);
@@ -138,6 +205,21 @@ namespace Orbit {
             }
             field.Clear();
         }
+        void CheckReleaseButton() {
+            var before=release;var prior=prepared;bool known=checkedCurrent;
+            Func<string,bool> label=word=>VisibleButtons(center.shell).Count(b=>AutomationProperties.GetName(b).StartsWith("Обновления · "+word))==1;
+            try {
+                release=null;prepared=null;checkedCurrent=false;center.RefreshUpdate();
+                Assert(label(Distribution.Store?"Microsoft Store":"Проверить"),"No claim of freshness before a verified check");
+                checkedCurrent=true;center.RefreshUpdate();
+                Assert(label("Установлена"),"Current version is marked");
+                release=new Release {notes=new News {version="60100.0.1"}};center.RefreshUpdate();
+                Assert(label("Доступна"),"New version is offered");
+                Snapshot("settings-new-update");
+                prepared=release.Number;center.RefreshUpdate();
+                Assert(label("Готово"),"Downloaded update still needs confirmation");
+            } finally {release=before;prepared=prior;checkedCurrent=known;center.RefreshUpdate();}
+        }
         void CheckChatSettings() {
             var book=chats;
             bool remember=prefs.SaveChats;
@@ -146,10 +228,8 @@ namespace Orbit {
             try {
                 chats=new Dialogues(file,false);prefs.SaveChats=false;
                 ClickSetting("Чат и история");CheckSettingsPage(Section.Chat);
-                ClickSetting("Размер чата · Широкий");CheckSettingsPage(Section.Chat);
-                Assert(map.ChatW==640 && map.ChatH==792 && width.Target==Wide,"Chat preset cannot expand the settings panel");
-                ClickSetting("Размер чата · Узкий");ClickSetting("Размер чата · Обычный");
-                Assert(map.ChatW==394 && map.ChatH==604,"Reset chat size from its settings");
+                Assert(map.ChatW==w && map.ChatH==h && !VisibleButtons(center.shell).Any(b=>AutomationProperties.GetName(b).StartsWith("Размер чата ·")),
+                    "Chat settings preserve the free size and offer no presets");
                 ClickSetting("Вернуть размер текста 100%");ClickSetting("Увеличить текст");
                 Assert(prefs.ChatZoom==110 && (string)textReset.Content=="110%","Quick menu and settings share chat zoom");
                 for(int i=0;i<5;i++) ClickSetting("Увеличить текст");
@@ -185,7 +265,14 @@ namespace Orbit {
             ArrangeTestSurface();CheckControlHit(chatOptions);ToggleChatMenu();ArrangeTestSurface();
             CheckControlHit(toolsSettings);toolsSettings.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             CheckSettingsPage(Section.Home);CheckFaceTransition();
-            Snapshot("settings-home");CheckChatSettings();CheckPhoneFlow();CheckUpdateFlow();CheckToolFlow();
+            Snapshot("settings-home");
+            Assert(VisibleButtons(center.shell).Count(b=>AutomationProperties.GetName(b).StartsWith("Музыка ·"))==1 &&
+                !VisibleButtons(center.shell).Any(b=>AutomationProperties.GetName(b).StartsWith("Режим работы")),"One music section, no work mode");
+            ClickSetting("Основные");CheckSettingsPage(Section.General);
+            Assert(!VisibleParts<TextBlock>(center.shell).Any(t=>t.Text.Contains("Автозапуск") || t.Text.Contains("Новый трек")),
+                "No duplicate login or player switches in general settings");
+            Snapshot("settings-general");ClickSetting("Назад");CheckSettingsPage(Section.Home);
+            CheckReleaseButton();CheckChatSettings();CheckPhoneFlow();CheckUpdateFlow();CheckToolFlow();
             ClickSetting("При запуске");CheckSettingsPage(Section.Startup);
             Snapshot("settings-startup");
             ClickSetting("Выключить приветствие");Assert(!prefs.Greeting,"Independent greeting opt-out");
@@ -231,8 +318,10 @@ namespace Orbit {
                 }
             } finally {workArea=area;Relocate(true);}
             center.HandleKey(Key.Escape);CheckSettingsPage(Section.Home);
-            var others=new Dictionary<string,Section>{{"Защита эфира",Section.Shield},{"Обновления",Section.Updates},
-                {"Навыки",Section.Skills},{"Об Атлейре",Section.About},{"Режим работы",Section.Performance}};
+            Assert(VisibleParts<TextBlock>(center.shell).Count(t=>t.Text=="В разработке")==2,"Development status on both tiles");
+            OpenCenter(Section.Shield);OpenCenter(Section.Skills);
+            Assert(center.Current==Section.Home && shield==null && !prefs.LearnSkills,"Disabled sections refuse direct navigation");
+            var others=new Dictionary<string,Section>{{"Обновления",Section.Updates},{"Об Атлейре",Section.About}};
             foreach(var other in others) {
                 ClickSetting(other.Key);CheckSettingsPage(other.Value);
                 Assert(shield==null && flight==null,"Opening settings cannot start capture or actions");
@@ -243,11 +332,8 @@ namespace Orbit {
                 phraseBox.SelectedText=="этот" && map.ChatW==510 && map.ChatH==668 && !actionMode,
                 "Back returns to the same draft, selection and chat dimensions without consent");
             modeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));CheckSettingsPage(Section.Models);
-            ClickSetting("Команды Windows");
-            Assert(center==null && IsChat && BrainKey=="rules" && !actionMode && phraseBox.Text==text,"Picking a model never starts a task or drops a draft");
-            modeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));ClickSetting("Aylbi Mini");
-            Assert(IsChat && BrainKey=="mini" && phraseBox.Text==text,"Mini recovery");
-            modeButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));CheckSettingsPage(Section.Models);
+            Assert(!VisibleButtons(center.shell).Any(b=>new[]{"Команды Windows","Aylbi Mini"}.Contains(AutomationProperties.GetName(b))),
+                "Only actual models in the picker");
             ClickSetting("Вернуться в чат");
             Assert(IsChat && center==null && phraseBox.Text==text,"Direct model picker returns to chat");
             OpenCenter(Section.Home);ClickSetting("Чат и история");ClickSetting("Открыть историю чатов");
@@ -256,12 +342,7 @@ namespace Orbit {
             center.HandleKey(Key.Escape);
             Assert(IsChat && historyOpen && phraseBox.Text==text,"Back returns to history when it was the source");
             ShowHistory(false);OpenPanel(Page.Music);
-            SkillCreated(new Skill {Name="Пример",Code="timer:10|timer:15"});
-            Assert(toast!=null,"Test skill toast visible before opening preferences");
-            OpenCenter(Section.Player);
-            Assert(toast==null,"A skill toast must not cover the settings");
-            SkillCreated(new Skill {Name="Пример",Code="timer:10|timer:15"});
-            Assert(InSettings && toast==null,"No new overlay over settings");
+            OpenCenter(Section.Player);CheckSettingsPage(Section.Player);
             center.HandleKey(Key.Escape);
             Assert(expanded && page==Page.Music && center==null,"Direct player settings return to player");
             ClosePanel();OpenCenter(Section.Appearance);CheckSettingsPage(Section.Appearance);
@@ -270,13 +351,6 @@ namespace Orbit {
             ClickSetting("Все настройки");CheckSettingsPage(Section.Home);
             ClickSetting("Внешний вид");ClickSetting("Назад");CheckSettingsPage(Section.Home);
             ClickSetting("Свернуть островок");Assert(!expanded && center==null,"Exit via fold");
-            OpenCenter(Section.Performance);CheckSettingsPage(Section.Performance);
-            if(!forcedLite) {
-                int old=prefs.Performance;
-                ClickSetting("Lite");CheckSettingsPage(Section.Performance);
-                Assert(Lite && !Motion && prefs.Performance==1,"Lite applies without leaving the settings panel");
-                ChoosePerformance(old);
-            }
             ClosePanel();
             prefs.Accent=oldAccent;prefs.Scale=oldScale;prefs.ChatWidth=394;prefs.ChatHeight=604;
             phraseBox.Clear();Rebuild();CheckLiveThemes();

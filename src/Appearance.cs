@@ -103,7 +103,7 @@ namespace Orbit {
                 bool on=host.Motion && p.AnimateOrbi;
                 UI.Panel(body,0,335,360,76,17,card);
                 UI.Text(body,"Движение Айлби",14,344,222,15,UI.White,true);
-                string info=host.Lite?"В Lite анимации отключены":!p.Animate?"Включи анимации в основных настройках":
+                string info=!p.Animate?"Включи анимации в основных настройках":
                     !SystemParameters.ClientAreaAnimation?"Анимации отключены в Windows":"Моргает и следит за курсором";
                 UI.Text(body,info,14,378,331,13,UI.Grey);
                 var move=Btn(body,230,342,117,on?"Включено":"Выключено",delegate{

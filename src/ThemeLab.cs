@@ -27,8 +27,8 @@ namespace Orbit {
             void MakeBrushButton(int x,int y,int w,int h) {
                 var label=UI.Box(null,0,0,143,28);
                 UI.Put(label,UI.Icon("spark",18,cyan),2,5);
-                UI.Text(label,"Создать с Айлби",25,4,118,13.5,UI.White,true);
-                UI.Button(body,x,y,w,h,label,"Создать с Айлби",delegate {NewDesign(themeRequest,null);},card,13);
+                UI.Text(label,"Создать тему",25,4,118,13.5,UI.White,true);
+                UI.Button(body,x,y,w,h,label,"Создать тему",delegate {NewDesign(themeRequest,null);},card,13);
             }
             internal void NewDesign(string text,IslandLook idea) {
                 StopPainter();beforePainting=draft;artMessage=null;
@@ -53,7 +53,7 @@ namespace Orbit {
                 StyleTab(StudioTab.Create);
             }
             async void ModelDesign(string key,string words) {
-                if(painter!=null || host.checking || gone || !Model.Neural(key) || host.Lite) return;
+                if(painter!=null || host.checking || gone || !Model.Neural(key)) return;
                 string hints="";
                 using(var request=new CancellationTokenSource()) {
                     painter=request;
@@ -69,7 +69,7 @@ namespace Orbit {
                     }
                     if(gone || painter!=request || studio!=StudioTab.Create || active!=Section.Studio) return;
                     painter=null;
-                    DrawDesign(words,hints,hints.Length==0?"Модель не ответила по формату. Вариант собрал Айлби Мини.":"Палитру и настроение подсказала "+Model.Display(key)+".");
+                    DrawDesign(words,hints,hints.Length==0?"Модель не смогла выбрать цвета. Тема собрана по твоему описанию.":"Палитру и настроение подсказала "+Model.Display(key)+".");
                 }
             }
             void PaintPage() {
@@ -89,12 +89,12 @@ namespace Orbit {
                     return;
                 }
                 string key=host.BrainKey;
-                bool extra=!host.Lite && Model.Neural(key) && (Model.Ollama(key) || host.Models.Ready(Model.Find(key)));
+                bool extra=Model.Neural(key) && (Model.Ollama(key) || host.Models.Ready(Model.Find(key)));
                 var caption=Paragraph(body,4,332,352,52,artMessage??"Например, «Светлые горы, розовое небо и медленные лепестки».",14.3);
                 var again=Btn(body,0,393,extra?174:360,"Создать",delegate {DrawDesign(text.Text.Trim(),"","");},false,cyan,44);
                 Button model=null;
                 if(extra) {
-                    model=Btn(body,182,393,178,"С моей моделью",delegate {ModelDesign(key,text.Text.Trim());},false,null,44);
+                    model=Btn(body,182,393,178,"С Айлби",delegate {ModelDesign(key,text.Text.Trim());},false,null,44);
                     model.ToolTip=Model.Display(key)+" · локально";
                 }
                 Btn(body,0,447,142,"Отмена",CancelDesign,false,null,46);

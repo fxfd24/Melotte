@@ -179,7 +179,7 @@ class Team:
             plans = {
                 "linux": ("Linux · Ubuntu", "Островок без сети, чат в один клик и проверка на рабочем столе GNOME.", "linux/README.md"),
                 "macos": ("macOS", "Окно рядом со строкой меню, управление с клавиатуры и проверка на Mac.", "macos/README.md"),
-                "windows": ("Windows", "Обычная версия и Lite на компьютерах с Windows 10 и 11.", "PRODUCT.md")}
+                "windows": ("Windows", "Островок, виджеты и локальный помощник для Windows 10 и 11.", "PRODUCT.md")}
             links = []
             for platform in self.people[login].get("platforms", []):
                 title, line, file = plans[platform]

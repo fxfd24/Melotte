@@ -84,12 +84,11 @@ def menu(lang, links):
 
     full = tr("Установить для Windows", "Windows installer")
     portable = tr("Без установки", "Portable")
-    lite = tr("Lite для слабых ПК", "Lite for older PCs")
     latest = tr("Что нового", "Release notes")
     preview = tr("Предварительная", "Preview")
     start = tr("Открыть инструкцию", "Install guide")
-    note = tr("Для чата с Qwen выбери обычную версию. В Lite доступны встроенные команды.",
-              "Choose the standard edition to chat with Qwen. Lite includes built-in commands.")
+    note = tr("В Windows виджеты доступны сразу. Для чата с Айлби выбери локальную модель в приложении.",
+              "On Windows, widgets work right away. Choose a local model in the app to chat with Aylbi.")
     help_text = tr("Как установить на Windows", "Install on Windows")
     install = tr("Открой Atleyra-Setup.exe и нажми «Установить Atleyra». После запуска "
                  "нажми на Айлби или используй Ctrl + Alt + O. Для переносной версии запусти "
@@ -99,7 +98,7 @@ def menu(lang, links):
     return f'''<div class="version-menu">
       <section class="builds">
         <h3>{symbol("win")} Windows 10 / 11 <small>x64 · {version}</small></h3>
-        <div class="downloads">{link("setup", full, "main-get")}{link("exe", portable)}{link("lite", lite)}</div>
+        <div class="downloads">{link("setup", full, "main-get")}{link("exe", portable)}</div>
       </section>
       <section class="builds">
         <h3>{symbol("linux")} Ubuntu 24.04 <small>x86_64</small><em>{preview}</em></h3>
@@ -147,7 +146,7 @@ def elements(links):
           <p>Атлейра — динамический островок для Windows и Ubuntu. Внутри живёт Айлби, твой личный ИИ-помощник.</p>
           <img width="580" src="presets/pleiades.webp" alt="">
           <a class="lead-link" href="{links['setup']}">Скачать для Windows</a>
-          <nav><a href="{links['exe']}">Без установки</a><a href="{links['lite']}">Windows Lite</a>
+          <nav><a href="{links['exe']}">Без установки</a>
           <a href="linux/">Ubuntu</a>
           <a href="blog/">Блог</a><a href="blog/developers/">Команда</a></nav>
         </section>''',

@@ -12,24 +12,31 @@ namespace Orbit {
         CancellationTokenSource modelDownload;
         Model loadingModel;
         string modelStatus;
-        string DownloadTerms(Model model) {
-            return "Скачать "+model.name+" и движок llama.cpp на этот ПК? Осталось "+Hardware.Bytes(Models.Missing(model))+
+        string DownloadTerms(Model model,bool choose=false) {
+            return (choose || !AgentReady?"Скачать и выбрать ":"Скачать ")+model.name+" и движок llama.cpp на этот ПК? Осталось "+Hardware.Bytes(Models.Missing(model))+
                 ".\n\nИсточник весов   ·   "+model.id+"\nЛицензия модели   ·   "+model.license+
                 "\n\nПроверь условия на странице модели, особенно для работы или публикаций. После загрузки Atleyra проверит SHA-256 каждого файла.";
         }
-        void BeginChatDownload(Model model,string prompt,bool forTask=false) {
+        void BeginChatDownload(Model model) {
             if(modelDownload!=null) {AssistantStatus("Загрузка уже идёт. Открой каталог, чтобы приостановить её.");return;}
-            Say(DownloadTerms(model)+(forTask?" Загрузка не даёт доступа к окнам.":prompt.Length>0?" Если чат останется открытым, вернусь к твоему вопросу.":""),
+            Say(DownloadTerms(model,true),
                 Pick("Скачать и выбрать",delegate {
-                    if(checking || modelDownload!=null || Lite || !Models.Space(model) || !Models.Machine.Fits(model)) {
-                        AssistantStatus("Проверь режим работы, доступную память и место на диске.");return;
+                    if(checking || modelDownload!=null || !Models.Space(model) || !Models.Machine.Fits(model)) {
+                        AssistantStatus("Проверь доступную память и место на диске.");return;
                     }
-                    GetModel(model,prompt,forTask);
-                },proposedDraft:forTask?prompt:null),ResourceButton("Условия и источник модели","https://huggingface.co/"+model.id+"/tree/"+model.sha),
-                forTask?Pick("Не сейчас",delegate {AssistantStatus("Загрузка отменена.");}):SectionButton("Другие модели",Section.Models));
+                    GetModel(model,true);
+                }),ResourceButton("Условия и источник модели","https://huggingface.co/"+model.id+"/tree/"+model.sha),
+                Pick("Не сейчас",delegate {AssistantStatus("Загрузка отменена.");}),SectionButton("Другие модели",Section.Models));
         }
-        async void GetModel(Model model,string question=null,bool forTask=false) {
-            if(checking || modelDownload!=null || Lite) return;
+        // Completing a transfer must not overwrite a different selection made while it ran.
+        bool SelectDownloaded(Model model,int selection) {
+            if(selection!=modelSelection || !HasLocalModel(model) || !Models.Machine.Fits(model)) return false;
+            SelectBrain(model.key,true);
+            modelStatus="Выбрана "+model.name;
+            return true;
+        }
+        async void GetModel(Model model,bool fromChat=false) {
+            if(checking || modelDownload!=null) return;
             var store=Models;
             var cts=modelDownload=new CancellationTokenSource();
             loadingModel=model;
@@ -37,8 +44,10 @@ namespace Orbit {
             modelStatus="Готовлю загрузку…";
             if(center!=null) center.RefreshModels();
             var owner=ChatBook.Current;
-            string originalBrain=BrainKey;
-            if(question!=null) {
+            int selection=modelSelection;
+            bool first=!fromChat && !AgentReady;
+            if(first) ChatStatus(null);
+            if(fromChat) {
                 Say("Скачиваю "+model.name+". Можно свернуть чат. Если прервёшь загрузку, продолжишь позже с того же места.",
                     Pick("Пауза",delegate{if(modelDownload==cts) cts.Cancel();},true),SectionButton("Каталог",Section.Models));
             }
@@ -47,7 +56,7 @@ namespace Orbit {
                 if(modelDownload!=cts) return;
                 modelStatus=text;
                 if(center!=null) center.ModelProgress(text);
-                if(question!=null && request==turn && !historyOpen && !speech.Busy && !touring && ai==null)
+                if(fromChat && request==turn && !historyOpen && !speech.Busy && !touring && ai==null)
                     AssistantStatus("Загрузка   ·   "+text);
             });
             try {
@@ -59,23 +68,15 @@ namespace Orbit {
             catch(InvalidDataException ex){modelStatus=ex.Message;}
             catch(Exception){modelStatus=cts.IsCancellationRequested?"Загрузка на паузе. Её можно продолжить.":"Не удалось скачать модель. Проверь интернет и свободное место.";}
             finally {modelDownload=null;loadingModel=null;cts.Dispose();}
-            bool same=request==turn && owner==ChatBook.Current && !Lite && chatGeneration==null && ai==null && !speech.Busy && !historyOpen;
-            if(forTask) same=same && originalBrain==BrainKey && !actionMode && !touring &&
-                (phraseBox.Text.Length==0 || phraseBox.Text.Trim()==question);
-            if(question!=null && same) {
-                if(installed && forTask) {
-                    SelectBrain(model.key,true);
-                    modelStatus="Выбрана "+model.name;
-                    Say("Модель готова. Перенести задачу в «Действия» для проверки?",
-                        Pick("Подготовить задачу",delegate {PrepareTask(question);},proposedDraft:question),
-                        Pick("Не сейчас",delegate {AssistantStatus("Задача не запущена.");}));
-                } else if(installed) {
-                    SelectBrain(model.key,true);
-                    modelStatus="Выбрана "+model.name;
-                    if(question.Length>0 && expanded && page==Page.Agent && commandPage.IsVisible) Reply(question);
-                    else Say("Готово. Для общения выбрана "+model.name+".",question.Length==0?new Choice[0]:
-                        new[]{Pick("Ответить на мой вопрос",delegate{Reply(question);})});
-                } else Say(modelStatus,ChatModelButton(model,question,forTask),SectionButton("Каталог",Section.Models));
+            bool same=request==turn && owner==ChatBook.Current && chatGeneration==null && ai==null && !speech.Busy && !historyOpen;
+            if(first) {
+                if(installed && !AgentReady && SelectDownloaded(model,selection) && InSettings &&
+                    center.Current==Section.Models && settingsOrigin==Page.Agent && !returnCompact) SettingsChat();
+                ChatStatus(null);
+            }
+            if(fromChat && same && selection==modelSelection) {
+                if(installed && SelectDownloaded(model,selection)) Say("Для общения выбрана "+model.name+".");
+                else Say(modelStatus,ChatModelButton(model),SectionButton("Каталог",Section.Models));
             }
             if(center!=null) center.RefreshModels();
             if(installed && (center==null || !center.IsVisible) && (!expanded || page!=Page.Agent || !same))
@@ -83,7 +84,6 @@ namespace Orbit {
         }
 
         sealed partial class Center {
-            ScrollViewer skillsList;
             TextBlock status;
             bool probing;
             string query="";
@@ -113,32 +113,21 @@ namespace Orbit {
                 try {ok=await LocalBrain.OllamaReady(CancellationToken.None);} catch(Exception) {}
                 probing=false;
                 if(gone || active!=Section.Models || !IsVisible) return;
-                if(ok && !host.Lite) Pick("ollama:qwen3.5:4b");
+                if(ok) Pick("ollama:qwen3.5:4b");
                 else ModelProgress("Не нашёл qwen3.5:4b в локальной Ollama на порту 11434.");
-            }
-            void CompactMode(string title,string subtitle,string key,int x) {
-                bool on=host.BrainKey==key;
-                var cell=UI.Box(null,0,0,315,66);cell.IsHitTestVisible=false;
-                UI.Text(cell,title,15,9,260,16,on?cyan:UI.White,true);
-                UI.Text(cell,subtitle,15,34,286,13,UI.Grey);
-                if(on) UI.Put(cell,UI.Icon("check",18,cyan),280,13);
-                var b=UI.Button(body,x,40,315,66,cell,title,delegate{Pick(key);},on?UI.Tone("#163039","#CCF2EC"):card,16);
-                b.ToolTip=key=="mini"?"Управление только островком":"Базовые команды ПК без загрузки большой модели";
             }
             void ModelPage() {
                 Heading("Модели","Чат работает на этом компьютере. Доступ к окнам включается отдельно в «Действиях».");
-                CompactMode("Aylbi Mini","Встроена  ·  команды островка","mini",0);
-                CompactMode("Команды Windows","Одно действие  ·  без загрузки","rules",325);
-                if(host.Lite) {
-                    var note=Card(body,136,188);
-                    UI.Put(note,UI.Icon("bolt",26,green),20,22);
-                    UI.Text(note,"Включён режим Lite",58,20,525,19,UI.White,true);
-                    Paragraph(note,21,59,592,72,"Доступны Aylbi Mini и отдельные команды Windows. Для беседы и задач в несколько шагов нужен обычный режим.",15);
-                    Btn(note,20,134,205,"Режим работы",delegate{Page(Section.Performance);},true);
-                    return;
-                }
                 var hw=host.Models.Machine;
                 if(!host.checking) hw.RefreshMemory();
+                var activeKey=host.BrainKey;
+                var best=Model.Find(hw.Recommended);
+                bool chosen=activeKey.Length!=0;
+                UI.Panel(body,0,37,640,68,17,card);
+                UI.Put(body,UI.Icon(chosen?"check":"spark",23,chosen?green:cyan),18,22+37);
+                UI.Text(body,chosen?"Выбрана · "+Model.Display(activeKey):best!=null?"Для этого ПК · "+best.name:"Как выбрать модель",57,45,557,16,UI.White,true);
+                UI.Text(body,chosen?"Можно выбрать другую модель. История останется на месте.":
+                    "Зелёная рамка отмечает рекомендацию. Перед загрузкой покажу размер и источник.",57,70,571,13.4,UI.Grey);
                 UI.Text(body,"Локальные модели",3,122,222,19,UI.White,true);
                 var gpu=hw.VRam>0?hw.GPU.Replace("NVIDIA GeForce ","").Replace(" Laptop GPU","")+" · "+Hardware.Format(hw.VRam):"Процессор";
                 UI.Text(body,gpu+"   /   "+Hardware.Format(hw.Ram)+" ОЗУ",221,126,414,13.3,UI.Grey,false,TextAlignment.Right);
@@ -227,7 +216,7 @@ namespace Orbit {
                 int top=0;
                 foreach(var m in matches.Skip(modelPage*perPage).Take(perPage)) {
                     var model=m;
-                    bool on=host.BrainKey==model.key,recommended=hw.Recommended==model.key,ready=store.Ready(model);
+                    bool on=host.BrainKey==model.key,recommended=hw.Recommended==model.key,ready=host.HasLocalModel(model);
                     bool partial=store.Downloaded(model)>0,fits=hw.Fits(model),space=store.Space(model);
                     bool busy=host.loadingModel==model;
                     var row=UI.Box(rows,0,top,640,61);top+=66;
@@ -245,14 +234,14 @@ namespace Orbit {
                     var button=Btn(row,465,12,126,label,delegate {
                         if(busy) {if(host.modelDownload!=null) host.modelDownload.Cancel();return;}
                         if(ready){Pick(model.key);return;}
-                        if(!Confirm(host.DownloadTerms(model),"Скачать модель?")) return;
+                        if(!Confirm(host.DownloadTerms(model),host.AgentReady?"Скачать модель?":"Скачать и выбрать модель?")) return;
                         host.GetModel(model);
                     },(recommended || ready) && !on && !busy,busy?amber:on?green:null);
                     UI.Name(button,label+" · "+model.name);
                     button.IsEnabled=busy || fits && (ready?!on:space && host.modelDownload==null);
                     if((partial || ready) && !busy) UI.Symbol(row,598,14,32,"close","Удалить файлы "+model.name,delegate {
-                        if(!Confirm("Удалить "+model.name+" с этого компьютера? Если она выбрана, включится Aylbi Mini.","Удалить модель?"))return;
-                        if(on) host.SelectBrain("mini");
+                        if(!Confirm("Удалить "+model.name+" с этого компьютера?"+(on?" Для новых сообщений понадобится другая модель.":""),"Удалить модель?")) return;
+                        if(host.prefs.Brain==model.key) host.SelectBrain("");
                         try {store.Delete(model);host.modelStatus="Файлы модели удалены.";}
                         catch(Exception){host.modelStatus="Файлы заняты. Заверши запрос и попробуй снова.";}
                         RefreshModels();

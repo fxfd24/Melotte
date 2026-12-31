@@ -85,6 +85,8 @@ namespace Orbit {
             actionToggle.Width=compactMode?43:99;
             Canvas.SetLeft(microphone,w-106);Canvas.SetLeft(sendChat,w-58);
             UpdateActionLabel();
+            LayoutModelEntry(w,h);
+            if(!AgentReady) baseY=h-144;
             bool hasHint=agentHint.Visibility==Visibility.Visible;
             agentHint.Width=w-6;
             Canvas.SetTop(agentHint,baseY-40);
@@ -103,6 +105,9 @@ namespace Orbit {
             else actionToggle.Content=active?"✓ Действия":"Действия";
         }
         void LayoutWelcome(double w,double h) {
+            if(!AgentReady) {ModelWelcome(w,h);return;}
+            heroNote.TextWrapping=TextWrapping.NoWrap;heroNote.FontSize=14.5;
+            Canvas.SetLeft(heroNote,0);Canvas.SetTop(heroNote,147);
             double block=Math.Min(w,510);
             if(touring) h=Math.Max(0,Canvas.GetTop(composer)-(GuideHeight+GuideGap)*Math.Min(1,w/360)-63);
             bool shortView=h<354,tiny=h<271;

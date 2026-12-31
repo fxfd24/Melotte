@@ -110,7 +110,18 @@ async function checkLooks(p,width) {
     await p.locator('#broken').waitFor({timeout:2000})
   }
 }
+async function waitForSettings(p) {
+  // The scale controls already have a box while the map is still covering
+  // them. An early scrollIntoView on a sticky scene can change the chapter.
+  await p.waitForFunction(()=>{
+    const button=document.querySelector('.prefs-size button:last-child')
+    if(!button||button.closest('[inert]'))return false
+    const r=button.getBoundingClientRect()
+    return button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
+  })
+}
 async function checkReel(p) {
+  await waitForSettings(p)
   await p.locator('.look-next').waitFor()
   const n=()=>p.locator('.reel-art').getAttribute('data-id')
   const prior=await n()
@@ -139,6 +150,22 @@ async function checkReel(p) {
     assert.equal(await p.locator('#current-look').innerText(),current)
     assert.equal(await p.locator('html').getAttribute('data-scale'),'2')
   }
+}
+async function checkDownloads(p,lang,width) {
+  await p.goto(url+'?intro=0&lang='+lang+'#download')
+  const sheet=p.locator('dialog[open] .sheetBody')
+  await sheet.waitFor()
+  const packages=await sheet.locator('.downloads a').evaluateAll(links=>links.map(l=>l.href.split('/').pop()))
+  assert.deepEqual(packages,['Atleyra-Setup.exe','Atleyra.exe','Atleyra-Linux-x86_64.tar.gz','Atleyra-Linux-Lite-x86_64.tar.gz'])
+  assert.equal(await sheet.locator('.main-get').innerText(),lang==='ru'?'Установить для Windows':'Windows installer')
+  assert.ok(await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  await fits(p)
+  await p.screenshot({path:join(out,'download-'+lang+'-'+width+'.png'),animations:'disabled'})
+  await sheet.locator('.install-help summary').focus()
+  await p.keyboard.press('Enter')
+  await sheet.locator('.install-help[open]').waitFor()
+  await p.keyboard.press('Escape')
+  await sheet.waitFor({state:'detached'})
 }
 async function route(p,num) {
   await p.locator('.route[data-way="'+num+'"]').click()
@@ -219,12 +246,16 @@ try {
     await p.click('#copy');await p.locator('#manual').waitFor()
     assert.equal(await p.locator('#manual').inputValue(),'https://fxfd24.github.io/Melotte/style/#v1-000000')
     await fits(p)
+    for (const lang of ['ru','en']) await checkDownloads(p,lang,width)
     await p.close()
     console.log('style',width,'OK')
   }
   const raw=await page(320,640,{javaScriptEnabled:false})
   await raw.goto(url+'style/#v1-412100');await raw.locator('#plain').waitFor()
-  await raw.goto(url);await raw.locator('.still').waitFor();await raw.close()
+  await raw.goto(url);await raw.locator('.still').waitFor()
+  assert.deepEqual(await raw.locator('.still a[href$=".exe"]').evaluateAll(links=>links.map(l=>l.href.split('/').pop())),
+    ['Atleyra-Setup.exe','Atleyra.exe'])
+  await raw.close()
   const narrow=await page(360,790)
   for(const [anchor,expected] of [['themes-26','Сияние'],['paint-26','Перевал']]) {
     await narrow.goto(url+'blog/2.6.0/')
@@ -254,7 +285,7 @@ try {
       await p.goto(url+'?scene=appearance&mode=settings&intro=0')
       // Recreate Chromium moving the sticky page *before* the first button
       // receives focus, in a single frame. The next real wheel must still work.
-      await p.waitForFunction(()=>!document.querySelector('.prefs-size button').closest('[inert]'))
+      await waitForSettings(p)
       const drift=await p.evaluate(()=>{
         const y=scrollY, control=document.querySelector('.prefs-size button')
         window.scrollBy({top:-Math.round(innerHeight*.47),behavior:'instant'})
@@ -268,7 +299,9 @@ try {
       await p.keyboard.press('Enter')
       assert.equal(await p.locator('.appearance').getAttribute('data-scale'),'1')
       await p.goto(url+'?scene=appearance&mode=settings&intro=0')
+      await waitForSettings(p)
       await p.locator('.prefs-size').getByText('115%',{exact:true}).click()
+      assert.equal(await p.locator('.appearance').getAttribute('data-scale'),'2')
       await p.mouse.wheel(0,440)
       await p.waitForFunction(()=>document.querySelector('.stepcount').innerText.includes('4 /'))
     }

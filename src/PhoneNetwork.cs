@@ -8,99 +8,81 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Runtime.InteropServices;
 
 namespace Orbit {
     sealed class PhoneNetwork {
         internal readonly IPAddress Address,Mask;
-        internal readonly bool Tailnet;
-        internal PhoneNetwork(IPAddress address,IPAddress mask,bool tailnet) {
-            Address=address;Mask=mask;Tailnet=tailnet;
+        readonly string adapter;
+        internal PhoneNetwork(IPAddress address,IPAddress mask,string adapter=null) {
+            Address=address;Mask=mask;this.adapter=adapter;
         }
-        internal static bool Private(IPAddress address) {
+        static int LocalRange(IPAddress address) {
+            if(address==null || address.AddressFamily!=AddressFamily.InterNetwork) return 0;
             var b=address.GetAddressBytes();
-            return b.Length==4 && (b[0]==10 || b[0]==192 && b[1]==168 || b[0]==172 && b[1]>=16 && b[1]<=31);
+            if(b[0]==10) return 8;
+            if(b[0]==172 && b[1]>=16 && b[1]<=31) return 12;
+            return b[0]==192 && b[1]==168?16:0;
         }
-        static bool Tail(IPAddress address) {
-            var b=address.GetAddressBytes();
-            return b.Length==4 && b[0]==100 && b[1]>=64 && b[1]<=127;
+        // Trust is chosen per session by the person who opens the QR. Windows'
+        // profile category is not the transport. Never bind a tunnel or a WAN.
+        internal static bool Eligible(NetworkInterfaceType type,OperationalStatus status,IPAddress address,IPAddress mask) {
+            if(type!=NetworkInterfaceType.Wireless80211 || status!=OperationalStatus.Up ||
+                mask==null || mask.AddressFamily!=AddressFamily.InterNetwork) return false;
+            int range=LocalRange(address);
+            if(range==0) return false;
+            int bits=0;
+            bool host=false;
+            foreach(byte part in mask.GetAddressBytes()) {
+                for(int bit=128;bit!=0;bit>>=1) {
+                    if((part&bit)==0) host=true;
+                    else if(host) return false;
+                    else bits++;
+                }
+            }
+            return bits>=range && bits<=30 && HostAddress(address,mask);
+        }
+        static bool HostAddress(IPAddress address,IPAddress mask) {
+            var a=address.GetAddressBytes();var m=mask.GetAddressBytes();
+            bool zero=true,ones=true;
+            for(int i=0;i<4;i++) {
+                if((a[i]&~m[i])!=0) zero=false;
+                if((a[i]|m[i])!=255) ones=false;
+            }
+            return !zero && !ones;
         }
         internal bool Allows(IPAddress peer) {
-            if(IPAddress.IsLoopback(Address)) return IPAddress.IsLoopback(peer);
-            if(Tailnet) return Tail(Address) && Tail(peer);
-            if(!Private(peer) || !Private(Address) || Mask==null) return false;
+            if(peer==null) return false;
+            if(IPAddress.IsLoopback(Address)) return peer.Equals(Address);
+            if(!Eligible(NetworkInterfaceType.Wireless80211,OperationalStatus.Up,Address,Mask) ||
+                LocalRange(peer)==0 || !HostAddress(peer,Mask) || Address.Equals(peer)) return false;
             var a=Address.GetAddressBytes();var p=peer.GetAddressBytes();var mask=Mask.GetAddressBytes();
-            if(mask.Length!=4 || mask[0]!=255) return false;
             for(int i=0;i<4;i++) if((p[i]&mask[i])!=(a[i]&mask[i])) return false;
             return true;
         }
-        // GUID* on INetworkConnection is not an Automation-compatible
-        // VARIANT. Use the actual dual-interface methods from netlistmgr.h.
-        [ComImport,Guid("DCB00005-570F-4A9B-8D69-199FDBA5723B"),InterfaceType(ComInterfaceType.InterfaceIsDual)]
-        interface IConnection {
-            [return:MarshalAs(UnmanagedType.IDispatch)] object GetNetwork();
-            [return:MarshalAs(UnmanagedType.VariantBool)] bool GetInternet();
-            [return:MarshalAs(UnmanagedType.VariantBool)] bool GetConnected();
-            int GetConnectivity();
-            Guid GetConnectionId();
-            Guid GetAdapterId();
-        }
-        internal static HashSet<Guid> PrivateProfiles(out int known) {
-            known=0;
-            var ids=new HashSet<Guid>();
-            var blocked=new HashSet<Guid>();
-            // Network List Manager. Category 1 is a network marked private
-            // by Windows. A private address alone does not indicate trust.
-            dynamic manager=null;
-            try {
-                manager=Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("DCB00C01-570F-4A9B-8D69-199FDBA5723B")));
-                foreach(object raw in manager.GetNetworkConnections()) {
-                    var connection=(IConnection)raw;
-                    Guid id=connection.GetAdapterId();
-                    dynamic network=connection.GetNetwork();
-                    try {
-                        if((int)network.GetCategory()==1) ids.Add(id);else blocked.Add(id);
-                        known++;
-                    } finally {Marshal.ReleaseComObject(network);Marshal.ReleaseComObject(raw);}
-                }
-                ids.ExceptWith(blocked);
-            } catch(Exception) {ids.Clear();known=-1;}
-            finally {if(manager!=null) Marshal.ReleaseComObject(manager);}
-            return ids;
-        }
         internal static PhoneNetwork[] Available() {
-            int known;
-            var profiles=PrivateProfiles(out known);var result=new List<PhoneNetwork>();
+            var result=new List<PhoneNetwork>();
             foreach(var nic in NetworkInterface.GetAllNetworkInterfaces()) {
-                Guid id;
-                if(nic.OperationalStatus!=OperationalStatus.Up || !Guid.TryParse(nic.Id,out id)) continue;
-                bool vpn=nic.Description.IndexOf("Tailscale",StringComparison.OrdinalIgnoreCase)>=0;
-                if(!vpn && (!profiles.Contains(id) || (nic.NetworkInterfaceType!=NetworkInterfaceType.Wireless80211 &&
-                    nic.NetworkInterfaceType!=NetworkInterfaceType.Ethernet && nic.NetworkInterfaceType!=NetworkInterfaceType.GigabitEthernet))) continue;
-                foreach(var uni in nic.GetIPProperties().UnicastAddresses) {
-                    if(uni.Address.AddressFamily!=AddressFamily.InterNetwork) continue;
-                    if(vpn ? Tail(uni.Address) : Private(uni.Address) && uni.IPv4Mask!=null && uni.IPv4Mask.GetAddressBytes()[0]==255)
-                        result.Add(new PhoneNetwork(uni.Address,uni.IPv4Mask,vpn));
-                }
+                if(nic.NetworkInterfaceType!=NetworkInterfaceType.Wireless80211 || nic.OperationalStatus!=OperationalStatus.Up) continue;
+                try {
+                    foreach(var uni in nic.GetIPProperties().UnicastAddresses) {
+                        if(uni.Address.AddressFamily!=AddressFamily.InterNetwork) continue;
+                        if(Eligible(nic.NetworkInterfaceType,nic.OperationalStatus,uni.Address,uni.IPv4Mask))
+                            result.Add(new PhoneNetwork(uni.Address,uni.IPv4Mask,nic.Id));
+                    }
+                } catch(NetworkInformationException) { /* Adapter disappeared during discovery. */ }
             }
             return result.ToArray();
         }
         internal bool Current() {
             if(IPAddress.IsLoopback(Address)) return true;
-            try {return Available().Any(a=>a.Address.Equals(Address) && a.Tailnet==Tailnet && Object.Equals(a.Mask,Mask));}
+            try {return adapter!=null && Available().Any(a=>a.adapter==adapter && a.Address.Equals(Address) && Object.Equals(a.Mask,Mask));}
             catch(Exception) {return false;}
         }
     }
 
-    interface IPhoneRoute : IDisposable {
-        PhoneExchange Session {get;}
-        event Action Failed;
-        void Start();
-    }
-
     // No wildcard, URL ACL, CORS or routing to any directory. One bounded
     // request per socket. The only application endpoint accepts sealed frames.
-    sealed class PhoneDirect : IPhoneRoute {
+    sealed class PhoneDirect : IDisposable {
         readonly TcpListener listener;
         readonly PhoneNetwork network;
         readonly HashSet<TcpClient> clients=new HashSet<TcpClient>();
@@ -119,10 +101,22 @@ namespace Orbit {
                 listener.Start(6);
                 authority=listener.LocalEndpoint.ToString();origin="http://"+authority;
                 Session=new PhoneExchange(origin,()=>DateTime.UtcNow,purpose);
-            } catch {listener.Stop();throw;}
+                if(!IPAddress.IsLoopback(network.Address)) NetworkChange.NetworkAddressChanged+=NetworkChanged;
+                if(!network.Current() || stopped) throw new InvalidOperationException();
+            } catch {Unsubscribe();listener.Stop();if(Session!=null) Session.Dispose();throw;}
+        }
+        void Unsubscribe() {
+            if(!IPAddress.IsLoopback(network.Address)) NetworkChange.NetworkAddressChanged-=NetworkChanged;
+        }
+        void NetworkChanged(object sender,EventArgs args) {
+            // A different access point may reuse the same address and mask.
+            if(stopped) return;
+            Dispose();
+            var failed=Failed;if(failed!=null) failed();
         }
         public void Start() {
             if(Interlocked.Exchange(ref started,1)!=0) return;
+            if(stopped) throw new InvalidOperationException();
             Task.Run((Func<Task>)Listen);
         }
         async Task Listen() {
@@ -224,6 +218,7 @@ namespace Orbit {
                 stopped=true;listener.Stop();
                 foreach(var socket in clients) socket.Close();
             }
+            Unsubscribe();
             Session.Dispose();
         }
     }

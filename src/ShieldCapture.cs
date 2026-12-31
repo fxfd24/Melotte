@@ -54,7 +54,7 @@ namespace Orbit {
                 Name=owner.ProcessName+"   ·   "+caption;
             }
         }
-        public static CaptureSource[] Windows(bool lite) {
+        public static CaptureSource[] Windows() {
             var choices=new List<CaptureSource>();
             uint self;
             using(var process=Process.GetCurrentProcess()) self=(uint)process.Id;
@@ -66,7 +66,7 @@ namespace Orbit {
                     Bounds bounds;
                     if(!GetWindowRect(hwnd,out bounds)) return true;
                     long w=(long)bounds.Right-bounds.Left,h=(long)bounds.Bottom-bounds.Top;
-                    if(w<150 || h<96 || w>4096 || h>4096 || w*h>(lite?2400000:9000000)) return true;
+                    if(w<150 || h<96 || w>4096 || h>4096 || w*h>9000000) return true;
                     string label=Caption(hwnd);
                     if(String.IsNullOrWhiteSpace(label) || label=="Program Manager" || label.Any(Char.IsControl)) return true;
                     var source=new CaptureSource(hwnd,pid,tid,label,bounds);

@@ -17,6 +17,7 @@ ROOT = HERE.parent.parent
 OUT = ROOT / 'output'
 SCREEN = ROOT / 'build' / 'screens'
 FILM = SCREEN / 'film' / 'Atleyra-hints.mp4'
+ISLAND = SCREEN / 'film' / 'Atleyra-island.mp4'
 TMP = ROOT / 'tmp' / 'pdfs'
 for folder in [OUT / 'pdf', TMP]:
     folder.mkdir(exist_ok=True, parents=True)
@@ -31,7 +32,7 @@ AQUA, LILAC, AZURE, MINT, PEACH = '#7cebf0','#c3acff','#8ebeff','#83ebc7','#ffc3
 NIGHT = '#0b1020'
 
 def shot(key):
-    path = SCREEN / ('lite' if key.startswith('lite-') else 'windows') / (key+'.png')
+    path = SCREEN / 'windows' / (key+'.png')
     if not path.exists():
         raise FileNotFoundError(path)
     return path
@@ -193,7 +194,7 @@ def contents(c):
     logo(c,58,32,.92)
     txt(c,'Содержание',118,68,41,INK,BOLD)
     count=len(scenes)
-    txt(c,f'{count} '+plural(count,'состояние','состояния','состояний')+'    /    Windows и Lite',W-58,63,21,SUB,SEMI,'right')
+    txt(c,f'{count} '+plural(count,'состояние','состояния','состояний')+'    /    Windows',W-58,63,21,SUB,SEMI,'right')
     for i,group in enumerate(sections):
         col=i//7
         first=group['ids'][0]
@@ -283,10 +284,8 @@ def encoded(path):
     return base64.b64encode(path.read_bytes()).decode('ascii')
 
 def data():
-    def cycle(edition):
-        return (SCREEN/edition/'rotation.txt').read_text(encoding='utf-8-sig').splitlines()
-    full,lite=cycle('windows'),cycle('lite')
-    keys=dict.fromkeys([*scenes,*full,*lite])
+    rotation=(SCREEN/'windows'/'rotation.txt').read_text(encoding='utf-8-sig').splitlines()
+    keys=dict.fromkeys([*scenes,*rotation])
     frames={}
     for k in keys:
         w,h=natural(k)
@@ -294,14 +293,15 @@ def data():
         frames[k]=dict(w=w,h=h,src=encoded(path),
                        links=hotspots(k,path.with_suffix('.tsv'),w,h))
     return dict(frames=frames,scenes=scenes,groups=sections,spreads=spreads,
-                movie=encoded(ROOT/'docs'/'atleyra-settings.mp4'),
+                movie=encoded(ISLAND) if ISLAND.is_file() else None,
                 hintsMovie=encoded(FILM) if FILM.is_file() else None,
-                suggestions=list(hint_links),rotation=full,liteRotation=lite)
+                suggestions=list(hint_links),rotation=rotation)
 
 def viewer():
     payload=data()
-    if FILM.is_file():
-        (OUT / FILM.name).write_bytes(FILM.read_bytes())
+    for film in (ISLAND,FILM):
+        if film.is_file():
+            (OUT / film.name).write_bytes(film.read_bytes())
     logo=ROOT/'site'/'static'/'melotte.svg'
     mark=logo.read_text(encoding='utf-8')
     markup=(HERE/'index.html').read_text(encoding='utf-8')

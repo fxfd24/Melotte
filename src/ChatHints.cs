@@ -11,9 +11,8 @@ namespace Orbit {
     // entry through its real button. History and model output never add entries.
     sealed class ChatHint {
         public readonly string Topic,Icon,Label;
-        public readonly bool Full;
-        ChatHint(string topic,string icon,string label,bool full=false) {
-            Topic=topic;Icon=icon;Label=label;Full=full;
+        ChatHint(string topic,string icon,string label) {
+            Topic=topic;Icon=icon;Label=label;
         }
         public static readonly ChatHint[] Ready={
             new ChatHint("setup","spark","Настрой всё под меня"),
@@ -33,26 +32,25 @@ namespace Orbit {
             new ChatHint("later","history","Продолжить позже"),
             new ChatHint("look","spark","Поделись оформлением"),
             new ChatHint("group","pc","Собрать фото"),
-            new ChatHint("models","pc","Подбери модель для ПК",true),
-            new ChatHint("motion","bolt","Настрой анимации",true)
+            new ChatHint("models","pc","Подбери модель для ПК"),
+            new ChatHint("motion","bolt","Настрой анимации")
         };
     }
 
     sealed class HintDeck {
         internal const int Rows=3;
         internal readonly ChatHint[] Visible=new ChatHint[Rows];
-        internal readonly bool Lite;
         readonly Random random;
         readonly List<ChatHint> left=new List<ChatHint>();
         ChatHint[] start;
         int row;
-        internal HintDeck(bool lite,Random source) {
-            Lite=lite;random=source;Refresh();
+        internal HintDeck(Random source) {
+            random=source;Refresh();
         }
         // Finish a bag before repeating an entry. At a refill also exclude
         // every card still visible at the start of this operation.
         ChatHint Draw(ChatHint[] previous) {
-            if(left.Count==0) left.AddRange(ChatHint.Ready.Where(h=>!Lite || !h.Full));
+            if(left.Count==0) left.AddRange(ChatHint.Ready);
             var candidates=left.Where(h=>!previous.Contains(h) && !Visible.Contains(h)).ToArray();
             var choice=candidates[random.Next(candidates.Length)];
             left.Remove(choice);
@@ -81,8 +79,8 @@ namespace Orbit {
 
         void BuildHints() {
             CancelHintFade();
-            if(hintDeck==null || hintDeck.Lite!=Lite)
-                hintDeck=new HintDeck(Lite,checking?new Random(73):new Random());
+            if(hintDeck==null)
+                hintDeck=new HintDeck(checking?new Random(73):new Random());
             tips.Clear();
             otherHints=UI.Symbol(welcome,0,0,36,"reset","Другие подсказки",RefreshHints,UI.Grey);
             for(int i=0;i<HintDeck.Rows;i++) {
@@ -96,7 +94,7 @@ namespace Orbit {
             nextHint=Now+HintSeconds;
         }
         void ShowHints() {
-            bool show=!touring && !actionMode;
+            bool show=AgentReady && !touring && !actionMode;
             UI.Show(otherHints,show);
             foreach(var b in tips) UI.Show(b,show);
         }
@@ -111,7 +109,7 @@ namespace Orbit {
             UI.Name(tips[i],hint.Label);
         }
         bool CanUseHints {
-            get {return IsChat && !historyOpen && !menuShown && !touring && !dialog && !actionMode &&
+            get {return IsChat && AgentReady && !historyOpen && !menuShown && !touring && !dialog && !actionMode &&
                 welcome.Visibility==Visibility.Visible && chatGeneration==null && ai==null && flight==null &&
                 !speech.Busy && downloading==null && !pendingCity && ChatBook.Current.Messages.Count==0 && choices.Count==0;}
         }

@@ -46,7 +46,7 @@ namespace Orbit {
                             if(!Transfer.Valid(path,release.art.size,release.art.sha256,token)) throw new InvalidDataException("Gallery checksum");
                             for(int i=0;i<release.notes.highlights.Length;i++)
                                 using(var input=File.OpenRead(path)) {
-#if EARLY
+#if EARLY || CURRENT
                                     var frames=News.Images(input,i);
                                     if(frames.Length<1)
 #else

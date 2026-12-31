@@ -29,25 +29,8 @@ namespace Orbit {
         bool readingFrame;
         readonly DispatcherTimer shieldTimer=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(115)};
 
-        void ShieldGuide() {
-            if(shield!=null) {
-                var current=shield;
-                Say((current.SourceLost?"Источник изменился. Выбери окно заново. ":current.Paused?"Картинка закрыта. ":current.Output==null?"Предпросмотр включён. ":"Окно для OBS открыто. ")+
-                    "В трансляции выбери «Захват окна» и строгое совпадение заголовка «"+OutputTitle+"». Исходное окно и монитор остаются без защиты.",
-                    SectionButton("Перейти к изображению",Section.Shield),
-                    Pick("Остановить показ",delegate {if(shield==current) StopShield();Say("Захват остановлен.");}));
-                return;
-            }
-            Say("Сначала выбери одно окно. Распознаю текст на этом ПК и закрою найденные строки. Проверь результат и обведи вручную всё, что я пропустил.\n\nВ OBS нужно захватывать только окно «"+OutputTitle+"». Не показывай весь монитор. Ошибки распознавания возможны.",
-                Pick("Попробовать на примере",delegate {
-                    if(checking) return;
-                    OpenCenter(Section.Shield);
-                    if(shield==null) StartShield(new CaptureSource());
-                },true),SectionButton("Выбрать окно для эфира",Section.Shield),
-                ResourceButton("Захват окна в OBS","https://obsproject.com/kb/window-capture-sources"));
-        }
         void StartShield(CaptureSource source) {
-            if(checking || shield!=null || source==null || center==null || !center.IsVisible) return;
+            if(checking || shield!=null || source==null || center==null || !center.IsVisible || center.Current!=Section.Shield) return;
             shield=new Shield {Source=source};
             shield.Emergency=RegisterHotKey(hwnd,102,0x4003,0x48); // Ctrl+Alt+H, only while the shield is active
             shieldTimer.Tick+=CaptureNext;
@@ -147,7 +130,7 @@ namespace Orbit {
                 AdvanceShield(s,error is InvalidDataException?error.Message:"Не удалось проверить изображение. Кадр скрыт.");
             } finally {
                 s.Work=null;token.Dispose();readingFrame=false;
-                s.Next=Now+(s.Frame==null?.8:Lite?.58:source.Demo?.55:.035);
+                s.Next=Now+(s.Frame==null?.8:source.Demo?.55:.035);
             }
         }
     }

@@ -204,7 +204,7 @@ namespace Orbit {
             SyncQuick(false,false,null,"","");prefs.KeepPaused=false;Rebuild();
         }
         void CheckAnswers() {
-            prefs.Brain="mini";prefs.Bottom=false;prefs.Anchor=.5;prefs.Hover=false;
+            prefs.Brain="Qwen3.5-4B";prefs.Bottom=false;prefs.Anchor=.5;prefs.Hover=false;
             NewChat();OpenPanel(Page.Agent);EditCommand();
             Request("Настрой всё под меня");Request("Я учусь");Request("Нет");
             Assert(!prefs.Bottom && !prefs.Hover && choices.Count==0,"Decline suggested settings");
@@ -234,7 +234,7 @@ namespace Orbit {
             Assert(prefs.KeepPaused,"Keep on pause by voice");
             prefs.KeepPaused=false;prefs.CoverStyle=0;
             NewChat();Request("Настрой защиту эфира");Request("Да");
-            Assert(shield==null && choices.Count==3,"Yes never grants a screen capture");
+            Assert(shield==null && !shieldTimer.IsEnabled && choices.Count==0,"Yes never grants a screen capture");
             NewChat();Request("Погода");Request("Указать город");Request("Казань");
             Request("Да");Request("Найти город");Request("Первый вариант");
             Assert(cityQuery==null && !CityReady && choices.Count==2,"City search needs a button");
@@ -250,9 +250,9 @@ namespace Orbit {
             prefs.PlayerDwell=1;prefs.HoverTitle=false;prefs.Bottom=false;prefs.Anchor=.5;prefs.Hover=false;Rebuild();
         }
         void CheckOnboarding() {
-            prefs.Brain="mini";prefs.LearnSkills=true;
+            prefs.Brain="Qwen3.5-4B";
             NewChat();OpenPanel(Page.Agent);EditCommand();
-            Assert(prefs.Scale==0 && prefs.Appearance==0 && !prefs.SaveChats && prefs.LearnSkills,"New defaults");
+            Assert(prefs.Scale==0 && prefs.Appearance==0 && prefs.SaveChats && !prefs.LearnSkills,"New defaults");
             Snapshot("chat");StartTour(false);TourFrame(1.25);
             Assert(touring && tourStep==0 && !shieldTimer.IsEnabled && flight==null,"Tutorial is local");
             Snapshot("welcome");TourFrame(3*StepSeconds+1.2);Snapshot("tour");
@@ -275,11 +275,11 @@ namespace Orbit {
             Assert(pendingCity && !CityReady && weatherFetch==null && cityQuery==null,"No location inference");
             Request("Казань");Assert(!pendingCity && cityQuery==null && choices.Count==2,"City search needs approval");
             NewChat();Request("Настрой защиту эфира");Snapshot("stream-guide");
-            Assert(shield==null && !shieldTimer.IsEnabled,"No capture in response to chat alone");
+            Assert(shield==null && !shieldTimer.IsEnabled && choices.Count==0 && ChatBook.Current.Messages.Last().Text.Contains("разработке"),"No capture in response to chat");
             NewChat();Request("Включи короткий режим музыки");
             Assert(choices.Count==4 && prefs.TrackIntro==1,"Brief title control");
             Choose(choices[0]);Assert(prefs.TrackIntro==0 && prefs.QuickMusic && !prefs.HoverTitle,"Short mode duration");
-            NewChat();Request("Хочу настроить навык");Assert(choices.Count>=1 && prefs.LearnSkills,"Skills require a choice");
+            NewChat();Request("Хочу настроить навык");Assert(choices.Count==0 && !prefs.LearnSkills && ChatBook.Current.Messages.Last().Text.Contains("разработке"),"Skills unavailable");
             phraseBox.Text="Черновик";ClosePanel();OpenPanel(Page.Agent);
             Assert(phraseBox.Text=="Черновик" && ChatBook.Current.Draft==phraseBox.Text,"Draft survives closing");
             ShowHistory(true);Snapshot("history");ShowHistory(false);
@@ -287,9 +287,9 @@ namespace Orbit {
             NewChat();Assert(ChatBook.Current!=old && phraseBox.Text=="" && choices.Count==0,"New chat isolation");
             StartDialogue(old);Assert(phraseBox.Text=="Черновик","Draft belongs to original thread");
             NewChat();Request("В чём смысл жизни?");Snapshot("recommended");
-            Assert(choices.Count>0 && modelDownload==null && chatGeneration==null && ai==null,"No implicit GGUF install");
+            Assert(choices.Count==0 && modelDownload==null && chatGeneration==null && ai==null,"No implicit GGUF install");
             NewChat();ClosePanel();
-            prefs.TrackIntro=1;prefs.LearnSkills=true;
+            prefs.TrackIntro=1;
         }
     }
 }
