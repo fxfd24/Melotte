@@ -180,6 +180,68 @@ export function grounding(predictions,labels) {
   return result
 }
 
+// Diagnostic recall only. Append visual candidates up to the existing action
+// limit. An equally large, deterministic low-discrepancy sequence is a control
+// for the chance of a hit from adding more points. Neither selects an action.
+function radicalInverse(n,b) {
+  let result=0, step=1/b
+  while(n>0) {result+=(n%b)*step;n=Math.floor(n/b);step/=b}
+  return result
+}
+export function candidateSets(sample,observation,diagnostic) {
+  const {options,route,binary}=observation
+  const {regions}=diagnostic
+  assert.ok(binary && binary===diagnostic.binary)
+  for(const list of [options,regions]) {
+    assert.ok(Array.isArray(list) && list.length<=46)
+    for(const pt of list) assert.ok(Array.isArray(pt)&&pt.length===2&&pt.every(z=>Number.isFinite(z)&&z>=0&&z<=1))
+  }
+  assert.equal(route==='blocked',observation.kind==='Protected')
+  if(route==='blocked') assert.ok(!regions.length&&!options.length&&diagnostic.elapsed_ms===null)
+  const [w,h]=sample.image_size
+  const contours=[...options]
+  for(const [x,y] of regions) {
+    if(contours.length===46) break
+    if(contours.every(([u,v])=>Math.hypot(w*(x-u),h*(y-v))>=6)) contours.push([x,y])
+  }
+  const control=[...options]
+  for(let i=1;control.length<contours.length;i++)
+    control.push([radicalInverse(i,2),radicalInverse(i,3)])
+  return {options,control,contours}
+}
+export function coverage(labels,observations,diagnostics) {
+  grounding(observations,labels)
+  complete(diagnostics,labels.map(l=>l.id))
+  const empty=()=>({n:0,options:0,control:0,contours:0})
+  const positive=empty(),icons=empty(),times=[],seen=new Map()
+  let absentWithExtras=0,extraCount=0
+  for(const [i,sample] of labels.entries()) {
+    const row=diagnostics[i], p=observations[i]
+    const sets=candidateSets(sample,p,row)
+    if(p.route!=='blocked') {
+      if(seen.has(sample.image_path)) {
+        assert.equal(row.elapsed_ms,null)
+        assert.deepEqual(row.regions,seen.get(sample.image_path))
+      } else {
+        times.push(ms(row.elapsed_ms))
+        seen.set(sample.image_path,row.regions)
+      }
+    }
+    const extra=sets.contours.length-sets.options.length
+    extraCount+=extra
+    if(sample.box_type==='refusal') {
+      if(extra>0) absentWithExtras++
+      continue
+    }
+    for(const counts of sample.GUI_types?.includes('Icon')?[positive,icons]:[positive]) {
+      counts.n++
+      for(const [key,pts] of Object.entries(sets))
+        counts[key]+=Number(pts.some(point=>groundHit(sample,{point,refusal:false})))
+    }
+  }
+  return {diagnostic:'region-coverage',actions:0,positive,icons,absentWithExtras,extraCount,
+    images:times.length,medianMs:percent(times,.5),p95Ms:percent(times,.95)}
+}
 // Report new misses as well as recoveries. A gain in refusals alone can
 // otherwise hide worse localization of actions that a user could perform.
 export function pairedGrounding(a,b,labels) {
@@ -266,9 +328,11 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   } else if(mode==='inventory'&&first&&!second) {
     const {benchmark,ids}=suiteManifest(JSON.parse(read(first)))
     show({[benchmark]:ids.length,evaluated:false})
+  } else if(mode==='regions'&&first&&second&&third) {
+    show(coverage(JSON.parse(read(first)),lines(second),lines(third)))
   } else if(mode==='grounding'&&first) {
     const labels=JSON.parse(read(first))
     if(third) show(pairedGrounding(lines(second),lines(third),labels))
     else show(second?grounding(lines(second),labels):{osworld_g:groundInventory(labels),evaluated:false})
-  } else throw Error('Expected lab RUN [RUN] | inventory INVENTORY | sky INVENTORY RUN [RUN] | grounding OSWorld-G.json [RUN [RUN]]')
+  } else throw Error('Expected lab RUN [RUN] | inventory INVENTORY | sky INVENTORY RUN [RUN] | grounding OSWorld-G.json [RUN [RUN]] | regions OSWorld-G.json RUN REGIONS')
 }

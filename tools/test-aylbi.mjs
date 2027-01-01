@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
-import {compare,interactive,desktopIds,suiteManifest,local,groundHit,groundInventory,grounding,pairedGrounding} from './aylbi-report.mjs'
+import {compare,interactive,desktopIds,suiteManifest,local,groundHit,groundInventory,grounding,pairedGrounding,
+  candidateSets,coverage} from './aylbi-report.mjs'
 import {targets,tasks} from './aylbi-cases.mjs'
 
 // Test metadata only. Validation family IDs from SkyCUA/tools/dynamic/games.py.
@@ -96,6 +97,22 @@ test('one normalized point, rectangle edges, concave region and an explicit refu
   assert.throws(()=>hit('bbox',rect,[NaN,0]))
   assert.throws(()=>groundInventory([]))
 })
+test('contour diagnostics keep all options, obey the budget and skip protected images',()=>{
+  const sample={image_size:[1000,1000]}
+  const row={binary:'test',route:'local',options:[[.4,.4]]}
+  const d={binary:'test',regions:[[.401,.401],[.6,.6]],elapsed_ms:5}
+  const sets=candidateSets(sample,row,d)
+  assert.deepEqual(sets.contours,[[.4,.4],[.6,.6]])
+  assert.equal(sets.contours.length,sets.control.length)
+  assert.deepEqual(row.options,[[.4,.4]])
+  const full=Array.from({length:46},(_,i)=>[i/50,.5])
+  assert.deepEqual(candidateSets(sample,{...row,options:full},d).contours,full)
+  for(const bad of [{binary:'other'},{regions:[[.4,1.1]]},{regions:[[NaN,.1]]}])
+    assert.throws(()=>candidateSets(sample,row,{...d,...bad}))
+  const blocked={...row,route:'blocked',kind:'Protected',options:[]}
+  assert.throws(()=>candidateSets(sample,blocked,d))
+  assert.deepEqual(candidateSets(sample,blocked,{...d,regions:[],elapsed_ms:null}).contours,[])
+})
 if(process.env.AYLBI_GROUND_MANIFEST) test('pinned OSWorld-G regions, count refusals separately, reject mixed results',()=>{
   const labels=JSON.parse(readFileSync(process.env.AYLBI_GROUND_MANIFEST,'utf8'))
   assert.deepEqual(groundInventory(labels),{count:564,bbox:470,polygon:40,refusal:54})
@@ -109,6 +126,19 @@ if(process.env.AYLBI_GROUND_MANIFEST) test('pinned OSWorld-G regions, count refu
   const index=labels.findIndex(l=>l.box_type==='bbox')
   const {image_size:[w,h],box_coordinates:[x,y,a,b]}=labels[index]
   const point=[(x+a/2)/w,(y+b/2)/h]
+  const images=new Set()
+  const probes=labels.map(l=>{
+    const elapsed_ms=images.has(l.image_path)?null:2
+    images.add(l.image_path)
+    return {binary:'test',id:l.id,regions:l.image_path===labels[index].image_path?[point]:[],elapsed_ms}
+  })
+  const experiment=coverage(labels,diagnostic,probes)
+  assert.equal(experiment.actions,0)
+  assert.equal(experiment.images,251)
+  assert.equal(experiment.positive.options,0)
+  assert.ok(experiment.positive.contours>=1)
+  assert.throws(()=>coverage(labels,diagnostic,probes.slice(1)))
+  assert.throws(()=>coverage(labels,diagnostic,probes.map(p=>({...p,elapsed_ms:1}))))
   diagnostic[index].labels.push(point)
   let detail=grounding(diagnostic,labels)
   assert.equal(detail.local.recognized,1)
