@@ -1,6 +1,6 @@
 param([switch]$Check, [switch]$TestWindow, [switch]$Gallery, [switch]$WindowLab, [Alias("IncludeArchive")][switch]$FullGallery, [string]$ReplayModel,
     [string]$MeasureModel, [string]$ModelRoot, [switch]$Challenge, [switch]$Walk, [switch]$PhoneLab,
-    [switch]$Preview, [switch]$Store)
+    [switch]$Preview, [switch]$Store, [switch]$ActionLab, [switch]$GroundLab)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $framework = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319'
@@ -40,6 +40,13 @@ $refs += @('/win32manifest:build\app.manifest','/resource:models\orbit-mini.bin,
     "/resource:releases\$version.json,Orbit.Notes",'/resource:src\update-public.xml,Orbit.UpdateKey')
 foreach($sky in 0..14) {
     $refs+="/resource:themes\sky-$sky.jpg,Orbit.Sky$sky"
+}
+if ($ActionLab -or $GroundLab) {
+    if ($PSBoundParameters.Count -ne 1) {throw 'Use a single lab target.'}
+    $probe=if ($GroundLab) {'GroundLab'} else {'ActionLab'}
+    & $compiler @refs "/main:Orbit.$probe" "/out:build\$probe.exe" build\Version.g.cs src\*.cs "tools\$probe.cs"
+    if ($LASTEXITCODE) {throw 'Lab compilation failed'}
+    return
 }
 if ($Preview -or $Store) {
     if (($Preview -and $Store) -or $PhoneLab -or $MeasureModel -or $ReplayModel -or $WindowLab -or $TestWindow -or $Gallery -or $FullGallery -or $Challenge -or $Walk) {throw 'Select a single target. Only -Check can be combined.'}
