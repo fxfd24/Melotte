@@ -16,6 +16,8 @@ namespace Orbit {
         public readonly bool Send,Negated,ExplicitEnter,ReadOnly,Refusal;
         public readonly string SearchQuote="";
         public readonly bool FinalTyping;
+        public readonly string FieldLabel="";
+        public readonly bool AfterNavigation;
         public bool ExactDraft {get{return !Negated && Recipient.Length>0 && Payload.Length>0;}}
         static string Quoted(Match match) {
             for(int i=1;i<match.Groups.Count;i++) if(match.Groups[i].Success) return match.Groups[i].Value;
@@ -34,7 +36,10 @@ namespace Orbit {
             Send=send.IsMatch(syntax) && !Negated;
             ExplicitEnter=!Negated && Regex.IsMatch(syntax,@"\b(?:нажми(?:те)?|нажать|press|hit)\s+(?:клавишу\s+)?(?:enter|return|энтер|ввод)\b",RegexOptions.IgnoreCase);
             HasSymbol=symbols.IsMatch(Request);
-            if(!Negated && (Send || compose.IsMatch(syntax)) && (matches.Count>0 || HasSymbol)) {
+            // In "введи в поле города" the word "поле" is not an application
+            // and the word after it is not a message recipient.
+            bool form=!Send && Regex.IsMatch(syntax,@"\bвведи\s+в\s+поле\b",RegexOptions.IgnoreCase);
+            if(!form && !Negated && (Send || compose.IsMatch(syntax)) && (matches.Count>0 || HasSymbol)) {
                 var parts=SplitMessage(Request,matches);
                 if(parts!=null) {
                     Recipient=parts.Recipient;Payload=parts.Payload;Instruction=parts.Instruction;
@@ -54,15 +59,33 @@ namespace Orbit {
                 string lead=Mini.Clean(Request.Substring(0,quote.Index));
                 string tail=Request.Substring(quote.Index+quote.Length).Trim();
                 bool typing=Regex.IsMatch(lead,@"\b(?:введи|вставь|напечатай|набери|type|enter)$");
-                if(typing && Regex.IsMatch(tail,@"^(?:в поле|into (?:the )?field) [\p{L}\d -]{1,72}[.!]?$",RegexOptions.IgnoreCase) &&
+                var destination=Regex.Match(tail,@"^(?:в поле|into (?:the )?field) ([\p{L}\d -]{1,72})[.!]?$",RegexOptions.IgnoreCase);
+                if(typing && destination.Success &&
                     !Regex.IsMatch(tail,@"\b(?:и|затем|далее|нажми|удали|сохрани|and|then|click|save)\b",RegexOptions.IgnoreCase)) {
                     string exact=Quoted(quote);
                     if(exact.Length>0 && exact.Length<=900 && exact.Trim()==exact && !Regex.IsMatch(exact,@"[\p{Cc}\p{Cf}\u2028\u2029]")) {
                         Instruction=syntax.Trim();Payload=exact;FinalTyping=true;
+                        var verb=Regex.Match(lead,@"(?:^| (?:и|затем|then|and) )(?:введи|вставь|напечатай|набери|type|enter)$");
+                        string label=Mini.Clean(destination.Groups[1].Value);
+                        if(verb.Success && SafeName(label) && !Regex.IsMatch(label,@"\b(?:в|in)\b")) {
+                            FieldLabel=label;
+                            AfterNavigation=verb.Index>0;
+                        }
                     }
                     return;
                 }
-                FinalTyping=typing && Regex.IsMatch(tail,@"^[.!?]?$");
+                if(Regex.IsMatch(tail,@"^[.!?]?$")) {
+                    FinalTyping=typing;
+                    // A final quotation can follow a field name. Only a simple
+                    // field request ends the task. Do not consume a later verb.
+                    var field=Regex.Match(lead,@"(?:^| (?:и|затем|then|and) )(?:введи в (?:поле )?|type (?:in|into) (?:the )?field )([\p{L}\d-]+(?: [\p{L}\d-]+){0,3})$");
+                    if(field.Success && SafeName(field.Groups[1].Value) &&
+                        !Regex.IsMatch(field.Groups[1].Value,@"\b(?:и|затем|далее|нажми|сохрани|and|then|click|save)\b")) {
+                        FieldLabel=field.Groups[1].Value;
+                        AfterNavigation=field.Index>0;
+                        FinalTyping=true;
+                    }
+                }
             }
             if(matches.Count==0 || matches.Count>2 || !(send.IsMatch(syntax) || compose.IsMatch(syntax))) return;
             var last=matches[matches.Count-1];
@@ -98,6 +121,16 @@ namespace Orbit {
         }
         public static bool Same(string a,string b) {
             return !String.IsNullOrEmpty(a) && String.Equals(a,b,StringComparison.OrdinalIgnoreCase);
+        }
+        public bool MatchesField(ControlView item) {
+            if(FieldLabel=="" || !item.Edit || item.Search || item.Visual || !SafeName(item.Name)) return false;
+            string label=Mini.Clean(item.Name);
+            if(label.Length==0) return false;
+            if(FieldLabel==label || FieldLabel==label+"а") return true;
+            string stem=label.Substring(0,label.Length-1);
+            return label.EndsWith("ие",StringComparison.Ordinal) && FieldLabel==stem+"я" ||
+                label.EndsWith("а",StringComparison.Ordinal) && (FieldLabel==stem+"ы" || FieldLabel==stem+"и") ||
+                label.EndsWith("я",StringComparison.Ordinal) && FieldLabel==stem+"и";
         }
         public bool AtDestination(Scene scene) {
             if(scene==null || Recipient.Length==0) return false;

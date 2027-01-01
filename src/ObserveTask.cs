@@ -20,6 +20,12 @@ namespace Orbit {
         const string liveLoad=@"^(?:загрузка|загружается|loading|please wait|подождите)(?:…|\.{1,3})?(?:$| [—–-] )";
         DeskAction ObserveTask(IList<string> past,DeskApp[] apps,WindowPermit permit) {
             if(intent.Refusal) return Decision(Operation.Stop,"Оставил всё как есть.");
+            // After OCR, an empty observation is neither evidence of success
+            // nor a reason to guess. A first, unscanned view can still request OCR.
+            if(view!=null && view.Visual && view.Controls.Count==0 && !intent.ReadOnly) {
+                if(Loading(view)) return Decision(Operation.Wait,"Жду загрузки страницы…");
+                return Decision(Operation.Stop,"Не вижу в окне подписей или элементов управления. Остановился. Открой нужный раздел и попробуй снова.");
+            }
             if(intent.ExactDraft || intent.Addressed) return null;
             var playback=permit==null?PlaybackGoal.Read(intent.Request):permit.Playback;
             if(view==null) {
@@ -59,9 +65,26 @@ namespace Orbit {
             if(permit!=null && permit.HasDraft && !intent.Send && !intent.ExplicitEnter &&
                 (intent.FinalTyping && permit.Draft==intent.Payload ||
                  !Regex.IsMatch(Mini.Clean(intent.Instruction),@"\b(затем|потом|далее|нажми|сохрани|и|then|click|save|and)\b"))) {
-                if(permit.CheckedDraft(view)==null)
+                var written=permit.CheckedDraft(view);
+                if(written==null || intent.FieldLabel!="" && !intent.MatchesField(written))
                     return Decision(Operation.Stop,"Не смог сверить введённый текст. Проверь поле в приложении.");
                 return Decision(Operation.Done,"Проверил текст в поле. Enter не нажимал.");
+            }
+            if(intent.FieldLabel!="" && intent.Payload!="" && permit!=null && !permit.HasDraft) {
+                var fields=view.Controls.Where(intent.MatchesField).ToArray();
+                if(fields.Length>1)
+                    return Decision(Operation.Ask,"Вижу несколько полей с таким названием. В какое ввести текст?");
+                if(fields.Length==1) {
+                    var field=fields[0];
+                    if(view.Truncated || view.Visual || !field.Enabled || field.Value!="" ||
+                        String.IsNullOrEmpty(field.Key) || view.Controls.Count(c=>c.Key==field.Key)!=1 ||
+                        intent.AfterNavigation && !permit.Appeared(field))
+                        return Decision(Operation.Ask,"Не могу подтвердить, что нужное поле открыто и пусто. Уточни, куда ввести текст.");
+                    // This is a proposal only. Writing still needs explicit review.
+                    return Decision(Operation.Type,intent.Payload,field);
+                }
+                if(view.Controls.Any(c=>c.Edit && !c.Search))
+                    return Decision(Operation.Ask,"Не вижу поля с таким названием. Как оно подписано?");
             }
             if(intent.Payload!="" && !intent.Send && !intent.ExplicitEnter && !view.Truncated &&
                 !view.Visual && !view.Controls.Any(c=>c.Edit && c.Search)) {
@@ -122,12 +145,18 @@ namespace Orbit {
             // The label in a direct click request must be unique across the
             // entire observation, including controls beyond the prompt budget.
             var named=Regex.Match(intent.Request,@"^\s*(?:нажми|нажать|click|press)\s+(?:на |кнопку )?[«""]?([^«»""\r\n]{1,100}?)[»""]?[.!]?\s*$",RegexOptions.IgnoreCase);
-            if(named.Success && !intent.Negated && TaskText.SafeName(named.Groups[1].Value)) {
+            if(named.Success && !intent.Negated) {
                 string label=named.Groups[1].Value;
-                var matching=view.Controls.Where(c=>c.Enabled && c.Clickable && !c.Edit && !c.Record && !c.Visual &&
+                // Ambiguity also matters for actions which always require review.
+                var matching=view.Controls.Where(c=>c.Enabled && c.Clickable && !c.Edit && !c.Visual &&
                     TaskText.Same(c.Name,label)).ToArray();
                 if(matching.Length>1) return Decision(Operation.Ask,"Вижу несколько элементов «"+label+"». Уточни, какой нужен.");
-                if(matching.Length==1 && !TaskText.SubmitButton(matching[0]) && !past.Contains("Нажать «"+label+"»"))
+                if(matching.Length==0 && !view.Truncated && !view.Visual && !Loading(view) &&
+                    !view.Controls.Any(c=>c.Scroll || c.Visual) &&
+                    (intent.Request.Contains("«"+label+"»") || intent.Request.Contains("\""+label+"\"")))
+                    return Decision(Operation.Ask,"Не вижу кнопки с такой подписью. Как она называется в этом окне?");
+                if(matching.Length==1 && !matching[0].Record && TaskText.SafeName(label) &&
+                    !TaskText.SubmitButton(matching[0]) && !past.Contains("Нажать «"+label+"»"))
                     return Decision(Operation.Click,"",matching[0]);
             }
             if(!intent.Negated && view.Controls.Where(c=>c.Enabled && c.Clickable && !c.Edit &&

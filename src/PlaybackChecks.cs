@@ -241,6 +241,9 @@ namespace Orbit {
         }
         void CheckChangingControls(DeskApp app) {
             CheckNegativeTasks(app);
+            CheckExplicitTargets(app);
+            CheckNavigationEnd(app);
+            CheckLabelOnlyView(app);
             const string goal="Перейди к уведомлениям";
             var permit=new WindowPermit(app,goal,false);
             var page=new Scene {App=app,Title="Настройки"};
@@ -266,6 +269,111 @@ namespace Orbit {
             body.Value+="!";
             Assert(new AgentPlan(write,new[]{typed.Trace},new[]{app},page,writing).Options.Single().Op==Operation.Stop,
                 "A changed field cannot prove the intended text");
+        }
+        void CheckLabelOnlyView(DeskApp app) {
+            const string goal="Открой фильтр";
+            var view=new Scene {App=app,Title="Редактор",Visual=true};
+            var label=TransportControl("ocr1","Настройки");label.Visual=true;
+            view.Controls.Add(label);
+            var permit=new WindowPermit(app,goal,true);
+            var read=new AgentPlan(goal,new string[0],new[]{app},view,permit);
+            Assert(read.Options.Any(a=>a.Op==Operation.Ask) &&
+                read.Options.Single(a=>a.Op==Operation.Click).Review(goal,permit),
+                "OCR evidence stays uncertain and does not authorize an automatic click");
+            Assert(!new WindowPermit(app,goal,false).Bound(view,goal),
+                "A text-only grant cannot accept OCR results");
+            view.Controls.Clear();
+            var empty=new AgentPlan(goal,new string[0],new[]{app},view,permit);
+            Assert(!empty.NeedsModel && empty.Options.Single().Op==Operation.Stop &&
+                !empty.Options.Single().Observed && empty.Options.Single().Argument.Length>0,
+                "Empty OCR cannot propose a click or claim that a task is done");
+            view.Title="Загрузка…";
+            var loading=new AgentPlan(goal,new string[0],new[]{app},view,permit);
+            Assert(!loading.NeedsModel && loading.Options.Single().Op==Operation.Wait,
+                "Give a visibly loading window a chance to finish");
+            view.Title="Редактор";view.Visual=false;
+            Assert(new AgentPlan(goal,new string[0],new[]{app},view,permit).Options.Any(a=>a.Op==Operation.Scan),
+                "An empty accessibility tree can still be scanned with consent");
+        }
+        void CheckExplicitTargets(DeskApp app) {
+            var page=new Scene {App=app,Title="Форма"};
+            const string click="Нажми «Скачать справку»";
+            var first=TransportControl("one","Скачать справку");
+            var second=TransportControl("two","СКАЧАТЬ СПРАВКУ");
+            page.Controls.AddRange(new[]{first,second});
+            Func<string,AgentPlan> plan=s=>new AgentPlan(s,new string[0],new[]{app},page,new WindowPermit(app,s,false));
+            Func<string,bool> asks=s=>{var p=plan(s);return !p.NeedsModel && p.Options.Single().Op==Operation.Ask;};
+            Assert(asks(click),"Ambiguity must not depend on a safe automatic label");
+            page.Controls.Remove(second);
+            Assert(plan(click).NeedsModel,"An exact risky label is not a shortcut");
+            Assert(asks("Click \"Reference\""),"Missing quoted label needs clarification");
+            page.Truncated=true;
+            Assert(plan("Click \"Reference\"").NeedsModel,"Partial view cannot prove absence");
+            page.Truncated=false;
+            var city=new ControlView {Key="town",Kind="edit",Name="Город",Enabled=true,Edit=true,Value=""};
+            var note=new ControlView {Key="memo",Kind="edit",Name="Примечание",Enabled=true,Edit=true,Value="",Focused=true};
+            page.Controls.Clear();page.Controls.AddRange(new[]{note,city});
+            const string write="Введи в поле города «Тверь»";
+            var permit=new WindowPermit(app,write,false);
+            var proposal=new AgentPlan(write,new string[0],new[]{app},page,permit);
+            Assert(!proposal.NeedsModel,"Named field with exact quotation uses a checked proposal");
+            var action=proposal.Options.Single();
+            Assert(action.Op==Operation.Type && action.Item==city && action.Argument=="Тверь" && action.Review(write,permit),
+                "Only propose the named empty field, still require a review");
+            permit.Record(action);
+            city.Value="Тверь";
+            Func<DeskAction> verify=()=>new AgentPlan(write,new[]{action.Trace},new[]{app},page,permit).Options.Single();
+            Assert(verify().Op==Operation.Done && verify().Observed,"Check the same named field, no further edits");
+            city.Value="Тверь!";
+            Assert(verify().Op==Operation.Stop,"Do not repeat or accept modified text");
+            Assert(asks(write),"Leave occupied field intact");
+            city.Value="";note.Name="Город";
+            Assert(asks(write),"Two matching editors require clarification");
+            const string reversed="Введи «Киров» в поле города";
+            Assert(asks(reversed),"Quotation before duplicate field must also ask");
+            note.Name="Область";page.Controls.Remove(city);
+            Assert(asks(reversed),"Never substitute a single unrelated field");
+            page.Controls.Add(city);
+            var exact=plan(reversed);
+            Assert(!exact.NeedsModel && exact.Options.Single().Item==city &&
+                exact.Options.Single().Argument=="Киров","Reversed quotation also binds to the named field");
+            const string create="Создай запись и введи «Киров» в поле города";
+            Assert(asks(create),"A pre-existing field cannot prove the requested page change");
+            page.Truncated=true;
+            Assert(asks(reversed),"A partial observation cannot prove a field is unique");
+            Assert(!new TaskText("Введи в поле города и нажми «Сохранить»").FinalTyping,
+                "A following command is not part of a field name");
+        }
+        void CheckNavigationEnd(DeskApp app) {
+            var home=new Scene{App=app,Title="Home"};
+            var first=TransportControl("prefs","Preferences");home.Controls.Add(first);
+            var menu=new Scene{App=app,Title="Preferences — Nimbus"};
+            var next=TransportControl("sound","Audio");menu.Controls.Add(next);
+            var end=new Scene{App=app,Title="Audio — Nimbus"};
+            end.Controls.Add(TransportControl("back","Home"));
+            const string goal="Открой параметры, затем настройки звука";
+            var permit=new WindowPermit(app,goal,false);
+            permit.Record(new DeskAction{View=home,Op=Operation.Click,Item=first});
+            Assert(!permit.CheckSection(menu),"The first page is not the final destination");
+            permit.Record(new DeskAction{View=menu,Op=Operation.Click,Item=next});
+            var check=new AgentPlan(goal,new string[0],new[]{app},end,permit);
+            Assert(check.NeedsModel && check.Options.Select(a=>a.Op).SequenceEqual(new[]{Operation.Done,Operation.Ask}),
+                "Only assess the translated title, never navigate back while verifying");
+            end.Truncated=true;
+            Assert(!permit.CheckSection(end),"A partial observation cannot prove navigation");
+            var item=TransportControl("result","Большая Медведица");item.DataRow=true;
+            var list=new Scene{App=app,Title="Результаты"};list.Controls.Add(item);
+            var detail=new Scene{App=app,Title=item.Name+" — Nimbus"};
+            Func<string,string> opened=s=>{
+                var p=new WindowPermit(app,s,false);
+                p.Record(new DeskAction{View=list,Item=item,Op=Operation.Click});
+                return p.OpenedDestination(detail);
+            };
+            const string find="Найди «Большая Медведица» и открой запись";
+            Assert(opened(find)==item.Name && opened(find+" и измени её")==null &&
+                opened("Найди «Большая Медведица 2» и открой запись")==null,"Only an exact search destination can finish");
+            detail.Title="Результаты";
+            Assert(opened(find)==null,"A highlighted result is not an open record");
         }
     }
 }

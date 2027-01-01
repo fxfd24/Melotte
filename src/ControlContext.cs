@@ -9,12 +9,13 @@ namespace Orbit {
     sealed partial class WindowPermit {
         HashSet<string> before;
         string lastClick,lastPage,lastSearchKey,lastQuery,lastLabel;
-        bool lastRow;
+        bool lastRow,fromOpenedPage;
         static string Identity(ControlView c) {
             return String.Join("\n",c.Key,c.Kind,c.Name,c.Enabled.ToString(),c.Selected.ToString());
         }
         void RememberControls(DeskAction step) {
             if(step.View==null) return;
+            fromOpenedPage=step.Op==Operation.Click && !lastRow && OpenedTitle(step.View)!=null;
             before=new HashSet<string>(step.View.Controls.Select(Identity),StringComparer.Ordinal);
             lastClick=step.Op==Operation.Click?Identity(step.Item):null;
             lastLabel=lastClick==null?null:step.Item.Name;
@@ -42,9 +43,18 @@ namespace Orbit {
         // A section in another language may match the goal semantically.
         // Judge the title without giving the model the new toolbar to press.
         internal bool CheckSection(Scene page) {
-            return !lastRow && OpenedTitle(page)!=null &&
-                Regex.IsMatch(Mini.Clean(Text.Instruction),
-                    @"^(?:(?:в|in) [\p{L}\d]+ )?(?:открой (?:раздел|вкладку|страницу)|open (?:the )?(?:section|tab|page)) [\p{L}\d]+$");
+            if(lastRow || OpenedTitle(page)==null) return false;
+            string goal=Mini.Clean(Text.Instruction);
+            if(Regex.IsMatch(goal,
+                @"^(?:(?:в|in) [\p{L}\d]+ )?(?:открой (?:раздел|вкладку|страницу)|open (?:the )?(?:section|tab|page)) [\p{L}\d]+$"))
+                return true;
+            // After two observed page changes, verify the destination of a
+            // two-part navigation request before proposing further actions.
+            if(!fromOpenedPage) return false;
+            var parts=Regex.Split(goal,@" (?:затем|далее|then) ");
+            return parts.Length==2 && Regex.IsMatch(parts[0],@"^(?:(?:в|in) [\p{L}\d]+ )?(?:открой|open) ") &&
+                TaskText.SafeName(parts[1]) &&
+                !Regex.IsMatch(goal,@"\b(?:и|and|нажми|введи|поменяй|включи|выключи|сохрани|click|type|change|save|enable|disable)\b");
         }
         // Only navigation can finish on a changed title. The observation
         // proves which screen opened, never that a separate edit succeeded.
@@ -53,6 +63,12 @@ namespace Orbit {
             if(first==null) return null;
             string goal=Mini.Clean(Text.Instruction);
             if(!Regex.IsMatch(goal,@"\b(открой|перейди|зайди|open|go to)\b")) return null;
+            // A named search result must match the entire requested name.
+            // A shared prefix, highlighted row or changed but unrelated title is insufficient.
+            if(lastRow && Text.Named(lastLabel) && Regex.IsMatch(goal,
+                @"^(?:найди|find) "+Regex.Escape(Mini.Clean(lastLabel))+
+                @" (?:и|затем|and|then) (?:открой (?:запись|результат|объект|элемент)|open (?:it|the result|the item))$"))
+                return first;
             var parts=Regex.Split(goal,@"\s+(?:затем|далее|и|then|and)\s+");
             string final=" "+parts.Last();
             bool navigation=Regex.IsMatch(final,@"\b(?:открой|перейди|зайди|раздел|вкладку|open|go to)\b");
