@@ -25,13 +25,14 @@ HANDOFF = ("CONCEPT.md", "AGENTS.md", "CLAUDE.md", *GUIDES, "BRAND.md", DESIGN_S
            "docs/review-one-island.md", "docs/windows/player-live.png", "docs/windows/sound-header.png",
            "docs/windows/pref-home.png", "docs/windows/model-welcome.png", "docs/windows/pref-chat.png",
            "RELEASING.md", "THIRD_PARTY.md", "models/README.md", "models/catalog.json", "docs/aylbi-windows-25.md",
+           "docs/aylbi-now.md", "docs/aylbi-next.md", "docs/aylbi-evaluation.md",
            "models/runtimes.json", "site/team.json", "site/AGENTS.md", "site/CLAUDE.md",
            "site/presets/AGENTS.md", "site/presets/CLAUDE.md", "site/presets/README.md",
            "site/presets/registry.json")
 LINK = re.compile(r'\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"')
 REFERENCE = re.compile(
     r"`(?:(?:python -X utf8|node --check) )?(?:\.\\)?"
-    r"((?:[\w.-]+[/\\])+[\w.-]+\.(?:cs|ps1|py|js|css|md|xml)|build\.ps1|RELEASING\.md)(?=[` ])"
+    r"((?:[\w.-]+[/\\])+[\w.-]+\.(?:cs|ps1|py|js|mjs|css|md|xml)|build\.ps1|RELEASING\.md)(?=[` ])"
 )
 
 
