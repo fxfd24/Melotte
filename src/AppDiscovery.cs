@@ -103,7 +103,7 @@ namespace Orbit {
             var intent=new TaskText(goal);
             bool foreground=playback!=null && playback.UseForeground || PictureRequest.UseFront(intent);
             // Deictic requests must not be sent to a different application.
-            if(intent.Fields!=null || foreground && !PictureRequest.NamedHost(intent)) {
+            if(intent.Fields!=null || intent.RequestedTab!="" || foreground && !PictureRequest.NamedHost(intent)) {
                 var focus=Inspect(current,true);
                 return focus!=null && Usable(focus.App) && !Cloaked(current)?
                     new[]{Bound(focus,current)}:new DeskApp[0];

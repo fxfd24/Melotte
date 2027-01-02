@@ -114,6 +114,26 @@ media.onpause=()=>{ctl.textContent='Play';statusLine.textContent='Paused '+press
                 throw new Exception("Foreground follow-up must request a fresh grant for this window");
             Console.WriteLine("Browser: accessible controls before navigation {0}, truncated {1}",page.Controls.Count,page.Truncated);
             if(page.Truncated || !page.Controls.Any(c=>c.Name=="Раздел 144")) throw new Exception("End of the long page unavailable");
+            string origin=(page.Title.StartsWith("Маяк")?"Маяк ":"Север ")+tag;
+            foreach(var title in new[]{destination,origin}) {
+                string goal="Открой вкладку «"+title+"»";
+                var options=DesktopActions.Discover(goal,app.Window,token);
+                var proposal=new AgentPlan(goal,new string[0],options,null).Options.Single();
+                if(proposal.App==null || proposal.App.Window!=app.Window || !proposal.Review(goal) || proposal.OpensOnly(goal))
+                    throw new Exception("Tab proposal must target the granted process");
+                var tabs=new WindowPermit(app,goal,false);
+                page=Until(app,token,s=>s.Controls.Any(c=>c.Tab && c.Name==title && !c.Selected));
+                var change=Decide(page,tabs,new List<string>());
+                if(change.Op!=Operation.Click || !change.Item.Tab || change.Review(goal,tabs))
+                    throw new Exception("Expected a single granted TabItem");
+                DesktopActions.Act(change,false,goal,token,tabs);
+                tabs.Record(change);
+                page=Until(app,token,s=>s.Title.StartsWith(title) && s.Controls.Any(c=>c.Tab && c.Selected && c.Name==title)
+                    && s.Controls.Any(c=>c.Name=="Раздел 144"));
+                var check=Decide(page,tabs,new List<string>{change.Trace});
+                if(check.Op!=Operation.Done || !check.Observed) throw new Exception("Named tab was not verified");
+            }
+            Console.WriteLine("OK: exact tab in both directions, one grant per task, no capture or repeat");
             const string task="Открой Радио и включи музыку";
             var grant=new WindowPermit(app,task,false);
             var trail=new List<string>();

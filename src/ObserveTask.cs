@@ -20,6 +20,7 @@ namespace Orbit {
         const string liveLoad=@"^(?:загрузка|загружается|loading|please wait|подождите)(?:…|\.{1,3})?(?:$| [—–-] )";
         DeskAction ObserveTask(IList<string> past,DeskApp[] apps,WindowPermit permit) {
             if(intent.Refusal) return Decision(Operation.Stop,"Оставил всё как есть.");
+            if(intent.RequestedTab!="") return SelectNamedTab(apps,permit);
             if(intent.Fields!=null) {
                 if(intent.Fields.Length==0 || intent.Negated || intent.Send || intent.ExplicitEnter || intent.ReadOnly)
                     return Decision(Operation.Stop,"Укажи от двух до четырёх полей и точные значения в кавычках. Отправлять форму не буду.");

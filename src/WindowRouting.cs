@@ -31,6 +31,7 @@ namespace Orbit {
                 Regex.IsMatch(Request,@"^\s*[«“""„]|[\r\n]")) return false;
             if(Addressed) return ExactDraft && ApplicationHint.Length!=0;
             if(Fields!=null) return Fields.Length>0;
+            if(RequestedTab!="") return true;
             if(Request.Contains("?")) return false;
             if(PlaybackGoal.Read(Request)!=null)
                 return PlaybackGoal.WindowRequest(Request) || !mediaSession;

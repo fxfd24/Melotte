@@ -1,4 +1,5 @@
-// Read-only exercise for local Windows. No activation, capture, input or model.
+// Read-only exercise for local Windows. No activation, input or model.
+// --panels renders the fixture's own forms only. No desktop readback.
 // Only handles owned by our child PID are inspected. Keep the interactive
 // WindowLab (and all real clicks) on the isolated Windows runner.
 using System;
@@ -122,6 +123,7 @@ namespace Orbit {
                 scan().Length==0,"closed window rejected");
         }
         [STAThread] public static int Main(string[] args) {
+            if(args.Length==1 && args[0]=="--panels") return NativePanels.Render();
             if(args.Length==1 && args[0]=="--fixtures") {Fixtures();return 0;}
             if(args.Length!=0) return 2;
             try {

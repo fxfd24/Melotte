@@ -66,7 +66,9 @@ namespace Orbit {
         internal Spot Reviewed {get;private set;}
         byte[] png;
         internal int Length {get{return png==null?0:png.Length;}}
-        internal WindowPicture(Bitmap pixels,int x,int y,Scene view,WindowPermit permission,string request,CancellationToken cancel,bool quick=true) {
+        internal const int RasterLimit=2048;
+        internal WindowPicture(Bitmap pixels,int x,int y,Scene view,WindowPermit permission,string request,CancellationToken cancel,
+            bool quick=true,int rasterLimit=RasterLimit) {
             permit=permission;goal=request;View=view;title=view.Title;viewBounds=view.Bounds;
             cancel.ThrowIfCancellationRequested();
             Validate(VisionModel.Key);
@@ -75,7 +77,8 @@ namespace Orbit {
             Bounds=new Rect(x,y,w,h);
             var region=quick?ColorRegions.Read(request):null;
             if(region!=null) Shape=region.Find(pixels,cancel);
-            double scale=Math.Min(1,Math.Sqrt(2048d*1024/(w*h)));
+            if(rasterLimit<768 || rasterLimit>2048) throw new ArgumentOutOfRangeException("rasterLimit");
+            double scale=Math.Min(1,Math.Sqrt(rasterLimit*1024d/(w*h)));
             // PrintWindow may deliver zero alpha for fully opaque RGB pixels.
             // Re-encode just the visible raster, discarding hidden metadata.
             var raw=pixels.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);

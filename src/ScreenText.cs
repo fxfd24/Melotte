@@ -39,6 +39,14 @@ namespace Orbit {
                 }
             }
         }
+        // A successful PrintWindow can still yield a solid black or white
+        // surface. Ignore alpha, which is not reliable for a GDI window.
+        internal static bool HasPictureContent(byte[] bgra) {
+            if(bgra==null || bgra.Length<8 || bgra.Length%4!=0) return false;
+            for(int i=4;i<bgra.Length;i+=4)
+                if(bgra[i]!=bgra[0] || bgra[i+1]!=bgra[1] || bgra[i+2]!=bgra[2]) return true;
+            return false;
+        }
         internal static void ReadLabels(Bitmap image,int x,int y,Scene scene,CancellationToken cancel) {
             string unavailable="Нужен установленный в Windows язык распознавания текста.";
             OcrEngine engine;
@@ -55,6 +63,8 @@ namespace Orbit {
                     byte[] pixels=new byte[w*h*4];
                     try {
                         Marshal.Copy(data.Scan0,pixels,0,pixels.Length);
+                        if(!HasPictureContent(pixels))
+                            throw new InvalidDataException("Окно вернуло пустой снимок. Разверни его и попробуй снова.");
                         using(var writer=new DataWriter()) {
                             writer.WriteBytes(pixels);
                             bitmap.CopyFromBuffer(writer.DetachBuffer());

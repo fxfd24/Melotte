@@ -8,6 +8,7 @@ namespace Orbit {
     partial class Island {
         void CheckMessageRequests() {
             CheckWindowRouting();
+            CheckNamedTab();
             const string heart="\u2764\ufe0f";
             foreach(var text in new[]{
                 "Отправь "+heart+" в чат с Нико в иеридиане",
@@ -61,6 +62,44 @@ namespace Orbit {
             var submit=plan().Options.Single(c=>c.Op==Operation.Enter);
             string review=ApprovalBody(submit,goal,"","",permit);
             Assert(submit.Review(goal,permit) && review.Contains("Нико") && review.Contains(heart),"Review the exact recipient and message");
+        }
+        void CheckNamedTab() {
+            const string goal="Открой вкладку «Архив»";
+            foreach(var text in new[]{goal,"Переключись на вкладку Архив","Switch to tab \"Архив\"","Выбери вкладку «Архив»."})
+                Assert(new TaskText(text).RequestedTab=="Архив" && new TaskText(text).DirectDesktop(false),
+                    "One named tab is an explicit task");
+            foreach(var text in new[]{"Удали вкладку Архив","Переключись на Архив","Открой вкладку «Архив» и нажми Enter",
+                "Открой вкладку Архив или Адреса","Открой вкладку «Пароль»","Открой вкладку Архив?","Открой вкладку «Pay»",
+                "Открой вкладку «Папка» вместо «Работа»","Switch to tab Archive then send","Покажи вкладку Архив"})
+                Assert(new TaskText(text).RequestedTab=="","No tab permission for a different action");
+            var app=new DeskApp {Name="Journal",Window=new IntPtr(81),Pid=42,Started=1000,Current=true};
+            var apps=new[]{new DeskApp {Name="Архив",Window=new IntPtr(42),Pid=70,Started=1234},app};
+            var access=new AgentPlan(goal,new string[0],apps,null).Options.Single();
+            Assert(access.App==app && access.Review(goal) && !access.OpensOnly(goal),"Use the previous window, not a homonymous app");
+            var permit=new WindowPermit(app,goal,false);
+            var page=new Scene {App=app,Title="Заметки",Bounds=new Rect(0,0,500,310)};
+            var item=new ControlView {Key="1",Kind="Tab",ParentKey="Tabs",Name="Архив",Tab=true,Clickable=true,
+                Selectable=true,Enabled=true,Box=new Rect(5,5,100,34)};
+            page.Controls.Add(item);
+            Func<DeskAction> next=()=>new AgentPlan(goal,new string[0],apps,page,permit).Options.Single();
+            var action=next();
+            Assert(action.Op==Operation.Click && action.Item==item && !action.Review(goal,permit) &&
+                action.Review(goal,new WindowPermit(app,goal,false,false)) && action.Review("Другая задача",permit),
+                "Tab selection only for the granted task");
+            item.Tab=false;
+            Assert(next().Op==Operation.Stop && action.Review(goal,permit),"An ordinary button cannot stand in for a tab");
+            item.Tab=true;page.Truncated=true;
+            Assert(next().Op==Operation.Stop,"Require a complete view");
+            page.Truncated=false;
+            page.Controls.Add(new ControlView {Name=item.Name,Tab=true});
+            Assert(next().Op==Operation.Stop,"Reject duplicate titles");
+            page.Controls.RemoveAt(1);
+            permit.CheckStep(action,goal);permit.Record(action);
+            Assert(next().Op==Operation.Stop && action.Review(goal,permit),"Never select again after an unverified transition");
+            item.Selected=true;
+            Assert(next().Op==Operation.Done && next().Observed,"Verify the exact selected tab");
+            item.ParentKey="OtherTabs";
+            Assert(next().Op==Operation.Stop,"A different tab strip cannot satisfy the task");
         }
         void CheckWindowRouting() {
             CheckFieldGroup();

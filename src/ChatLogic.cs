@@ -109,7 +109,7 @@ namespace Orbit {
             if(input.Length==0) {AssistantStatus("Напиши сообщение или нажми микрофон.");phraseBox.Focus();return;}
             if(actionMode) {Plan(input,true);return;}
             var task=new TaskText(input);
-            if(PictureRequest.FromChat(task)) {Plan(input,true);return;}
+            if(task.RequestedTab!="" || PictureRequest.FromChat(task)) {Plan(input,true);return;}
             bool direct=task.DirectDesktop(media.Available);
             // A quoted payload is data, even when it names a tour, a skill or a timer.
             if(input.Length<=900 && (task.Addressed || PlaybackGoal.WindowRequest(input) ||

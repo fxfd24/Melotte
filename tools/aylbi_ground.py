@@ -18,12 +18,19 @@ def main():
     mode.add_argument("--reference", action="store_true", help="Use a separately built 2.7.0 reference probe")
     mode.add_argument("--vision", action="store_true", help="Send public frames to the local Qwen vision probe")
     mode.add_argument("--hint", type=Path, help="Replay a completed vision trace through the pointer refinement only")
+    mode.add_argument("--raster", type=int, choices=[768, 1024, 1536, 2048],
+                      help="Measure the same guide with a different pixel budget in Ki-pixels")
+    parser.add_argument("--sample", action="store_true", help="Run every fifth case for a paired development comparison")
     variants = {"first": 1, "cautious": 2, "direct": 3, "functional": 4, "visible": 5, "match": 6,
                 "purpose": 7, "grounded": 8, "exact": 9}
     for label, version in variants.items():
         mode.add_argument("--" + label, action="store_true", help=f"Reproduce vision development protocol {version}")
     args = parser.parse_args()
     experiment = [flag for flag in variants if getattr(args, flag)]
+    if args.raster:
+        experiment = [f"raster-{args.raster}"]
+    if args.sample and not args.raster:
+        parser.error("--sample requires --raster")
     if args.hint:
         experiment = ["hint"]
     args.vision = args.vision or bool(experiment)
@@ -39,6 +46,8 @@ def main():
         parser.error(f"Build {probe.name} first.")
     binary = hashlib.sha256(probe.read_bytes()).hexdigest()
     labels = verify()
+    if args.sample:
+        labels = labels[::5]
     if args.hint:
         trace = list(map(json.loads, args.hint.read_bytes().splitlines()))
         if len(trace) != len(labels) or not all(p["dataset"] == REVISION and p["id"] == row["id"] and
@@ -55,7 +64,9 @@ def main():
                 return json.loads(value)
 
             config = {} if args.hint else read()
-            variant = variants[experiment[0]] if experiment and not args.hint else 8
+            variant = variants[experiment[0]] if experiment and not args.hint and not args.raster else 8
+            if args.raster and config.get("raster") != args.raster:
+                raise RuntimeError("Unexpected vision raster budget")
             expected = f"aylbi-picture-v{variant}" if args.vision else None
             if not args.hint and config.get("protocol") != expected:
                 raise RuntimeError("Unexpected probe protocol")

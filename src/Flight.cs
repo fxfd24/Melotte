@@ -224,6 +224,8 @@ namespace Orbit {
                 return "Только открою приложение. Содержимое окна читать не буду.";
             if(action.Op==Operation.Open && new TaskText(goal).Fields!=null)
                 return "Проверю поля без снимка. Перед вводом покажу весь список.";
+            if(action.Op==Operation.Open && new TaskText(goal).RequestedTab!="")
+                return "Проверю открытые вкладки и выберу указанную без снимка. Новую открывать не буду.";
             if(action.FromPicture)
                 return "Проверь название. Айлби нажмёт эту кнопку один раз и остановится.";
             if(permit!=null && permit.ConfirmField(action))

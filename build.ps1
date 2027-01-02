@@ -49,7 +49,9 @@ foreach($sky in 0..14) {
 if ($ActionLab -or $GroundLab -or $VisionLab -or $WindowProbe) {
     if ($PSBoundParameters.Count -ne 1) {throw 'Use a single lab target.'}
     $probe=if ($WindowProbe) {'WindowProbe'} elseif ($VisionLab) {'VisionLab'} elseif ($GroundLab) {'GroundLab'} else {'ActionLab'}
-    & $compiler @refs /define:ATLEYRA_LAB "/main:Orbit.$probe" "/out:build\$probe.exe" build\Version.g.cs src\*.cs tools\LabPaths.cs "tools\$probe.cs"
+    $probeSources=@("tools\$probe.cs")
+    if ($WindowProbe) {$probeSources+='tools\NativePanels.cs'}
+    & $compiler @refs /define:ATLEYRA_LAB "/main:Orbit.$probe" "/out:build\$probe.exe" build\Version.g.cs src\*.cs tools\LabPaths.cs @probeSources
     if ($LASTEXITCODE) {throw 'Lab compilation failed'}
     return
 }

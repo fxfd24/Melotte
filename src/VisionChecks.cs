@@ -11,6 +11,10 @@ namespace Orbit {
     partial class Island {
         void CheckPictureGrant() {
             CheckRegionFinder();
+            Assert(!DesktopActions.HasPictureContent(new byte[64]) &&
+                !DesktopActions.HasPictureContent(new byte[]{255,255,255,0,255,255,255,255}) &&
+                DesktopActions.HasPictureContent(new byte[]{22,22,22,0,22,22,120,0}),
+                "A uniform capture with unreliable alpha must not reach the model");
             var locator=LocalBrain.ActionLocator;
             Assert(locator.Parse("NO").Missing && locator.Parse("YES [400, 50]").X==.4 &&
                 locator.Parse("YES []")==null && locator.Parse("NO [42,56]")==null &&

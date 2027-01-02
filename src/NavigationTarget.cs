@@ -3,6 +3,68 @@ using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace Orbit {
+    sealed partial class TaskText {
+        internal readonly string RequestedTab="";
+        static readonly Regex tabAction=new Regex(
+            @"^\s*(?:(?:айлби|aylbi)[, ]+)?(?:(?:пожалуйста|please)[, ]+)?(?:(?:открой|выбери|переключись на|перейди на) вкладку|(?:select|open|switch to) (?:the )?tab)\s+",
+            RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        string ParseTab(string request,MatchCollection literals) {
+            if(request.Length>140 || ReadOnly || Negated || Send || ExplicitEnter || Refusal ||
+                literals.Count>1 || Regex.IsMatch(request,@"[\p{Cc}\p{Cf}]")) return "";
+            var start=tabAction.Match(request);
+            if(!start.Success) return "";
+            string name=request.Substring(start.Length).Trim();
+            if(literals.Count==1) {
+                var match=literals[0];
+                if(match.Index!=start.Length || !Regex.IsMatch(request.Substring(match.Index+match.Length),@"^\s*[.!]?\s*$"))
+                    return "";
+                name=Quoted(match);
+            } else if(Regex.IsMatch(name,@"\b(?:в|на|и|затем|далее|the|of|in|and|then)\b",RegexOptions.IgnoreCase)) return "";
+            return SafeName(name) && !DesktopActions.PrivateLabel(name)?name:"";
+        }
+    }
+
+    sealed partial class WindowPermit {
+        string switchedKey,switchedParent;
+        internal void RememberTab(ControlView item) {
+            switchedKey=item.Key;
+            switchedParent=item.ParentKey;
+        }
+        // Only a native TabItem with SelectionItemPattern. Never invoke a web
+        // link or synthesize a click on a title that merely looks like a tab.
+        internal ControlView TargetTab(Scene page) {
+            if(Text.RequestedTab=="" || !Bound(page,Text.Request) || page.Truncated || page.Visual) return null;
+            var matches=page.Controls.Where(c=>c.Tab && TaskText.Same(c.Name,Text.RequestedTab)).Take(2).ToArray();
+            if(matches.Length!=1) return null;
+            var item=matches[0];
+            if(!item.Enabled || !item.Clickable || !item.Selectable || item.InvokableButton || item.Activates ||
+                item.Visual || item.Record || item.Edit || item.Box.IsEmpty || item.Box.Width<=0 || item.Box.Height<=0 ||
+                !page.Bounds.Contains(item.Box) || String.IsNullOrEmpty(item.Key) || String.IsNullOrEmpty(item.ParentKey)) return null;
+            if(Switched && (switchedKey!=item.Key || switchedParent!=item.ParentKey)) return null;
+            return item;
+        }
+        bool CanSelectRequestedTab(DeskAction step,string goal) {
+            return !Switched && step.Op==Operation.Click && !step.FromPicture && Bound(step.View,goal) &&
+                step.Item!=null && !step.Item.Selected && step.Item==TargetTab(step.View);
+        }
+        internal bool Switched {get{return switchedKey!=null;}}
+    }
+
+    sealed partial class AgentPlan {
+        DeskAction SelectNamedTab(DeskApp[] apps,WindowPermit permit) {
+            if(view==null) {
+                var active=apps.Where(a=>a.Current && a.Window!=IntPtr.Zero).ToArray();
+                return active.Length==1?Decision(Operation.Open,"",null,active[0]):
+                    Decision(Operation.Ask,"В каком окне выбрать вкладку?");
+            }
+            var tab=permit==null?null:permit.TargetTab(view);
+            if(tab==null) return Decision(Operation.Stop,"Не вижу одной доступной вкладки с таким названием.");
+            if(tab.Selected) return Decision(Operation.Done,"Выбрана вкладка «"+tab.Name+"».");
+            return permit.Switched?Decision(Operation.Stop,"Не смог подтвердить переключение. Повторять не буду."):
+                Decision(Operation.Click,"",tab);
+        }
+    }
+
     // When the user specifies both a section and a destination, the last noun
     // need not be the destination. Never classify edits or submissions as a trip.
     sealed class NavigationTarget {

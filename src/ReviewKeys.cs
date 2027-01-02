@@ -14,7 +14,8 @@ namespace Orbit {
             get {
                 if(flight==null || !flight.Opening) return false;
                 var task=new TaskText(flight.ProposalGoal);
-                return task.Fields==null && (flight.Proposal==null || !flight.Proposal.OpensOnly(flight.ProposalGoal));
+                return task.Fields==null && task.RequestedTab=="" &&
+                    (flight.Proposal==null || !flight.Proposal.OpensOnly(flight.ProposalGoal));
             }
         }
 

@@ -37,6 +37,8 @@ namespace Orbit {
             ExplicitEnter=!Negated && Regex.IsMatch(syntax,@"\b(?:нажми(?:те)?|нажать|press|hit)\s+(?:клавишу\s+)?(?:enter|return|энтер|ввод)\b",RegexOptions.IgnoreCase);
             Fields=ParseFields(Request,matches);
             if(Fields!=null) {Instruction=syntax.Trim();return;}
+            RequestedTab=ParseTab(Request,matches);
+            if(RequestedTab!="") return;
             HasSymbol=symbols.IsMatch(Request);
             // In "введи в поле города" the word "поле" is not an application
             // and the word after it is not a message recipient.
@@ -192,7 +194,7 @@ namespace Orbit {
         public WindowPermit(DeskApp approved,string goal,bool vision,bool allowAutomatic=true,bool picture=false) {
             app=approved;handle=approved.Window;pid=approved.Pid;started=approved.Started;
             Picture=picture;Vision=vision || picture;Text=new TaskText(goal);automatic=allowAutomatic;
-            Playback=Text.Negated?null:PlaybackGoal.Read(goal);
+            Playback=Text.Negated || Text.RequestedTab!=""?null:PlaybackGoal.Read(goal);
             Navigation=NavigationTarget.Parse(Text);
         }
         public void AllowVision() {Vision=true;}
@@ -211,6 +213,7 @@ namespace Orbit {
         }
         public bool Allows(DeskAction step,string goal) {
             var scene=step.View;var item=step.Item;
+            if(Text.RequestedTab!="") return automatic && CanSelectRequestedTab(step,goal);
             if(Text.Fields!=null) return automatic && filled>0 && Bound(scene,goal) && NextInForm(step);
             if(!automatic || Text.Refusal || Text.ReadOnly || Submitted || HasDraft || !Bound(scene,goal) || item==null || item.Visual || !item.Enabled ||
                 !scene.Controls.Contains(item) || Text.Negated) return false;
@@ -228,6 +231,7 @@ namespace Orbit {
             return TaskText.Composer(item) && item==EmptyComposer(scene) && step.Argument==Text.Payload;
         }
         public void Record(DeskAction step) {
+            if(Text.RequestedTab!="" && step.Op==Operation.Click) RememberTab(step.Item);
             if(Text.Fields!=null) RecordField(step);
             RememberControls(step);
             if(Playback!=null && step.Op==Operation.Click && Playback.Desired(step.Item)) Pressed=step.Item;
@@ -267,6 +271,8 @@ namespace Orbit {
             if(step==null || step.Item==null || !Bound(step.View,goal) || Submitted ||
                 !step.Item.Enabled || !step.View.Controls.Contains(step.Item))
                 throw new InvalidDataException("Изменились задача или окно. Начни заново.");
+            if(Text.RequestedTab!="" && !CanSelectRequestedTab(step,goal))
+                throw new InvalidDataException("Не удалось подтвердить вкладку. Остановился.");
             if(Text.Refusal || Text.ReadOnly && (step.Op==Operation.Type || step.Op==Operation.Enter || step.Op==Operation.Click))
                 throw new InvalidDataException("Оставил окно без изменений.");
             if(Text.Fields!=null && !NextInForm(step))
