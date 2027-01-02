@@ -47,7 +47,10 @@ namespace Orbit {
         IntPtr HandleMessage(IntPtr handle,int msg,IntPtr wp,IntPtr lp,ref bool handled) {
             // WM_POWERBROADCAST / PBT_APMRESUMESUSPEND. Ignore unattended wakes.
             if(msg==0x218 && wp.ToInt64()==7 && started && !checking) QueueReturn(Now);
-            if (msg==0x06 && (wp.ToInt64()&65535)!=0 && lp!=IntPtr.Zero && lp!=hwnd) previousApp=lp;
+            // WM_MOUSEACTIVATE arrives before WPF takes focus. WM_ACTIVATE
+            // may have no previous handle when the windows use different queues.
+            if(msg==0x21) RememberBeforeFocus(GetForegroundWindow());
+            if(msg==0x06 && (wp.ToInt64()&65535)!=0) RememberBeforeFocus(lp);
             if(msg==0x312 && wp.ToInt32()>=110 && wp.ToInt32()<110+ShortcutPages.Length) {
                 handled=true;ShowToolKey(wp.ToInt32()-110);
             } else if(msg==0x312 && wp.ToInt32()==102 && shield!=null) {

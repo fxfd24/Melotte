@@ -15,6 +15,7 @@ namespace Orbit {
         }
         void RememberControls(DeskAction step) {
             if(step.View==null) return;
+            RecordSection(step);
             fromOpenedPage=step.Op==Operation.Click && !lastRow && OpenedTitle(step.View)!=null;
             before=new HashSet<string>(step.View.Controls.Select(Identity),StringComparer.Ordinal);
             lastClick=step.Op==Operation.Click?Identity(step.Item):null;
@@ -44,6 +45,7 @@ namespace Orbit {
         // Judge the title without giving the model the new toolbar to press.
         internal bool CheckSection(Scene page) {
             if(lastRow || OpenedTitle(page)==null) return false;
+            if(Navigation!=null) return EndOfPath;
             string goal=Mini.Clean(Text.Instruction);
             if(Regex.IsMatch(goal,
                 @"^(?:(?:в|in) [\p{L}\d]+ )?(?:открой (?:раздел|вкладку|страницу)|open (?:the )?(?:section|tab|page)) [\p{L}\d]+$"))
@@ -61,6 +63,8 @@ namespace Orbit {
         internal string OpenedDestination(Scene page) {
             var first=OpenedTitle(page);
             if(first==null) return null;
+            if(Navigation!=null)
+                return !lastRow && EndOfPath && Mini.Clean(first)==Navigation.Destination?first:null;
             string goal=Mini.Clean(Text.Instruction);
             if(!Regex.IsMatch(goal,@"\b(открой|перейди|зайди|open|go to)\b")) return null;
             // A named search result must match the entire requested name.

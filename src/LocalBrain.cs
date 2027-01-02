@@ -57,7 +57,7 @@ namespace Orbit {
             try {socket.Start();return ((IPEndPoint)socket.LocalEndpoint).Port;}
             finally {socket.Stop();}
         }
-        void Launch(Model model,bool gpu,CancellationToken cancel) {
+        void Launch(Model model,bool gpu,CancellationToken cancel,string projector=null) {
             cancel.ThrowIfCancellationRequested();
             if(!gpu) Hardware.CheckCPU(model);
             token=Secret();
@@ -66,9 +66,10 @@ namespace Orbit {
             var config=new ProcessStartInfo {
                 FileName=Path.Combine(folder,"llama-server.exe"),WorkingDirectory=folder,
                 UseShellExecute=false,CreateNoWindow=true,
-                Arguments="--model \""+store.Local(model,model.files[0])+"\" --alias aylbi --host 127.0.0.1 --port "+port+
+                Arguments="--model \""+weights[0].Name+"\" --alias aylbi --host 127.0.0.1 --port "+port+
                     " --ctx-size 4096 --parallel 1 --threads "+Math.Max(1,Math.Min(8,Environment.ProcessorCount/2))+
-                    " --no-agent --no-webui --offline --no-mmproj --no-cache-prompt --no-slots --no-warmup --log-disable --reasoning off"+
+                    " --no-agent --no-webui --offline --no-cache-prompt --no-slots --no-warmup --log-disable --reasoning off"+
+                    (projector==null?" --no-mmproj":" --mmproj \""+projector+"\" --cache-ram 0 --image-max-tokens 2048")+
                     (gpu?" --gpu-layers 99":" --device none --gpu-layers 0")
             };
             foreach(string k in config.EnvironmentVariables.Keys.Cast<string>().ToArray())
@@ -83,46 +84,58 @@ namespace Orbit {
                 job=Job.Track(server);
             }
         }
-        async Task Wait(CancellationToken cancel) {
+        async Task Wait(CancellationToken cancel,bool vision) {
             var clock=Stopwatch.StartNew();
+            int port=new Uri(endpoint).Port;
             using(var client=Client(token,3)) {
                 while(clock.Elapsed.TotalMinutes<3) {
                     cancel.ThrowIfCancellationRequested();
                     if(server==null || server.HasExited) throw new IOException("Не удалось запустить llama.cpp.");
+                    if(vision && !OwnedListener(port,server.Id)) {
+                        await Task.Delay(60,cancel).ConfigureAwait(false);
+                        continue;
+                    }
                     try {
                         using(var response=await client.GetAsync(endpoint+"/health",cancel).ConfigureAwait(false)) {
                             if (response.IsSuccessStatusCode && !server.HasExited) return;
                         }
                     } catch(HttpRequestException) {} catch(TaskCanceledException) {cancel.ThrowIfCancellationRequested();}
-                    await Task.Delay(180,cancel).ConfigureAwait(false);
+                    await Task.Delay(vision?75:180,cancel).ConfigureAwait(false);
                 }
             }
             throw new TimeoutException();
         }
-        async Task Prepare(Model model,IProgress<string> progress,CancellationToken cancel) {
-            if(active==model.key && server!=null && !server.HasExited) return;
+        async Task Prepare(Model model,IProgress<string> progress,CancellationToken cancel,bool pictures=false) {
+            string requested=pictures?model.key+"#vision":model.key;
+            if(active==requested && server!=null && !server.HasExited) return;
             Shutdown();
             if(!store.Ready(model)) throw new InvalidDataException("Сначала загрузи модель в разделе «Модели».");
             progress.Report("Проверяю файлы модели…");
             store.LockWeights(model,weights,cancel);
-            folder=store.Prepare(store.Runtime(model),cancel);
+            string projector=pictures?store.LockProjector(model,weights,cancel):null;
+            folder=store.Prepare(model,cancel);
             bool gpu=store.Machine.OnGPU(model);
+            if(pictures) gpu=store.VisionGPU(model);
             progress.Report(gpu?"Запускаю модель на видеокарте…":"Запускаю модель на процессоре…");
-            Launch(model,gpu,cancel);
+            if(pictures) Hardware.CheckVisionMemory(model,gpu);
+            Launch(model,gpu,cancel,projector);
             bool retry=false;
-            try {await Wait(cancel).ConfigureAwait(false);}
+            try {await Wait(cancel,pictures).ConfigureAwait(false);}
             catch(IOException) {
                 if(!gpu || !store.Machine.OnCPU(model)) throw;
                 retry=true;
             }
             if(retry) {
                 progress.Report("Видеокарта недоступна. Пробую процессор…");
-                StopProcess();Launch(model,false,cancel);
-                await Wait(cancel).ConfigureAwait(false);
+                StopProcess();
+                if(pictures) Hardware.CheckVisionMemory(model,false);
+                Launch(model,false,cancel,projector);
+                await Wait(cancel,pictures).ConfigureAwait(false);
             }
-            active=model.key;
+            active=requested;
         }
-        public Task<string> Ask(string key,string prompt,string text,string field,IProgress<string> progress,CancellationToken cancel,string[] choices=null) {
+        public Task<string> Ask(string key,string prompt,string text,string field,IProgress<string> progress,CancellationToken cancel,
+            string[] choices=null,bool visualProposal=false) {
             return Task.Run(async delegate {
                 using(var ct=CancellationTokenSource.CreateLinkedTokenSource(cancel,lifetime.Token)) {
                     var current=ct.Token;
@@ -137,12 +150,31 @@ namespace Orbit {
                         } else {
                             var model=Model.Find(key);
                             if(model==null) throw new InvalidOperationException();
-                            await Prepare(model,progress,current).ConfigureAwait(false);
+                            // A semantic window choice may need the same engine as the
+                            // subsequent hint. Start it once if the projector is already
+                            // installed. This request is text only, before window access.
+                            bool reuse=visualProposal && field=="matches" && (active==null || active==key+"#vision") &&
+                                store.CanShowWindow(key) && store.VisionGPU(model);
+                            if(reuse) {
+                                try {
+                                    await Prepare(model,progress,current,true).ConfigureAwait(false);
+                                    CheckVisionHost();
+                                } catch(Exception e) {
+                                    if(!(e is InvalidDataException || e is IOException || e is TimeoutException)) throw;
+                                    current.ThrowIfCancellationRequested();
+                                    Shutdown();
+                                    reuse=false;
+                                }
+                            }
+                            if(!reuse) await Prepare(model,progress,current).ConfigureAwait(false);
                         }
                         progress.Report("Думаю на этом ПК…");
                         var serializer=new JavaScriptSerializer {MaxJsonLength=65536};
                         var properties=new Dictionary<string,object>{{field,new {type="string"}}};
-                        if(field=="command" || choices!=null) {
+                        bool windows=field=="matches" && choices!=null;
+                        if(windows) {
+                            properties[field]=new {type="array",items=new {type="string",@enum=choices},maxItems=2};
+                        } else if(field=="command" || choices!=null) {
                             properties[field]=new {type="string",@enum=choices??LocalCommands.Actions};
                             properties["argument"]=new {type="string"};
                         }
@@ -150,8 +182,8 @@ namespace Orbit {
                         var messages=new[]{new {role="system",content=prompt},new {role="user",content=text}};
                         object body;
                         if(ollama) body=new {model="qwen3.5:4b",think=false,stream=false,format=schema,
-                            options=new {temperature=0,num_ctx=4096,num_predict=384},messages=messages,keep_alive="2m"};
-                        else body=new {model="aylbi",temperature=0,max_tokens=384,stream=false,messages=messages,
+                            options=new {temperature=0,num_ctx=4096,num_predict=windows?40:384},messages=messages,keep_alive="2m"};
+                        else body=new {model="aylbi",temperature=0,max_tokens=windows?40:384,stream=false,messages=messages,
                             chat_template_kwargs=new {enable_thinking=false},
                             response_format=new {type="json_schema",json_schema=new {name="aylbi",strict=true,schema=schema}}};
                         string url=ollama?"http://127.0.0.1:11434/api/chat":endpoint+"/v1/chat/completions";
@@ -161,8 +193,9 @@ namespace Orbit {
                             response.EnsureSuccessStatusCode();
                             var result=serializer.Deserialize<Response>(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
                             var answer=ollama?result.message:result.choices[0].message;
-                            var obj=serializer.Deserialize<Dictionary<string,string>>(answer.content);
                             current.ThrowIfCancellationRequested();
+                            if(windows) return OneMatch(serializer,answer.content,choices);
+                            var obj=serializer.Deserialize<Dictionary<string,string>>(answer.content);
                             string value;
                             if(obj==null || !obj.TryGetValue(field,out value) || String.IsNullOrWhiteSpace(value)
                                 || value.Length>900 || Regex.IsMatch(value,@"[\p{C}\u2028\u2029]")) return "";
@@ -220,6 +253,19 @@ namespace Orbit {
         }
         sealed class Tags {public Tag[] models {get;set;}}
         sealed class Tag {public string name {get;set;}public string remote_host {get;set;}public string remote_model {get;set;}}
+        internal static string OneMatch(JavaScriptSerializer serializer,string content,string[] ids) {
+            if(String.IsNullOrEmpty(content) || content.Length>256) return "";
+            try {
+                var json=serializer.DeserializeObject(content) as Dictionary<string,object>;
+                object raw;
+                if(json==null || json.Count!=1 || !json.TryGetValue("matches",out raw)) return "";
+                var matches=raw as object[];
+                if(matches==null || matches.Length!=1) return "";
+                var code=matches[0] as string;
+                return code!=null && ids.Contains(code)?code:"";
+            } catch(ArgumentException) {return "";}
+            catch(InvalidOperationException) {return "";}
+        }
         sealed class Response {public Content message {get;set;}public Response[] choices {get;set;}}
         sealed class Content {public string content {get;set;}}
 

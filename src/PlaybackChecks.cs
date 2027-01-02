@@ -244,6 +244,7 @@ namespace Orbit {
             CheckExplicitTargets(app);
             CheckNavigationEnd(app);
             CheckLabelOnlyView(app);
+            CheckPictureGrant();
             const string goal="Перейди к уведомлениям";
             var permit=new WindowPermit(app,goal,false);
             var page=new Scene {App=app,Title="Настройки"};
@@ -361,6 +362,33 @@ namespace Orbit {
                 "Only assess the translated title, never navigate back while verifying");
             end.Truncated=true;
             Assert(!permit.CheckSection(end),"A partial observation cannot prove navigation");
+            end.Truncated=false;
+            var other=new WindowPermit(app,"Открой Audio через Preferences",false);
+            other.Record(new DeskAction {View=home,Op=Operation.Click,Item=first});
+            Assert(other.OpenedDestination(menu)==null && !other.CheckSection(menu) &&
+                other.ExpectedSection(menu)=="audio","Do not stop at an intermediate page mentioned last");
+            var proposal=new AgentPlan(other.Text.Request,new string[0],new[]{app},menu,other).Options.Single();
+            Assert(proposal.Item==next && proposal.Review(other.Text.Request,other),"A section proposal is not permission");
+            other.Record(proposal);
+            Assert(other.OpenedDestination(end)=="Audio" &&
+                NavigationTarget.Parse(new TaskText("Открой Audio через Preferences и сохрани"))==null &&
+                NavigationTarget.Parse(new TaskText("Перейди к Audio через Preferences и нажми Enter"))==null,
+                "Only a navigation-only task can finish on the final title");
+            const string nested="Найди Аккорды на вкладке Audio в разделе Preferences";
+            var deep=new WindowPermit(app,nested,false);
+            Assert(deep.ExpectedSection(home)=="preferences","Outermost section first");
+            deep.Record(new DeskAction {View=home,Op=Operation.Click,Item=first});
+            Assert(deep.ExpectedSection(menu)=="audio" && !deep.CheckSection(menu),"Continue to the correct tab");
+            deep.Record(new DeskAction {View=menu,Op=Operation.Click,Item=next});
+            Assert(deep.ExpectedSection(end)=="аккорды" && !deep.CheckSection(end) &&
+                deep.OpenedDestination(end)==null,"A tab is not the final page");
+            var page=TransportControl("page","Аккорды");end.Controls.Add(page);
+            var last=new AgentPlan(nested,new string[0],new[]{app},end,deep).Options.Single();
+            Assert(last.Item==page && last.Review(nested,deep),"No implicit permission for a generic button");
+            deep.Record(last);
+            Assert(deep.OpenedDestination(new Scene{App=app,Title="Аккорды"})=="Аккорды","Complete on final page");
+            Assert(NavigationTarget.Parse(new TaskText("Find melody in the Audio tab in the Media section"))
+                .Sections.SequenceEqual(new[]{"media","audio","melody"}),"Section order in English");
             var item=TransportControl("result","Большая Медведица");item.DataRow=true;
             var list=new Scene{App=app,Title="Результаты"};list.Controls.Add(item);
             var detail=new Scene{App=app,Title=item.Name+" — Nimbus"};

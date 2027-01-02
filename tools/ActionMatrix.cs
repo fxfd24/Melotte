@@ -167,7 +167,8 @@ namespace Orbit {
                 string key=args[0];
                 var model=Model.Find(key);
                 if(model==null) throw new InvalidDataException("Unknown local model.");
-                var store=new ModelStore(Hardware.Detect(),args.Length>1 && args[1]!="-"?Path.GetFullPath(args[1]):null);
+                var store=key==VisionModel.Key && (args.Length<2 || args[1]=="-")?ModelStore.LabStore(Hardware.Detect()):
+                    new ModelStore(Hardware.Detect(),args.Length>1 && args[1]!="-"?Path.GetFullPath(args[1]):null);
                 Console.WriteLine("{0} / {1} / {2}",key,store.Machine.GPU,store.Machine.Fit(model));
                 if(!store.Ready(model) || !store.Machine.Fits(model)) throw new InvalidDataException("Model unavailable.");
                 using(var source=new CancellationTokenSource(TimeSpan.FromMinutes(30)))

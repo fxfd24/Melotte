@@ -80,14 +80,28 @@ def probe(work):
     return f'{model["key"]} · {file["rfilename"]} · {reason}'
 
 
+def vision_file(catalog):
+    spec = json.loads((ROOT / "models/vision.json").read_text("utf-8-sig"))
+    require(spec["model"] == "Qwen3.5-4B", "Unsupported vision base model")
+    base = next((model for model in catalog if model["key"] == spec["model"]), None)
+    require(base and spec["repository"] == base["id"] and spec["revision"] == base["sha"] and
+            spec["license"] == base["license"], "Mismatched vision weights")
+    require(spec["filename"] == "mmproj-F16.gguf" and spec["size"] == 672423616 and
+            spec["digest"] == "cd88edcf8d031894960bb0c9c5b9b7e1fea6ebee02b9f7ce925a00d12891f864",
+            "Unreviewed Qwen 3.5 vision component")
+    return base, {"rfilename": spec["filename"], "size": spec["size"], "digest": spec["digest"]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--online", action="store_true", help="Verify public GGUF headers and lengths on Hugging Face")
     args = parser.parse_args()
     catalog = json.loads((ROOT / "models/catalog.json").read_text("utf-8-sig"))
+    picture = vision_file(catalog)
     print(f"{len(catalog)} models, {validate(catalog)} files. Revisions and shard lists OK.")
     if args.online:
         work = [(model, file) for model in catalog for file in model["files"]]
+        work.append(picture)
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
             failures = [result for result in pool.map(probe, work) if result]
         if failures:

@@ -6,16 +6,30 @@ using System.Windows.Threading;
 
 namespace Orbit {
     partial class Island {
-        CheckBox allowVision;
+        TextBlock sightNote;
+        Button sightChoice;
+        string openingLabel;
         int decision;
-        bool OfferVision {get{return flight!=null && flight.Opening;}}
+        bool OfferVision {
+            get {
+                if(flight==null || !flight.Opening) return false;
+                var task=new TaskText(flight.ProposalGoal);
+                return task.Fields==null && (flight.Proposal==null || !flight.Proposal.OpensOnly(flight.ProposalGoal));
+            }
+        }
 
         void MakeReviewKeys() {
-            allowVision=UI.Put(reviewPage,new CheckBox {Width=350,Height=27,Foreground=UI.White,FontSize=14,
-                VerticalContentAlignment=VerticalAlignment.Center,Content="  Распознавать текст в этом окне, если нужно",
-                ToolTip="Только эта задача. Снимки окна обрабатываются на ПК, без сохранения."},5,0);
-            UI.Name(allowVision,"Разрешить распознавание текста на изображении этого окна для одной задачи");
-            UI.Show(allowVision,false);
+            MakeWindowChoice();
+            sightNote=UI.Text(reviewPage,"",5,0,239,13.2,UI.White);
+            sightNote.TextWrapping=TextWrapping.Wrap;
+            sightChoice=UI.Button(reviewPage,245,0,115,34,"","",delegate {
+                if(!OfferVision || !applyPlan.IsEnabled) return;
+                flight.WithoutImage=!flight.WithoutImage;
+                UpdateSightLine();
+            });
+            sightChoice.FontSize=12.8;
+            sightChoice.ToolTip=null;
+            UI.Show(sightNote,false);UI.Show(sightChoice,false);
             KeyboardNavigation.SetTabNavigation(reviewPage,KeyboardNavigationMode.Cycle);
             // IsDefault also exposes the primary action to accessibility clients.
             // The preview handler below owns Return so that a held key cannot approve a new step.
@@ -24,13 +38,32 @@ namespace Orbit {
             System.Windows.Automation.AutomationProperties.SetAcceleratorKey(returnButton,"Esc");
         }
 
+        void UpdateSightLine() {
+            bool off=flight.WithoutImage;
+            bool download=!off && flight.Sight==WindowSight.Download;
+            sightNote.Text=off?"Только элементы Windows\nБез снимков и загрузок":
+                download?"Снимок окна только на ПК\nЗрение · 641 МиБ с Hugging Face":
+                flight.Sight==WindowSight.Picture?"Снимок только этого окна\nАйлби увидит его на этом ПК":
+                "Распознаю текст на снимке\nэтого окна средствами Windows";
+            sightChoice.Content=off?"Со снимком":"Без снимка";
+            UI.Name(sightChoice,off?"Разрешить снимок этого окна после подтверждения":"Продолжить без снимка окна и загрузок");
+            ApplyLabel(download?"Скачать и начать":openingLabel);
+        }
+
         void SetReviewLayout(string label,bool ask,bool compact) {
             // Keep the approved window visible when the user checks a step.
             // Preserve a scrollable text area for a long goal or message.
             bool vision=OfferVision;
+            HideWindowChoice();
+            bool choose=flight!=null && flight.Opening && flight.Permit==null && flight.Proposal!=null;
+            reviewTitle.Width=choose?213:352;
+            UI.Show(changeWindow,choose);
+            UI.Show(applyPlan,true);
+            returnButton.Width=111;
+            changeWindow.IsEnabled=true;changeWindow.Content="Другое окно";
+            UI.Name(changeWindow,"Выбрать другое окно");
             UI.Show(reviewSky,!compact);
-            UI.Show(allowVision,vision);
-            allowVision.IsChecked=false;
+            UI.Show(sightNote,vision);UI.Show(sightChoice,vision);
             reviewTitle.Height=Double.NaN;reviewTitle.MaxHeight=52;
             Canvas.SetTop(reviewTitle,compact?59:185);
             reviewTitle.Measure(new Size(352,Double.PositiveInfinity));
@@ -43,10 +76,16 @@ namespace Orbit {
             double note=content+draftPanel.Height+11;
             Canvas.SetTop(preview,note);preview.Height=compact?62:85;
             Canvas.SetTop(clarifyPanel,note);
-            Canvas.SetTop(allowVision,note+65);
-            double buttons=compact?note+(vision?103:ask?70:74):531;
+            Canvas.SetTop(sightNote,note+65);
+            Canvas.SetTop(sightChoice,note+66);
+            double buttons=compact?note+(vision?115:ask?70:74):531;
             Canvas.SetTop(returnButton,buttons);Canvas.SetTop(applyPlan,buttons);
             reviewPage.Height=compact?buttons+66:AssistantTall;
+            openingLabel=label;
+            if(vision) UpdateSightLine();else ApplyLabel(label);
+        }
+        void ApplyLabel(string label) {
+            UI.Name(applyPlan,label.Length>0?label:"Обработка");
             var contentRow=UI.Box(null,0,0,214,32);
             contentRow.IsHitTestVisible=false;
             UI.Text(contentRow,label,0,5,157,14.4,UI.Dark,true,TextAlignment.Center);
@@ -80,6 +119,11 @@ namespace Orbit {
             if((e.Key==Key.System?e.SystemKey:e.Key)!=Key.Return || !expanded || page!=Page.Agent) return false;
             if(Observing) {e.Handled=true;return true;}
             if(reviewPage.Visibility!=Visibility.Visible) return false;
+            if(flight!=null && flight.Choosing) {
+                if(!e.IsRepeat && IsActive && Keyboard.Modifiers==ModifierKeys.None &&
+                    Keyboard.FocusedElement is Button && Keyboard.FocusedElement!=applyPlan) return false;
+                e.Handled=true;return true;
+            }
             if(!FreshReturn(e.IsRepeat,Keyboard.Modifiers,IsActive,applyPlan.IsEnabled)) {
                 e.Handled=true;return true;
             }

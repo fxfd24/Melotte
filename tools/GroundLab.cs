@@ -72,14 +72,19 @@ namespace Orbit {
                 Console.InputEncoding=new UTF8Encoding(false);
                 Console.OutputEncoding=new UTF8Encoding(false);
                 if(args.Length>0) return 2;
-                var store=new ModelStore(Hardware.Detect());
+#if ATLEYRA_LAB
+                var store=ModelStore.LabStore(Hardware.Detect());
+#else
+                var store=new ModelStore(Hardware.Detect(),LabPaths.Scratch);
+#endif
                 var model=Model.Find(Key);
                 if(model==null || !store.Ready(model) || !store.Machine.Fits(model))
                     throw new InvalidDataException("An installed model is required.");
-                var json=new JavaScriptSerializer {MaxJsonLength=4000000};
+                // The largest pinned ScreenSpot-v2 PNG is 13,309,417 bytes before base64.
+                var json=new JavaScriptSerializer {MaxJsonLength=18000000};
                 var lab=new GroundLab();
                 using(var brain=new LocalBrain(store))
-                using(var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(45))) {
+                using(var timeout=new CancellationTokenSource(TimeSpan.FromHours(4))) {
                     Console.WriteLine(json.Serialize(new {version=ReleaseInfo.Version,model=Key}));
                     string line;
                     while((line=Console.ReadLine())!=null)

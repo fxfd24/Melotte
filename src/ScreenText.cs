@@ -15,8 +15,9 @@ namespace Orbit {
         [StructLayout(LayoutKind.Sequential)] struct Frame {public int Left,Top,Right,Bottom;}
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Frame frame);
         [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr window,IntPtr dc,uint flags);
-        // Only after an explicit scan approval. The image never leaves this process, even for Ollama.
-        static void AddScreenLabels(Scene scene,CancellationToken cancel) {
+        // Text recognition stays in this process. Only an approved window
+        // task can also hand its frame to the private local model process.
+        static void AddScreenLabels(Scene scene,CancellationToken cancel,WindowCapture picture=null) {
             Frame frame;
             if(!GetWindowRect(scene.App.Window,out frame)) throw new InvalidDataException(Stale);
             int w=frame.Right-frame.Left,h=frame.Bottom-frame.Top;
@@ -31,6 +32,11 @@ namespace Orbit {
                 }
                 CheckFront(scene.App,cancel);
                 ReadLabels(image,frame.Left,frame.Top,scene,cancel);
+                CheckFront(scene.App,cancel);
+                if(picture!=null) {
+                    scene.Visual=true;
+                    picture.Attach(image,frame.Left,frame.Top,scene,cancel);
+                }
             }
         }
         internal static void ReadLabels(Bitmap image,int x,int y,Scene scene,CancellationToken cancel) {
@@ -47,12 +53,13 @@ namespace Orbit {
                 var data=image.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
                 try {
                     byte[] pixels=new byte[w*h*4];
-                    Marshal.Copy(data.Scan0,pixels,0,pixels.Length);
-                    using(var writer=new DataWriter()) {
-                        writer.WriteBytes(pixels);
-                        bitmap.CopyFromBuffer(writer.DetachBuffer());
-                    }
-                    Array.Clear(pixels,0,pixels.Length);
+                    try {
+                        Marshal.Copy(data.Scan0,pixels,0,pixels.Length);
+                        using(var writer=new DataWriter()) {
+                            writer.WriteBytes(pixels);
+                            bitmap.CopyFromBuffer(writer.DetachBuffer());
+                        }
+                    } finally {Array.Clear(pixels,0,pixels.Length);}
                 } finally {image.UnlockBits(data);}
                 cancel.ThrowIfCancellationRequested();
                 var result=WinRT.WinTask(engine.RecognizeAsync(bitmap)).GetAwaiter().GetResult();
@@ -61,6 +68,8 @@ namespace Orbit {
                     cancel.ThrowIfCancellationRequested();
                     if(line.Words.Count==0 || String.IsNullOrWhiteSpace(line.Text)) continue;
                     if(PrivateField.IsMatch(line.Text)) throw new InvalidDataException("В окне есть защищённые данные. Продолжи вручную.");
+                    // Bound the choices, not the privacy scan.
+                    if(count>=120) continue;
                     double left=line.Words.Min(v=>v.BoundingRect.X),top=line.Words.Min(v=>v.BoundingRect.Y);
                     double right=line.Words.Max(v=>v.BoundingRect.X+v.BoundingRect.Width),bottom=line.Words.Max(v=>v.BoundingRect.Y+v.BoundingRect.Height);
                     var box=new Rect(x+left,y+top,right-left,bottom-top);
@@ -68,7 +77,6 @@ namespace Orbit {
                     if(scene.Controls.Any(a=>a.Name==name && a.Box.IntersectsWith(box))) continue;
                     scene.Controls.Add(new ControlView {Key="ocr"+(++count),Name=name,Box=box,Kind="Надпись",Enabled=true,
                         Visual=true,Clickable=right-left<Math.Min(w*.75,430) && bottom-top<95});
-                    if(count>=120) break;
                 }
             }
         }

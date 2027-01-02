@@ -108,10 +108,15 @@ namespace Orbit {
             string input=phraseBox.Text.Trim();
             if(input.Length==0) {AssistantStatus("Напиши сообщение или нажми микрофон.");phraseBox.Focus();return;}
             if(actionMode) {Plan(input,true);return;}
+            var task=new TaskText(input);
+            if(PictureRequest.FromChat(task)) {Plan(input,true);return;}
+            bool direct=task.DirectDesktop(media.Available);
             // A quoted payload is data, even when it names a tour, a skill or a timer.
-            if(input.Length<=900 && (new TaskText(input).Addressed || PlaybackGoal.WindowRequest(input) ||
+            if(input.Length<=900 && (task.Addressed || PlaybackGoal.WindowRequest(input) ||
                 !media.Available && PlaybackGoal.Read(input)!=null)) {
-                Ask(input);OfferActions(input);return;
+                if(direct) Plan(input,true);
+                else {Ask(input);OfferActions(input);}
+                return;
             }
             string clean=Mini.Clean(input);
             if(choices.Count!=0 || pendingCity) {
@@ -121,6 +126,10 @@ namespace Orbit {
                 Ask(input);ChatFindCity(input);return;
             }
             if(Guide(input,clean)) return;
+            if(direct && (!ClearLocalCommand(clean) ||
+                !ClassicIntent(Mini.Intent(input)) || PictureRequest.NamedHost(task))) {
+                Plan(input,true);return;
+            }
             if(ClearLocalCommand(clean) && ClassicIntent(Mini.Intent(input))) {
                 Plan(input,false);return;
             }

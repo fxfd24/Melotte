@@ -14,6 +14,7 @@ namespace Orbit {
         string modelStatus;
         string DownloadTerms(Model model,bool choose=false) {
             return (choose || !AgentReady?"Скачать и выбрать ":"Скачать ")+model.name+" и движок llama.cpp на этот ПК? Осталось "+Hardware.Bytes(Models.Missing(model))+
+                (Models.FitsVision(model) && !Models.HasProjector?"\nДля поиска по изображению при первом запуске задачи понадобится ещё 641 МиБ.":"")+
                 ".\n\nИсточник весов   ·   "+model.id+"\nЛицензия модели   ·   "+model.license+
                 "\n\nПроверь условия на странице модели, особенно для работы или публикаций. После загрузки Atleyra проверит SHA-256 каждого файла.";
         }
@@ -126,7 +127,9 @@ namespace Orbit {
                 UI.Panel(body,0,37,640,68,17,card);
                 UI.Put(body,UI.Icon(chosen?"check":"spark",23,chosen?green:cyan),18,22+37);
                 UI.Text(body,chosen?"Выбрана · "+Model.Display(activeKey):best!=null?"Для этого ПК · "+best.name:"Как выбрать модель",57,45,557,16,UI.White,true);
-                UI.Text(body,chosen?"Можно выбрать другую модель. История останется на месте.":
+                UI.Text(body,chosen && activeKey==VisionModel.Key && host.Models.FitsVision(Model.Find(activeKey))?
+                    "В «Действиях» Айлби сам подключит зрение, если понадобится.":
+                    chosen?"Можно выбрать другую модель. История останется на месте.":
                     "Зелёная рамка отмечает рекомендацию. Перед загрузкой покажу размер и источник.",57,70,571,13.4,UI.Grey);
                 UI.Text(body,"Локальные модели",3,122,222,19,UI.White,true);
                 var gpu=hw.VRam>0?hw.GPU.Replace("NVIDIA GeForce ","").Replace(" Laptop GPU","")+" · "+Hardware.Format(hw.VRam):"Процессор";
@@ -224,7 +227,7 @@ namespace Orbit {
                     if(recommended && !on) {panel.BorderBrush=UI.Tone("#367C63","#2F805C");panel.BorderThickness=new Thickness(1.3);}
                     var color=!fits?UI.Grey:hw.OnGPU(model)?green:amber;
                     UI.Text(row,model.name,14,7,268,15.2,UI.White,true);
-                    UI.Text(row,(ready?"На диске  ·  ":"")+Hardware.Bytes(model.Size)+"   /   "+LicenseLabel(model.license),14,33,276,12.8,UI.Grey);
+                    UI.Text(row,(store.Borrowed(model)?"Из Атлейры  ·  ":ready?"На диске  ·  ":"")+Hardware.Bytes(model.Size)+"   /   "+LicenseLabel(model.license),14,33,276,12.8,UI.Grey);
                     UI.Text(row,!ready && !space?"Мало места":hw.Fit(model),292,8,168,13.8,!space && !ready?amber:color,true);
                     UI.Text(row,(recommended?"Мой выбор · ":"Память ≈ ")+Hardware.Format(model.Need),292,33,168,12.7,recommended?green:UI.Grey);
                     var info=UI.Button(row,0,0,283,61,"",model.name+" · "+model.license+" · источник и условия на Hugging Face",
@@ -239,8 +242,10 @@ namespace Orbit {
                     },(recommended || ready) && !on && !busy,busy?amber:on?green:null);
                     UI.Name(button,label+" · "+model.name);
                     button.IsEnabled=busy || fits && (ready?!on:space && host.modelDownload==null);
-                    if((partial || ready) && !busy) UI.Symbol(row,598,14,32,"close","Удалить файлы "+model.name,delegate {
-                        if(!Confirm("Удалить "+model.name+" с этого компьютера?"+(on?" Для новых сообщений понадобится другая модель.":""),"Удалить модель?")) return;
+                    if((partial || ready) && !busy && !store.Borrowed(model)) UI.Symbol(row,598,14,32,"close","Удалить файлы "+model.name,delegate {
+                        if(host.modelDownload!=null) {ModelProgress("Дождись завершения загрузки или останови её.");return;}
+                        string extra=VisionModel.Spec.For(model) && store.ProjectorBytes>0?" вместе с модулем зрения":"";
+                        if(!Confirm("Удалить "+model.name+extra+" с этого компьютера?"+(on?" Для новых сообщений понадобится другая модель.":""),"Удалить модель?")) return;
                         if(host.prefs.Brain==model.key) host.SelectBrain("");
                         try {store.Delete(model);host.modelStatus="Файлы модели удалены.";}
                         catch(Exception){host.modelStatus="Файлы заняты. Заверши запрос и попробуй снова.";}

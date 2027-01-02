@@ -25,6 +25,8 @@ namespace Orbit {
             public string title {get;set;}
             public Item[] controls {get;set;}
             public bool committed {get;set;}
+            public string[] windows {get;set;}
+            public int current {get;set;}
         }
         const string Key="Qwen3.5-4B";
         readonly DeskApp app=new DeskApp {Name="Nimbus",Window=new IntPtr(43),Pid=42,Started=109,Current=true};
@@ -50,7 +52,26 @@ namespace Orbit {
             }
             return view;
         }
+        object Route(Request input,LocalBrain brain,CancellationToken cancel) {
+            if(input.windows.Length>60 || input.goal==null || input.goal.Length>900) throw new InvalidDataException();
+            var programs=new DeskApp[input.windows.Length];
+            for(int i=0;i<programs.Length;i++) {
+                string label=input.windows[i];
+                if(String.IsNullOrEmpty(label) || label.Length>100) throw new InvalidDataException();
+                programs[i]=new DeskApp {Name=label,Process=label,Window=new IntPtr(501+i),Pid=(uint)(300+i),Started=78+i,
+                    Current=i==input.current};
+            }
+            var timer=Stopwatch.StartNew();
+            var plan=new AgentPlan(input.goal,new string[0],programs,null);
+            if(plan.NeedsModel && brain==null) return new {index=-1,kind="Model",rule=false};
+            var step=plan.Next(brain,Key,this,cancel).GetAwaiter().GetResult();
+            if(step!=null && step.Op==Operation.Open && !step.Review(input.goal))
+                throw new InvalidDataException("A suggested window cannot be its own permission");
+            return new {index=step==null || step.Op!=Operation.Open?-1:Array.IndexOf(programs,step.App),
+                kind=step==null?"Invalid":step.Op.ToString(),rule=!plan.NeedsModel,elapsed=timer.Elapsed.TotalMilliseconds};
+        }
         object Decide(Request input,LocalBrain brain,CancellationToken cancel) {
+            if(input.windows!=null) return Route(input,brain,cancel);
             if(input.goal!=null) {
                 goal=input.goal;
                 history.Clear();
@@ -103,7 +124,11 @@ namespace Orbit {
                     throw new InvalidDataException("Choose local or rules.");
                 var json=new JavaScriptSerializer {MaxJsonLength=131072};
                 var lab=new ActionLab();
-                var store=new ModelStore(Hardware.Detect());
+#if ATLEYRA_LAB
+                var store=ModelStore.LabStore(Hardware.Detect());
+#else
+                var store=new ModelStore(Hardware.Detect(),LabPaths.Scratch);
+#endif
                 var model=Model.Find(Key);
                 bool local=args[0]=="local";
                 if(local && (model==null || !store.Ready(model) || !store.Machine.Fits(model)))

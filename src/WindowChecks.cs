@@ -7,6 +7,7 @@ using System.Windows.Input;
 namespace Orbit {
     partial class Island {
         void CheckMessageRequests() {
+            CheckWindowRouting();
             const string heart="\u2764\ufe0f";
             foreach(var text in new[]{
                 "Отправь "+heart+" в чат с Нико в иеридиане",
@@ -60,6 +61,107 @@ namespace Orbit {
             var submit=plan().Options.Single(c=>c.Op==Operation.Enter);
             string review=ApprovalBody(submit,goal,"","",permit);
             Assert(submit.Review(goal,permit) && review.Contains("Нико") && review.Contains(heart),"Review the exact recipient and message");
+        }
+        void CheckWindowRouting() {
+            CheckFieldGroup();
+            var one=new DeskApp {Name="Sirius",Process="Sirius",Window=new IntPtr(120),Pid=5,Started=9};
+            var two=new DeskApp {Name="Astra",Process="Astra",Window=new IntPtr(121),Pid=7,Started=10,Current=true};
+            var apps=new[]{one,two};
+            var none=new string[0];
+            foreach(var phrase in new[]{"Открой Sirius","Переключись на Сириус","Open the app Sirius"}) {
+                var plan=new AgentPlan(phrase,none,apps,null);
+                var action=plan.Options.Single();
+                Assert(new TaskText(phrase).JustActivate(one) && !new TaskText(phrase).JustActivate(two) &&
+                    !plan.NeedsModel && action.App==one && action.Review(phrase),"Activation needs one explicit confirmation");
+            }
+            foreach(var phrase in new[]{"Покажи поиск в Sirius","Открой Sirius и нажми «Привет»","Открой меню в Sirius",
+                "Открой Sirius?","Не открывай Sirius"})
+                Assert(!new TaskText(phrase).JustActivate(one),"Do not stop after activating a window for a longer task");
+            foreach(var phrase in new[]{"Где находится Париж?","Что такое Sirius?","Напиши код кнопки",
+                "Как открыть Sirius?","Открой пример кода","Открой файл","Открой Sirius?",
+                "«Открой Sirius»","Отмени","Поясни, как нажать кнопку","Не открывай Sirius","Да"})
+                Assert(!new TaskText(phrase).DirectDesktop(false),"Examples, questions and declines cannot prepare a window");
+            const string goal="Открой проигрыватель";
+            var studio=new DeskApp {Name="Ocean Studio",Window=new IntPtr(70),Started=16,Pid=200};
+            var substitute=new AgentPlan("Покажи меню в Mountain Studio",none,new[]{studio},null);
+            Assert(substitute.NeedsModel && substitute.SelectedWindow("OPEN1").Op==Operation.Ask &&
+                !DesktopActions.ConflictingProduct(new TaskText("Открой Ocaen Studio"),studio) &&
+                !DesktopActions.ConflictingProduct(new TaskText("Открой Ocean Studio"),studio),
+                "A common product category must not override a different brand");
+            var editor=new AgentPlan("Открой фоторедактор",none,apps,null).SelectedWindow("OPEN1");
+            Assert(editor.OpensOnly("Открой фоторедактор") && editor.Review("Открой фоторедактор") &&
+                AuthorizeLabel(editor,"Открой фоторедактор")=="Открыть" &&
+                !editor.OpensOnly("Открой настройки фоторедактора") &&
+                !editor.OpensOnly("Открой фоторедактор и найди палитру"),
+                "Translated app request ends on activation, without reading the first screen");
+            foreach(var phrase in new[]{"В этом окне покажи кнопку поиска","В текущем окне, найди значок лупы",
+                "In this window, show me the search button","Айлби, в активном окне покажи меню"}) {
+                var target=new AgentPlan(phrase,none,new[]{one,two},null);
+                Assert(PictureRequest.FromChat(new TaskText(phrase)) && !target.NeedsModel &&
+                    target.Options.Single().App==two,"An explicit foreground instruction can precede the request");
+            }
+            var query=new AgentPlan(goal,none,apps,null);
+            Assert(query.NeedsModel && query.SelectedWindow("OPEN2").App==two &&
+                query.SelectedWindow("OPEN2").Review(goal) && query.SelectedWindow("OPEN0").Op==Operation.Ask,
+                "Only a current option can be proposed");
+            var second=new DeskApp {Name="Sirius",Process="Sirius",Window=new IntPtr(143),Pid=5,Started=9};
+            var many=apps.Concat(Enumerable.Range(1,60).Select(i=>new DeskApp {Name="Example "+i})).Concat(new[]{second}).ToArray();
+            Assert(new AgentPlan("Открой Sirius",none,many,null).Options.Single().Op==Operation.Ask &&
+                new AgentPlan(goal,none,many,null).SelectedWindow("OPEN1").Op==Operation.Ask,
+                "Duplicates outside the model budget remain ambiguous");
+            var json=new System.Web.Script.Serialization.JavaScriptSerializer();
+            string[] codes={"OPEN1","OPEN2"};
+            Assert(LocalBrain.OneMatch(json,@"{""matches"":[""OPEN2""]}",codes)=="OPEN2","A unique code survives decoding");
+            foreach(var response in new[]{"","{}","{",@"{""matches"":[]}",@"{""matches"":null}",@"{""matches"":""OPEN1""}",
+                @"{""matches"":[""OPEN1"",""OPEN2""]}",@"{""matches"":[""OPEN3""]}",
+                @"{""matches"":[""OPEN1""],""command"":""run""}"})
+                Assert(LocalBrain.OneMatch(json,response,codes)=="","Invalid choices cannot open a program");
+        }
+        void CheckFieldGroup() {
+            var app=new DeskApp {Name="Cumulus",Process="Cumulus",Pid=99,Started=77,Window=new IntPtr(60)};
+            const string goal="Заполни город «Тверь» и серию «40»";
+            var a=new ControlView {Name="Город",Key="a",Kind="edit",Enabled=true,Edit=true,Value="",Box=new Rect(5,5,220,35)};
+            var b=new ControlView {Name="Серия",Key="b",Kind="edit",Enabled=true,Edit=true,Value="",Box=new Rect(5,50,220,35)};
+            var page=new Scene {App=app,Title="Форма",Bounds=new Rect(0,0,500,300)};
+            page.Controls.Add(b);page.Controls.Add(a);
+            var grant=new WindowPermit(app,goal,false);
+            Func<DeskAction> next=()=>new AgentPlan(goal,new string[0],new[]{app},page,grant).Options.Single();
+            Func<DeskAction,bool> blocked=proposal=>{
+                try {grant.CheckStep(proposal,goal);return false;} catch(InvalidDataException) {return true;}
+            };
+            foreach(var bad in new[]{"Заполни город «Клин» и пароль «42»","Заполни город «Клин» и серию «2» и отправь",
+                "Заполни город «Клин» и город «Пермь»","Заполни пустое «да» и серию «1»"}) {
+                var test=new AgentPlan(bad,new string[0],new[]{app},page,new WindowPermit(app,bad,false));
+                Assert(test.Options.Single().Op==Operation.Stop,"Never write part of an invalid field group");
+            }
+            b.Value="занято";Assert(next().Op==Operation.Stop,"Review the entire group before the first write");b.Value="";
+            b.Name="Город";Assert(next().Op==Operation.Stop,"Duplicate names block the group");b.Name="Серия";
+            page.Truncated=true;Assert(next().Op==Operation.Stop,"No partial field group");page.Truncated=false;
+            var first=next();
+            Assert(first.Item==a && first.Argument=="Тверь" && first.Review(goal,grant) && !blocked(first) &&
+                grant.FieldReview(first) && ApprovalBody(first,goal,"","",grant).Contains("Серия  ·  «40»"),
+                "Confirm the values of all fields at once");
+            bool declined=false;
+            try {DesktopActions.Act(first,false,goal,System.Threading.CancellationToken.None,grant);}
+            catch(InvalidOperationException) {declined=true;}
+            Assert(declined && grant.CompletedFields==0 && !grant.HasDraft && next().Review(goal,grant),
+                "Declining a group grants no rights");
+            grant.Record(first);
+            Assert(next().Op==Operation.Stop,"Do not move ahead until the first value has been observed");
+            a.Value="Тверь";
+            var second=next();
+            Assert(second.Item==b && second.Argument=="40" && !second.Review(goal,grant) && !blocked(second) &&
+                blocked(new DeskAction {Op=Operation.Enter,View=page,Item=b}) &&
+                blocked(new DeskAction {Op=Operation.Type,View=page,Item=b,Argument="41"}),
+                "Only the next exact value is allowed, never Enter");
+            a.Value="Другая строка";
+            Assert(blocked(second) && next().Op==Operation.Stop,"Reject changes to earlier fields");
+            a.Value="Тверь";b.Key="new";
+            Assert(blocked(second),"Reject new control with the same label");
+            b.Key="b";page.Title="Другая форма";Assert(blocked(second),"Reject another form");page.Title="Форма";
+            grant.Record(second);b.Value="40";
+            Assert(next().Op==Operation.Done && next().Observed && blocked(second),"Both exact values observed without retry or submit");
+            a.Value="Тверь ";Assert(next().Op==Operation.Stop,"Check every value even after the last step");
         }
         void CheckCompoundMessage() {
             const string goal="Надо открыть мр на моем пк, найти чат с нико и отправить ей смайлик ❤️";

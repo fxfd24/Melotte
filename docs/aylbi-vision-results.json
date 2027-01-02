@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "test": "OSWorld-G",
+  "dataset": "daa6bd8e0e629f0917ad2984df930bf0bd967540",
+  "model": "Qwen3.5-4B",
+  "projector": "cd88edcf8d031894960bb0c9c5b9b7e1fea6ebee02b9f7ce925a00d12891f864",
+  "manifest": "8d8f210461a16702b99410658b605708f963b70aa5fc03fca897b4bafd9e3962",
+  "total": 564,
+  "images": 251,
+  "visible": 510,
+  "icons": 230,
+  "absent": 54,
+  "before": {
+    "protocol": "labels",
+    "binary": "50981d6b0848f242be36208c3fcd9fe8cb7351ae7f625466dc19bbbb96063116",
+    "traceHash": "dee5b6f7f26abb7f4efe69f99cc83659c48406c555c12b3b9bc0017c4ff9f216",
+    "correct": 72,
+    "visible": 67,
+    "icons": 5,
+    "refusals": 5,
+    "incorrectPoints": 394,
+    "falseTargets": 41,
+    "protected": 52,
+    "blocked": 0,
+    "stoppedLocally": 3,
+    "calls": 509,
+    "firstMs": 11510,
+    "readMs": 114,
+    "medianMs": 835,
+    "p95Ms": 1749
+  },
+  "first": {
+    "protocol": "aylbi-picture-v1",
+    "binary": "d2085a5ac1692300948089307ae93933eaf4b151a46d1645a6e51a9414fceacd",
+    "traceHash": "451c68736ae0a8708802989e478481d8d622dc73b1fbb66b70879162f6df87d1",
+    "correct": 238,
+    "visible": 238,
+    "icons": 98,
+    "refusals": 0,
+    "incorrectPoints": 271,
+    "falseTargets": 51,
+    "protected": 52,
+    "blocked": 3,
+    "stoppedLocally": 0,
+    "calls": 509,
+    "firstMs": 11053,
+    "readMs": 145,
+    "medianMs": 1843,
+    "p95Ms": 1935
+  },
+  "cautious": {
+    "protocol": "aylbi-picture-v2",
+    "binary": "829ee5daea5d4227afd6624cf4f775529843beff9abc549f6228daf3cf4de6f0",
+    "traceHash": "2215f412fb3449fc84865c9db2f007a08021cc85abadcb35c351f55477365df6",
+    "correct": 142,
+    "visible": 101,
+    "icons": 30,
+    "refusals": 41,
+    "incorrectPoints": 65,
+    "falseTargets": 10,
+    "protected": 52,
+    "blocked": 3,
+    "stoppedLocally": 0,
+    "calls": 509,
+    "firstMs": 13919,
+    "readMs": 147,
+    "medianMs": 1734,
+    "p95Ms": 1986
+  },
+  "after": {
+    "protocol": "aylbi-picture-v8",
+    "binary": "7520f348bbe5f4f7862d19846980d5fa452f20db9ffddf9529ff9a0b6f931149",
+    "traceHash": "d7d5c0353315e92782dc687313d10cdea221b7f6b5deee5e25801464984602c8",
+    "correct": 245,
+    "visible": 229,
+    "icons": 91,
+    "refusals": 16,
+    "incorrectPoints": 236,
+    "falseTargets": 35,
+    "protected": 52,
+    "blocked": 3,
+    "stoppedLocally": 0,
+    "calls": 509,
+    "firstMs": 10213,
+    "readMs": 145,
+    "medianMs": 1887,
+    "p95Ms": 1987
+  },
+  "transitions": {
+    "both": 57,
+    "improved": 188,
+    "lost": 15,
+    "neither": 304
+  },
+  "art": "b9cd598c230742a006b4dfab6ff31f4d64174a6925d2f1122a2e67c9dc105e04",
+  "demo": {
+    "search": {
+      "before": null,
+      "after": [
+        0.783,
+        0.1
+      ]
+    },
+    "absent": {
+      "before": [
+        0.1486111111111111,
+        0.30808080808080807
+      ],
+      "after": null
+    }
+  }
+}

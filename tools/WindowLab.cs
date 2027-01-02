@@ -46,6 +46,31 @@ namespace Orbit {
             } catch(Exception error){Console.Error.WriteLine(error);return 1;}
         }
         static void Exercise(DeskApp app,string title,CancellationToken cancel) {
+            const string point="Where is the Apply button?";
+            var handle=DesktopActions.RootHint(app.Window);
+            var open=DesktopActions.Discover(point,handle,cancel);
+            if(handle!=app.Window || open.Length!=1 || !open[0].Current || open[0].Pid!=app.Pid ||
+                open[0].Window!=app.Window || open[0].Started!=app.Started || !DesktopActions.StillAvailable(open[0]))
+                throw new Exception("Could not retain the foreground fixture");
+            if(DesktopActions.Discover(point,IntPtr.Zero,cancel).Length!=0)
+                throw new Exception("A lost activation must not authorize a different window");
+            var picked=DesktopActions.ForPicker(open,IntPtr.Zero).Single();
+            var launch="Открой окно "+app.Process;
+            var match=new AgentPlan(launch,new string[0],DesktopActions.Discover(launch,IntPtr.Zero,cancel),null);
+            if(match.NeedsModel || match.Options.Count!=1 || match.Options[0].App==null ||
+                match.Options[0].App.Window!=app.Window || !match.Options[0].OpensOnly(launch) || !match.Options[0].Review(launch))
+                throw new Exception("Could not resolve a named window without the focus hint");
+            var access=new AgentPlan(point,new string[0],open,null);
+            if(access.NeedsModel || access.Options.Count!=1 || access.Options[0].App!=picked ||
+                !access.Options[0].Review(point)) throw new Exception("Window access must be reviewed");
+            var inspect=new WindowPermit(picked,point,false);
+            var observation=DesktopActions.Observe(picked,false,cancel);
+            var found=PictureRequest.NamedControl(inspect,observation,point);
+            if(found==null || found.Name!="Apply" || inspect.Vision || inspect.Picture)
+                throw new Exception("Expected a visible native button without any capture permission");
+            var recycled=new DeskApp {Name=picked.Name,Process=picked.Process,Pid=picked.Pid,Window=picked.Window,Started=picked.Started+1};
+            if(DesktopActions.StillAvailable(recycled)) throw new Exception("Stale window identity accepted");
+            Console.WriteLine("OK: foreground, missing foreground, window picker, native hint, stale process identity");
             var source=CaptureSource.Windows().SingleOrDefault(w=>w.Name.EndsWith("   ·   "+title,StringComparison.Ordinal));
             if(source==null || !source.Valid()) throw new Exception("Test capture source not found");
             using(var target=new System.Drawing.Bitmap(source.Width,source.Height,System.Drawing.Imaging.PixelFormat.Format32bppArgb)) {
@@ -106,6 +131,39 @@ namespace Orbit {
             if(!permit.DraftCleared(scene) || !scene.Controls.Any(c=>c.Name=="Exact"))
                 throw new Exception("Expected exactly one accepted local fixture message");
             Console.WriteLine("OK: preserved U+2764 U+FE0F through SendInput, UI Automation and one reviewed mock submit");
+            var formButton=scene.Controls.Single(c=>c.Name=="Fields" && c.InvokableButton);
+            DesktopActions.Act(new DeskAction {Op=Operation.Click,Item=formButton,View=scene},true,"Open Fields",cancel);
+            Thread.Sleep(450);
+            const string batch="Заполни город «Минск» и сезон «Весна»";
+            var form=new WindowPermit(app,batch,false);
+            for(int i=0;i<3;i++) {
+                var now=DesktopActions.Observe(app,false,cancel);
+                var task=new AgentPlan(batch,new string[0],new[]{app},now,form);
+                var next=task.Options.Single();
+                if(task.NeedsModel || now.Title!=title) throw new Exception("Unexpected form state");
+                if(i==2) {
+                    if(next.Op!=Operation.Done || form.CompletedFields!=2 ||
+                        !now.Controls.Any(c=>c.Name=="Город" && c.Value=="Минск") ||
+                        !now.Controls.Any(c=>c.Name=="Сезон" && c.Value=="Весна") ||
+                        new AgentPlan(batch,new string[0],new[]{app},now,new WindowPermit(app,batch,false))
+                            .Options.Single().Op!=Operation.Stop)
+                        throw new Exception("Incomplete or overwritable form");
+                    break;
+                }
+                if(next.Op!=Operation.Type || next.Review(batch,form)!=(i==0) ||
+                    !form.FieldSummary.Contains("Минск") || !form.FieldSummary.Contains("Весна"))
+                    throw new Exception("Expected exactly one confirmation of the complete form");
+                if(i==0) {
+                    bool refused=false;
+                    try {DesktopActions.Act(next,false,batch,cancel,form);}
+                    catch(InvalidOperationException) {refused=true;}
+                    if(!refused) throw new Exception("Form was editable without review");
+                }
+                DesktopActions.Act(next,i==0,batch,cancel,form);
+                form.Record(next);
+                Thread.Sleep(450);
+            }
+            Console.WriteLine("OK: reviewed pair of real WPF fields, exact values, no resubmission or overwrite");
         }
         static int Fixture(string title) {
             var app=new Application();
@@ -121,9 +179,17 @@ namespace Orbit {
                     label.Text=field.Text==Sample?"Done":"Error";
                     field.Clear();System.Windows.Automation.AutomationProperties.SetName(field,"Message");
                     button.Content="Send";
+                } else if((string)button.Content=="Fields") {
+                    panel.Children.Clear();
+                    foreach(var name in new[]{"Город","Сезон"}) {
+                        var entry=new TextBox {FontSize=18,Height=40};
+                        System.Windows.Automation.AutomationProperties.SetName(entry,name);
+                        panel.Children.Add(entry);
+                    }
                 } else {
                     label.Text=++submitted==1 && field.Text=="\u2764\ufe0f"?"Exact":"Error";
                     field.Clear();
+                    button.Content="Fields";
                 }
             };
             panel.Children.Add(field);panel.Children.Add(button);panel.Children.Add(label);

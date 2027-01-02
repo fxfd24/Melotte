@@ -15,7 +15,8 @@ namespace Orbit {
         TextBox phraseBox,draftBox,clarification;
         Border draftPanel,clarifyPanel;
         bool voiceKey;
-        IntPtr previousApp,commandTarget;
+        DeskApp previousWindow;
+        IntPtr commandTarget;
         VoiceInput speech;
         CancellationTokenSource downloading,ai;
         ModelStore modelStore;
@@ -113,9 +114,8 @@ namespace Orbit {
             if(expanded && page==Page.Agent && speech.Busy) {Talk();return;}
             if(chatGeneration!=null && listen) {StopReply();listen=false;}
             if(!IsVisible) {hidden=fullScreen=false;if(hideItem!=null) hideItem.Text="Скрыть островок";Show();}
-            var active=GetForegroundWindow();
-            if(active!=hwnd && active!=IntPtr.Zero) previousApp=active;
-            commandTarget=previousApp;
+            RememberBeforeFocus(GetForegroundWindow());
+            commandTarget=PreviousHandle();
             Activate();OpenPanel(Page.Agent);EditCommand();
             ChatPaint();
             if(!AgentReady) {FocusChatEntry();return;}
@@ -184,7 +184,6 @@ namespace Orbit {
             UI.Name(returnButton,flight!=null?"Остановить задачу":"Изменить команду");
             SetReviewLayout(button,ask,flight!=null || resultCard);
             applyPlan.IsEnabled=button.Length>0;
-            UI.Name(applyPlan,button.Length>0?button:"Обработка");
             applyPlan.ToolTip=null;
             reviewStatus.Text=state==Orbi.Mood.Done?"Готово":state==Orbi.Mood.Review?(ask?"Жду ответа":"Жду подтверждения"):"Остановлено";
             expression=state;AnimateAgent();

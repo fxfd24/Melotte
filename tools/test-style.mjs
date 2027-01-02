@@ -183,7 +183,53 @@ async function route(p,num) {
   await p.locator('.chapters .earlier').click()
   await p.waitForFunction(()=>document.querySelector('.stepcount').textContent.trim().startsWith('1 /'))
 }
-try {
+async function checkVisionStory() {
+  for(const [width,height] of [[1440,900],[1024,760],[844,390],[390,844],[320,640]]) {
+    const p=await page(width,height,{javaScriptEnabled:width!==320,reducedMotion:width>1024?'no-preference':'reduce'})
+    await p.goto(url+'blog/')
+    await fits(p)
+    if(width===1440 || width===390) await p.locator('.vision-teaser').screenshot({path:join(out,'vision-link-'+width+'.png')})
+    await p.locator('.vision-teaser').click()
+    assert.equal(p.url(),url+'blog/aylbi-vision/')
+    assert.equal(await p.locator('.v-sky circle').count(),564)
+    await fits(p)
+    const clipped=()=>p.evaluate(()=>[...document.querySelectorAll('.vision h1,.vision h2,.vision p,.vision label,.vision .v-screen,.vision dd,.vision li,.vision .v-bars,.vision a')]
+      .filter(el=>el.offsetWidth && (el.getBoundingClientRect().left < -1 || el.getBoundingClientRect().right>innerWidth+1 || el.scrollWidth>el.clientWidth+2 && getComputedStyle(el).display!=='inline'))
+      .map(e=>[e.tagName,e.className,e.textContent.trim().slice(0,30),e.scrollWidth,e.clientWidth]))
+    assert.deepEqual(await clipped(),[])
+    assert.equal(await p.locator('.v-find-after').isVisible(),true)
+    assert.equal(await p.locator('.v-point:visible').count(),1)
+    assert.equal(await p.locator('.v-screen img').evaluate(i=>i.complete&&i.naturalWidth===720),true)
+    await p.screenshot({path:join(out,'vision-'+width+'.png'),animations:'disabled'})
+    if(width===1440 || width===390) await snap(p,'vision-full-'+width)
+    await p.locator('[for=v-before]').click()
+    assert.equal(await p.locator('.v-find-before').isVisible(),true)
+    assert.equal(await p.locator('.v-point:visible').count(),0)
+    await p.locator('[for=v-missing]').click()
+    assert.equal(await p.locator('.v-missing-before').isVisible(),true)
+    assert.equal(await p.locator('.v-absent-before').isVisible(),true)
+    await p.locator('#v-before').focus()
+    await p.keyboard.press('ArrowRight')
+    assert.equal(await p.locator('.v-missing-after').isVisible(),true)
+    assert.equal(await p.locator('.v-point:visible').count(),0)
+    await fits(p)
+    await p.locator('#v-missing').focus()
+    await p.keyboard.press('ArrowLeft')
+    assert.equal(await p.locator('.v-search-after').isVisible(),true)
+    if(width===1440) {
+      await p.evaluate(()=>document.documentElement.style.fontSize='200%')
+      await fits(p)
+      assert.deepEqual(await clipped(),[])
+    }
+    await p.locator('header .small-cta').click()
+    await p.locator('.crew-teaser').click()
+    await p.locator('.return-link').click()
+    assert.equal(p.url(),url+'blog/')
+    await p.close()
+  }
+  console.log('vision article, 564 results, both examples, keyboard, team, zoom, no JS OK')
+}
+async function checkMapAndStyles() {
   for(const [width,height] of [[1360,840],[390,844],[320,640]]) {
     const p=await page(width,height)
     await p.goto(url+'style/#v1-412100')
@@ -318,6 +364,11 @@ try {
   await checkReel(p);await p.close()
   assert.deepEqual(errors,[])
   console.log('offline ZIP and console OK')
+}
+try {
+  await checkVisionStory()
+  assert.deepEqual(errors,[])
+  if(!process.argv.includes('--vision-only')) await checkMapAndStyles()
 } catch(e) {
   console.error(errors.slice(0,6));throw e
 } finally {await browser.close();server.close()}

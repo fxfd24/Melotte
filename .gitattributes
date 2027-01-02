@@ -2,3 +2,5 @@
 VERSION text eol=lf
 linux/**/*.sh text eol=lf
 linux/**/*.py text eol=lf
+# The local vision example and the article compare this exact fixture by digest.
+site/static/vision-window.svg text eol=lf

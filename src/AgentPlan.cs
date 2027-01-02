@@ -75,7 +75,14 @@ namespace Orbit {
         public ControlView Item;
         public DeskApp App;
         public Scene View;
-        public bool Observed;
+        public bool Observed,FromPicture;
+        // A confirmed semantic alias or a manual choice may narrow an OPEN
+        // request to activation alone. It never grants any additional rights.
+        internal bool ResolvedName;
+        internal bool OpensOnly(string goal) {
+            return Op==Operation.Open && App!=null && new TaskText(goal).JustActivate(App,ResolvedName);
+        }
+        public WindowPicture.Spot ReviewedSpot;
         public string Text {
             get {
                 switch(Op) {
@@ -104,6 +111,7 @@ namespace Orbit {
         }
         public string Trace {get{return Text+(Op==Operation.Type?" «"+Argument+"»":"");}}
         public bool Review(string goal,WindowPermit permit=null) {
+            if(FromPicture) return true;
             // Only a live grant can cover a low-risk step. Model text never grants access.
             if(Op==Operation.Wait || Op==Operation.Up || Op==Operation.Down) return false;
             if(permit==null) return true;
@@ -168,32 +176,24 @@ OPEN selects an app. CLICK selects a matching visible item. [new] means a contro
                 Options.Add(direct);Prompt="";
                 return;
             }
-            bool scoped=view!=null && permit!=null && intent.ExactDraft;
+            if(view==null) {
+                windows=apps;
+                Prompt=WindowPrompt(apps);
+                return;
+            }
+            bool scoped=permit!=null && intent.ExactDraft;
             bool canFinish=true;
             var text=new StringBuilder();
             text.AppendLine("Задача: "+Short(goal,1050));
             if(past.Count>0) text.AppendLine("Already performed (do not repeat):\n"+String.Join("\n",past.Skip(Math.Max(0,past.Count-7)).Select(s=>Short(s,130))));
             if(view!=null && permit!=null && permit.Playback==null && permit.CheckSection(view)) {
                 text.AppendLine("The selected section is now open. Title: "+Short(view.Title,135));
+                if(permit.Navigation!=null) text.AppendLine("Requested destination: "+permit.Navigation.Destination);
                 text.AppendLine("DONE if the title means the requested section, even in another language. Otherwise ASK. Do nothing else.");
                 Add("DONE",Operation.Done);Add("ASK",Operation.Ask);
                 Prompt=text.ToString();return;
             }
-            if(view==null) {
-                text.AppendLine("Выбери программу, которая нужна для задачи. OPEN запускает или активирует её.");
-                if(intent.ExactDraft) {
-                    text.AppendLine("Адресат: "+intent.Recipient+". Это имя в приложении.");
-                    if(intent.ApplicationHint.Length>0) {
-                        var ranked=apps.Select(a=>new {App=a,Rank=DesktopActions.AppScore(a.Name,intent.ApplicationHint)})
-                            .OrderByDescending(a=>a.Rank).ToArray();
-                        if(ranked.Length>0 && ranked[0].Rank>0) {
-                            apps=ranked.Select(a=>a.App).ToArray();
-                            if(ranked.Length==1 || ranked[1].Rank<ranked[0].Rank)
-                                text.AppendLine("Ближайшее имя приложения для «"+intent.ApplicationHint+"»: "+Short(apps[0].Name,65)+". При сомнении уточни.");
-                        }
-                    }
-                }
-            } else {
+            {
                 text.AppendLine("Active window: "+view.App.Name+" / "+Short(view.Title,135));
                 if(view.VisibleSelection.Length>0) text.AppendLine("Already selected: "+Short(view.VisibleSelection,145));
                 bool canSearch=view.Controls.Any(c=>c.Enabled && c.Search);
@@ -271,8 +271,8 @@ OPEN selects an app. CLICK selects a matching visible item. [new] means a contro
                 Add("WAIT",Operation.Wait);text.AppendLine("WAIT подождать загрузки");
             }
             int ordinal=0;
-            foreach(var app in apps.Where(a=>view==null || !scoped && a!=view.App && Score(a.Name,intent.Instruction)>0 &&
-                !String.Equals(a.Name,view.App.Name,StringComparison.OrdinalIgnoreCase)).Take(view==null?55:5)) {
+            foreach(var app in apps.Where(a=>!scoped && a!=view.App && Score(a.Name,intent.Instruction)>0 &&
+                !String.Equals(a.Name,view.App.Name,StringComparison.OrdinalIgnoreCase)).Take(5)) {
                 if(text.Length>4200) break;
                 string code="OPEN"+(++ordinal);
                 Add(code,Operation.Open,null,app);
@@ -309,8 +309,8 @@ OPEN selects an app. CLICK selects a matching visible item. [new] means a contro
         public async Task<DeskAction> Next(LocalBrain brain,string key,IProgress<string> progress,CancellationToken cancel) {
             cancel.ThrowIfCancellationRequested();
             if(direct!=null) return direct;
-            string answer=await brain.Ask(key,SystemText,Prompt,"choice",progress,cancel,Options.Select(x=>x.Id).ToArray()).ConfigureAwait(false);
-            return Decode(answer);
+            if(view==null) return await RouteByName(brain,key,progress,cancel).ConfigureAwait(false);
+            return Decode(await brain.Ask(key,SystemText,Prompt,"choice",progress,cancel,Options.Select(x=>x.Id).ToArray()).ConfigureAwait(false));
         }
     }
 }

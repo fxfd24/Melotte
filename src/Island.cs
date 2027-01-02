@@ -31,6 +31,13 @@ namespace Orbit {
         public Island(bool check,bool trayStart) {
             checking=check;quiet=trayStart;nativeLayout=!check;
             prefs=check?new Preferences():Preferences.Load();
+#if VISION_PREVIEW && ATLEYRA_PREVIEW
+            // Dedicated local test build. Never open the stable chat or preferences.
+            if(!check) {
+                modelStore=ModelStore.PreviewWeights(Hardware.Detect());
+                if(modelStore!=null && !System.IO.File.Exists(Preferences.PathName)) prefs.Brain=VisionModel.Key;
+            }
+#endif
             night=Artwork.Night(3);
             if (!check && !System.IO.File.Exists(Preferences.PathName)) {
                 prefs.Monitor=Array.FindIndex(System.Windows.Forms.Screen.AllScreens,s=>s.Primary);

@@ -1,0 +1,94 @@
+<article class="vision wrap">
+  <section class="v-intro" aria-labelledby="v-title">
+    <div class="v-heading">
+      <div class="v-tag"><span class="v-spark" aria-hidden="true"></span>В разработке · Windows</div>
+      <h1 id="v-title">Как Айлби<br><em>видит экран</em></h1>
+      <p>Как найти поиск, если у кнопки нет подписи? Раньше Айлби искал слово «Поиск». Теперь он может узнать лупу в углу окна.</p>
+      <a class="v-jump" href="#results">Сравнить результаты <span aria-hidden="true">↓</span></a>
+    </div>
+    <div class="v-lab">
+      <div class="v-orbits" aria-hidden="true"><i></i><i></i><i></i></div>
+      <fieldset class="v-switch">
+        <legend class="sr">Сравни две версии на одном вымышленном окне</legend>
+        <input type="radio" class="sr" name="version" id="v-before" aria-label="До, по подписям">
+        <input type="radio" class="sr" name="version" id="v-after" aria-label="После, по изображению" checked>
+        <input type="radio" class="sr" name="task" id="v-find" aria-label="Найти лупу" checked>
+        <input type="radio" class="sr" name="task" id="v-missing" aria-label="Найти отсутствующий альбом">
+        <div class="v-segments">
+          <label for="v-before">До</label><label for="v-after">После</label>
+        </div>
+        <div class="v-prompt">
+          <img alt="" src="../../assets/aylbi-badge-23.png" width="360" height="264">
+          <div><span class="v-on-find">Покажи, где здесь кнопка поиска</span><span class="v-on-missing">Покажи альбом «Зима»</span></div>
+        </div>
+        <div class="v-screen">
+          <img alt="В окне три альбома. Север, Орбита и Рассвет. Лупа на панели вверху справа, между сеткой и троеточием." src="../../assets/vision-window.svg" width="720" height="396">
+          @SEARCH@@ABSENT@
+        </div>
+        <div aria-live="polite" class="v-response">
+          <p class="v-find-before">Айлби завершил поиск, не указав ни одной точки.</p>
+          <p class="v-find-after">Айлби попал в область кнопки поиска.</p>
+          <p class="v-missing-before">Айлби ошибся и указал на слово «Альбомы».</p>
+          <p class="v-missing-after">Айлби верно ответил, что альбома «Зима» нет.</p>
+        </div>
+        <div class="v-questions"><label for="v-find">Найти лупу</label><label for="v-missing">А если цели нет?</label></div>
+      </fieldset>
+    </div>
+  </section>
+  <div class="v-credit">
+    <span>Исследование <a href="../developers/fxfd24/">@fxfd24</a> · 2 января 2027</span>
+    <span>Вымышленное окно, ответы из теста. Сайт не видит твой экран.</span>
+  </div>
+
+  <section class="v-comparison" id="results" aria-labelledby="v-r-title">
+    <div class="v-tag">Один ноутбук · Одна и та же Qwen 3.5 4B</div>
+    <h2 id="v-r-title">Сколько раз Айлби<br> <em>попал в цель</em></h2>
+    <div class="v-total">
+      <div><span>По подписям</span><strong>@OLD_PCT@<small> %</small></strong><span>@OLD@ из 564</span></div>
+      <svg viewBox="0 0 110 44" width="108" height="44" aria-label="Стало" role="img"><path d="M2 22H104m-19-19 20 19-20 19" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><span>По изображению</span><strong>@NEW_PCT@<small> %</small></strong><span>@NEW@ из 564</span></div>
+    </div>
+    <p class="v-lede">Проверили просьбу «Покажи». На каждом снимке Айлби должен был указать одно место или сказать, что цели нет. В общий результат входят и верные отказы. Реальных нажатий в этой проверке не было.</p>
+    <div class="v-bars">@COMPARISON@</div>
+    <div class="v-constellation">
+      <div><h3>Как изменились ответы</h3><span>Одна точка — одно задание</span></div>
+      @SKY@
+    </div>
+  </section>
+
+  <section class="v-split" aria-labelledby="v-errors">
+    <div><div class="v-tag">Цена ошибки</div><h2 id="v-errors">Иногда важнее<br> <em>не нажимать</em></h2></div>
+    <div class="v-body">
+      <p>В первом эксперименте модель сразу называла координаты. Она дала @EARLY@ верных ответов из 564. Но когда нужного элемента не было, в @EARLY_MISSING@ случае из 54 она всё равно указывала на что-то другое.</p>
+      <p><strong>«Покажи».</strong> Теперь Айлби сначала ищет нужный элемент. В @HITS@ заданиях из 510 он указал верное место. Когда цели не было, в @REFUSALS@ случаях Айлби заметил это, в @MISSING@ ошибся, ещё @MISSED@ остановила защита.</p>
+      <p><strong>«Нажми».</strong> Здесь Айлби строже. На тех же 54 заданиях он верно отказался @STRICT_REFUSALS@ раз и предложил лишнюю точку @STRICT_FALSE@ раз. За осторожность приходится платить пропусками. Из 510 видимых целей он нашёл @STRICT_HITS@.</p>
+      <p>В приложении одной точки для клика недостаточно. Айлби ищет в этом месте доступную кнопку Windows, показывает её название и ждёт твоего подтверждения. Если окно или кнопка изменились, он останавливается.</p>
+    </div>
+  </section>
+  <section class="v-timing" aria-labelledby="v-time">
+    <div><div class="v-tag">Скорость ответа</div><h2 id="v-time">Сколько приходится ждать</h2></div>
+    <dl><div><dt>По подписям</dt><dd>@TIME_BEFORE@ с</dd></div><div><dt>По картинке</dt><dd>@TIME_AFTER@ с</dd></div></dl>
+    <p>Это медиана ответов уже запущенной модели. Первый запрос с запуском зрения занял @START@ с. На 95 % следующих запросов модель отвечала за @P95@ с или быстрее. Отдельно чтение и подготовка снимка занимали в среднем @READ@ мс.</p>
+    <p>В тесте модель оставалась в памяти между кадрами. В приложении Айлби закрывает процесс после обработки личного снимка, поэтому новый поиск может потребовать повторного запуска.</p>
+  </section>
+
+  <section class="v-split v-protocol" aria-labelledby="v-method">
+    <div><div class="v-tag">Методика SkyCUA</div><h2 id="v-method">Как мы<br> <em>проверяли</em></h2></div>
+    <div class="v-body">
+      <p>Взяли проверку поиска цели на снимке из <a href="https://arxiv.org/pdf/2612.48821#page=9">исследования SkyCUA</a>. На одном ноутбуке с GeForce RTX 4060 Laptop запустили две версии Айлби. У обеих одна модель и одинаковый порядок заданий.</p>
+      <ol>
+        <li><strong>251 снимок, 564 задания.</strong> Публичный набор <a href="https://github.com/xlang-ai/OSWorld-G/tree/daa6bd8e0e629f0917ad2984df930bf0bd967540/benchmark">OSWorld-G</a> в исходной разметке. Один экран может содержать несколько целей.</li>
+        <li><strong>Один ответ на задание.</strong> Айлби получает просьбу и снимок. В старом варианте модель видит только распознанные подписи. Проверочная область остаётся у программы подсчёта.</li>
+        <li><strong>Независимая сверка.</strong> Для видимой цели точка должна попасть внутрь прямоугольника или многоугольника. Если цели нет, засчитывается только явный отказ. Так работает <a href="https://github.com/Accio-org/SkyCUA/blob/41490cd327296e3fdfae4b166487cea679f2cfa6/tools/evaluate.py">проверка авторов</a>.</li>
+      </ol>
+      <p>До модели не дошло @BLOCKS@ заданий. В @PRIVACY@ случаях сработала проверка приватности, ещё @REQUESTS@ остановила проверка команды. Все остались в общем зачёте. Здесь мы измеряем поиск на одном кадре. Скорость управления ПК и выполнение целого поручения проверяются отдельно.</p>
+    </div>
+  </section>
+  <section class="v-access" aria-labelledby="v-access-title">
+    <div class="v-tag">В тестовой сборке для Windows</div>
+    <h2 id="v-access-title">Одно окно.<br><em>Одна задача.</em></h2>
+    <p>Напиши в чат «Покажи, где здесь кнопка поиска». Проверь название программы и нажми «Начать». Зрение включено сразу. Для Qwen 3.5 4B в первый раз появится «Скачать и начать». Модуль займёт 641 МиБ.</p>
+    <p>Айлби обрабатывает снимок на твоём ПК. Можно выбрать «Без снимка» до начала или нажать «Стоп» в любой момент.</p>
+    <a class="v-jump" href="../"><span aria-hidden="true">←</span> Вернуться в блог</a>
+  </section>
+</article>

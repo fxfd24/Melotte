@@ -20,8 +20,13 @@ namespace Orbit {
 #else
         internal static readonly bool Preview=false;
 #endif
+#if VISION_PREVIEW && ATLEYRA_PREVIEW
+        internal static string Instance {get{return ".VisionPreview";}}
+        internal static string Folder {get{return "Atleyra-Vision-Preview";}}
+#else
         internal static string Instance {get{return Preview?".Preview":Store?".Store":"";}}
         internal static string Folder {get{return Preview?"Atleyra-Preview":Store?"Atleyra-Store":"OrbitIsland";}}
+#endif
         internal const string StoreUpdates="ms-windows-store://downloadsandupdates";
         internal static bool OpenSystemPage(bool updates) {
             try {

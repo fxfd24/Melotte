@@ -35,6 +35,8 @@ namespace Orbit {
             ReadOnly=Regex.IsMatch(syntax,@"\b(?:ничего не (?:меняй|изменяй|трогай)|без изменений|без правок|do not change anything|read only)\b",RegexOptions.IgnoreCase);
             Send=send.IsMatch(syntax) && !Negated;
             ExplicitEnter=!Negated && Regex.IsMatch(syntax,@"\b(?:нажми(?:те)?|нажать|press|hit)\s+(?:клавишу\s+)?(?:enter|return|энтер|ввод)\b",RegexOptions.IgnoreCase);
+            Fields=ParseFields(Request,matches);
+            if(Fields!=null) {Instruction=syntax.Trim();return;}
             HasSymbol=symbols.IsMatch(Request);
             // In "введи в поле города" the word "поле" is not an application
             // and the word after it is not a message recipient.
@@ -123,14 +125,17 @@ namespace Orbit {
             return !String.IsNullOrEmpty(a) && String.Equals(a,b,StringComparison.OrdinalIgnoreCase);
         }
         public bool MatchesField(ControlView item) {
-            if(FieldLabel=="" || !item.Edit || item.Search || item.Visual || !SafeName(item.Name)) return false;
+            return FieldMatches(item,FieldLabel);
+        }
+        internal static bool FieldMatches(ControlView item,string expected) {
+            if(expected=="" || !item.Edit || item.Search || item.Visual || !SafeName(item.Name)) return false;
             string label=Mini.Clean(item.Name);
             if(label.Length==0) return false;
-            if(FieldLabel==label || FieldLabel==label+"а") return true;
+            if(expected==label || expected==label+"а") return true;
             string stem=label.Substring(0,label.Length-1);
-            return label.EndsWith("ие",StringComparison.Ordinal) && FieldLabel==stem+"я" ||
-                label.EndsWith("а",StringComparison.Ordinal) && (FieldLabel==stem+"ы" || FieldLabel==stem+"и") ||
-                label.EndsWith("я",StringComparison.Ordinal) && FieldLabel==stem+"и";
+            return label.EndsWith("ие",StringComparison.Ordinal) && expected==stem+"я" ||
+                label.EndsWith("а",StringComparison.Ordinal) && (expected==stem+"ы" || expected==stem+"и" || expected==stem+"у") ||
+                label.EndsWith("я",StringComparison.Ordinal) && (expected==stem+"и" || expected==stem+"ю");
         }
         public bool AtDestination(Scene scene) {
             if(scene==null || Recipient.Length==0) return false;
@@ -175,6 +180,7 @@ namespace Orbit {
         public ControlView Pressed {get;private set;}
         public bool ChoseTab {get;private set;}
         public bool Vision {get;private set;}
+        public bool Picture {get;private set;}
         readonly bool automatic;
         public string DraftKey {get;private set;}
         public string DraftTitle {get;private set;}
@@ -183,12 +189,18 @@ namespace Orbit {
         public string Draft {get;private set;}
         public bool Submitted {get;private set;}
         public bool HasDraft {get{return !String.IsNullOrEmpty(DraftKey);}}
-        public WindowPermit(DeskApp approved,string goal,bool vision,bool allowAutomatic=true) {
+        public WindowPermit(DeskApp approved,string goal,bool vision,bool allowAutomatic=true,bool picture=false) {
             app=approved;handle=approved.Window;pid=approved.Pid;started=approved.Started;
-            Vision=vision;Text=new TaskText(goal);automatic=allowAutomatic;
+            Picture=picture;Vision=vision || picture;Text=new TaskText(goal);automatic=allowAutomatic;
             Playback=Text.Negated?null:PlaybackGoal.Read(goal);
+            Navigation=NavigationTarget.Parse(Text);
         }
         public void AllowVision() {Vision=true;}
+        internal void EndVision() {Picture=false;Vision=false;}
+        internal bool CanLocate(Scene scene,string goal,string model) {
+            return Picture && model==VisionModel.Key && Bound(scene,goal) && !scene.Truncated &&
+                !Submitted && !HasDraft && !Text.Refusal;
+        }
         public bool Bound(Scene scene,string goal) {
             return handle!=IntPtr.Zero && pid!=0 && started!=0 && scene!=null && scene.App==app &&
                 app.Window==handle && app.Pid==pid && app.Started==started && Text.Request==goal && (!scene.Visual || Vision);
@@ -199,6 +211,7 @@ namespace Orbit {
         }
         public bool Allows(DeskAction step,string goal) {
             var scene=step.View;var item=step.Item;
+            if(Text.Fields!=null) return automatic && filled>0 && Bound(scene,goal) && NextInForm(step);
             if(!automatic || Text.Refusal || Text.ReadOnly || Submitted || HasDraft || !Bound(scene,goal) || item==null || item.Visual || !item.Enabled ||
                 !scene.Controls.Contains(item) || Text.Negated) return false;
             // The playback card never grants generic row selection or typing.
@@ -215,6 +228,7 @@ namespace Orbit {
             return TaskText.Composer(item) && item==EmptyComposer(scene) && step.Argument==Text.Payload;
         }
         public void Record(DeskAction step) {
+            if(Text.Fields!=null) RecordField(step);
             RememberControls(step);
             if(Playback!=null && step.Op==Operation.Click && Playback.Desired(step.Item)) Pressed=step.Item;
             if(Playback!=null && step.Op==Operation.Click && step.Item.Tab) ChoseTab=true;
@@ -255,6 +269,8 @@ namespace Orbit {
                 throw new InvalidDataException("Изменились задача или окно. Начни заново.");
             if(Text.Refusal || Text.ReadOnly && (step.Op==Operation.Type || step.Op==Operation.Enter || step.Op==Operation.Click))
                 throw new InvalidDataException("Оставил окно без изменений.");
+            if(Text.Fields!=null && !NextInForm(step))
+                throw new InvalidDataException("Форма изменилась. Проверь уже заполненные поля.");
             if(Playback!=null && (Pressed!=null || step.Op==Operation.Click && PlaybackGoal.Role(step.Item)!=0 &&
                 (!Playback.Desired(step.Item) || !Playback.Here(step.View) || ChoseTab && !Playback.Titled(step.View) ||
                     !PlaybackGoal.Unique(step.View,step.Item))))

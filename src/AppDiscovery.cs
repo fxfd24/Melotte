@@ -100,19 +100,18 @@ namespace Orbit {
         public static DeskApp[] Discover(string goal,IntPtr current,CancellationToken cancel) {
             cancel.ThrowIfCancellationRequested();
             var playback=PlaybackGoal.Read(goal);
-            if(playback!=null && playback.UseForeground) {
-                var focus=Inspect(current);
+            var intent=new TaskText(goal);
+            bool foreground=playback!=null && playback.UseForeground || PictureRequest.UseFront(intent);
+            // Deictic requests must not be sent to a different application.
+            if(intent.Fields!=null || foreground && !PictureRequest.NamedHost(intent)) {
+                var focus=Inspect(current,true);
                 return focus!=null && Usable(focus.App) && !Cloaked(current)?
                     new[]{Bound(focus,current)}:new DeskApp[0];
             }
-            var apps=new List<DeskApp>();
-            EnumWindows(delegate(IntPtr window,IntPtr unused) {
-                if(cancel.IsCancellationRequested) return false;
-                var info=Inspect(window);
-                if(info!=null && Usable(info.App) && !Cloaked(window)) apps.Add(Bound(info,current));
-                return apps.Count<160;
-            },IntPtr.Zero);
-            cancel.ThrowIfCancellationRequested();
+            var apps=RunningWindows(current,cancel);
+            bool ambiguous;
+            var named=NamedWindow(intent,apps,out ambiguous);
+            if(named!=null || ambiguous) return apps.ToArray();
             ReadPackages(apps,cancel);
             foreach(var folder in new[]{Environment.SpecialFolder.Programs,Environment.SpecialFolder.CommonPrograms}) {
                 string root=Environment.GetFolderPath(folder);
@@ -133,7 +132,6 @@ namespace Orbit {
             // Resolve a package/shortcut to the running window by OS identity,
             // not by a possibly duplicated caption or a model-supplied path.
             PreferRunning(apps,cancel);
-            var intent=new TaskText(goal);
             string query=intent.ApplicationHint.Length==0?intent.Instruction:intent.ApplicationHint;
             return apps.OrderByDescending(a=>AppScore(a.Name,query)).ThenByDescending(a=>a.Current)
                 .ThenByDescending(a=>a.Window!=IntPtr.Zero).ThenBy(a=>a.Name)
@@ -195,12 +193,12 @@ namespace Orbit {
             return GetWindowThreadProcessId(window,out id)!=0 && id==ownId;
         }
         static bool ApprovedFront(DeskApp app) {
-            return GetForegroundWindow()==app.Window && !IsIconic(app.Window) && Matches(app,Inspect(app.Window),0);
+            return GetForegroundWindow()==app.Window && !IsIconic(app.Window) && Matches(app,Inspect(app.Window,true),0);
         }
         public static bool Restore(DeskApp app,CancellationToken cancel) {
             cancel.ThrowIfCancellationRequested();
             if(ApprovedFront(app)) return true;
-            if(!OurWindow(GetForegroundWindow()) || !Matches(app,Inspect(app.Window),0)) return false;
+            if(!OurWindow(GetForegroundWindow()) || !Matches(app,Inspect(app.Window,true),0)) return false;
             if(IsIconic(app.Window)) ShowWindowAsync(app.Window,9);
             SetForegroundWindow(app.Window);
             for(int i=0;i<16;i++) {
@@ -232,7 +230,7 @@ namespace Orbit {
             }
             for(int i=0;i<100;i++) {
                 if(cancel.WaitHandle.WaitOne(120)) cancel.ThrowIfCancellationRequested();
-                var candidate=Inspect(GetForegroundWindow());
+                var candidate=Inspect(GetForegroundWindow(),true);
                 if(Matches(app,candidate,pid)) {
                     app.Window=candidate.Window;app.Started=candidate.Started;app.Pid=candidate.ProcessId;app.Process=candidate.App;
                     return;

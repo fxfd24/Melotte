@@ -11,3 +11,4 @@ __pycache__/
 # Local interface reference and its print proofs
 /output/
 /tmp/pdfs/
+/.codex-attachments/

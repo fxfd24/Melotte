@@ -18,9 +18,15 @@ namespace Orbit {
             public TaskCompletionSource<string> Approval;
             public readonly List<string> Trail=new List<string>();
             public bool Ask,Asked,Compact,Escape,Opening,ReadImage,Briefed,LostFocus;
+            public WindowSight Sight;
+            public bool Choosing;
+            public DeskAction Proposal;
+            public string ProposalGoal;
+            public bool WithoutImage,ShowPicture,Looked;
             public AgentOverlay Overlay;
             public void Cancel() {
                 Stop.Cancel();ReleaseScreen();
+                if(Permit!=null) Permit.EndVision();
                 if(Approval!=null) Approval.TrySetCanceled();
             }
             public void ReleaseScreen() {
@@ -138,6 +144,7 @@ namespace Orbit {
         void StopFlight() {
             var run=flight;
             if(run==null) return;
+            HideWindowChoice();
             flight=null;ai=null;
             if(run.Escape) UnregisterHotKey(hwnd,101);
             run.Cancel();
@@ -145,9 +152,19 @@ namespace Orbit {
         }
         void ApproveStep() {
             var run=flight;
-            if(run==null || run.Approval==null || run.Compact || !applyPlan.IsEnabled) return;
+            if(run==null || run.Approval==null || run.Compact || run.Choosing || !applyPlan.IsEnabled ||
+                run.Proposal!=null && run.Proposal.App==null) return;
             string answer=run.Ask?clarification.Text.Trim():"OK";
             if(answer.Length==0) {clarification.Focus();return;}
+            // Freeze the visible choice at the keystroke. A different task or
+            // window gets a new card. Nothing is stored in user preferences.
+            if(run.Opening) {
+                run.ReadImage=OfferVision && !run.WithoutImage;
+                run.ShowPicture=run.ReadImage && run.Sight!=WindowSight.Labels;
+                run.Opening=false;
+                changeWindow.IsEnabled=false;
+                sightChoice.IsEnabled=false;
+            }
             applyPlan.IsEnabled=false;
             run.Approval.TrySetResult(answer);
         }
@@ -159,9 +176,9 @@ namespace Orbit {
             run.Approval=new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             CompactFlight(false);
             Review(title,detail,note,button,Orbi.Mood.Review,ask);
+            if(run.Opening && run.Proposal!=null && run.Proposal.App==null) ChooseWindow();
             string reply=await run.Approval.Task;
-            run.Approval=null;run.Briefed=true;
-            if(run.Opening) {run.ReadImage=allowVision.IsChecked==true;run.Opening=false;}
+            run.Approval=null;run.Briefed=true;run.Proposal=null;run.ProposalGoal=null;
             token.ThrowIfCancellationRequested();
             if(flight!=run || page!=Page.Agent || !expanded || reviewBrain!=BrainKey || original!=phraseBox.Text)
                 throw new OperationCanceledException();
@@ -172,6 +189,9 @@ namespace Orbit {
             return reply;
         }
         static string ApprovalBody(DeskAction action,string goal,string target,string entered,WindowPermit permit=null) {
+            if(permit!=null && permit.FieldReview(action))
+                return action.View.App.Name+"  ·  "+action.View.Title+"\n\n"+permit.FieldSummary;
+            if(action.FromPicture) return action.View.App.Name+"\nКнопка «"+action.Item.Name+"»\n\n"+goal;
             if(permit!=null && permit.Submission(action) && permit.HasDraft) {
                 var draft=permit.CheckedDraft(action.View);
                 if(draft==null) throw new InvalidDataException("Черновик изменился. Отправка остановлена.");
@@ -184,6 +204,7 @@ namespace Orbit {
                     (name.Length>0 && action.View.Title!=name?"\n"+action.View.Title:"")+"\n\n«"+draft.Value+"»";
             }
             if(action.Op==Operation.Open) {
+                if(action.App==null) return goal;
                 var message=new TaskText(goal);
                 if(message.Addressed) return action.Detail+"\nКому · "+message.Recipient+"\nТекст · «"+message.Payload+"»";
                 return action.Detail+"\n\n"+goal;
@@ -196,6 +217,15 @@ namespace Orbit {
             return detail;
         }
         static string ApprovalNote(DeskAction action,string goal=null,WindowPermit permit=null) {
+            if(permit!=null && permit.FieldReview(action))
+                return "Проверь все значения. Айлби заполнит только эти пустые поля без отправки.";
+            if(action.Op==Operation.Open && action.App==null) return "Выбери окно для этой задачи.";
+            if(action.OpensOnly(goal))
+                return "Только открою приложение. Содержимое окна читать не буду.";
+            if(action.Op==Operation.Open && new TaskText(goal).Fields!=null)
+                return "Проверю поля без снимка. Перед вводом покажу весь список.";
+            if(action.FromPicture)
+                return "Проверь название. Айлби нажмёт эту кнопку один раз и остановится.";
             if(permit!=null && permit.ConfirmField(action))
                 return "Айлби показал поле без подписи. Проверь его перед вводом. Отправка требует отдельного решения.";
             if(permit!=null && permit.HasDraft && permit.Submission(action))
@@ -205,6 +235,8 @@ namespace Orbit {
             if(playback!=null)
                 return "Разреши прочитать окно, "+(playback.Destination(action.App)==""?"":"выбрать указанную вкладку, ")+
                     "один раз нажать «"+playback.Button+"» и проверить плеер.";
+            if(action.Op==Operation.Open && PictureRequest.Indicate(new TaskText(goal)))
+                return "Покажу, где находится цель. Ничего нажимать и вводить не буду.";
             if(action.Op==Operation.Open) return new TaskText(goal).ExactDraft?
                 "Айлби проверит окно, найдёт адресата и подготовит черновик. Для отправки спросит ещё раз.":
                 "Айлби сможет читать окно, искать и открывать точные совпадения. Ввод текста потребует подтверждения.";
@@ -217,6 +249,8 @@ namespace Orbit {
             return "Проверь, в какое поле попадёт текст. Он может стать виден другим.";
         }
         static string AuthorizeLabel(DeskAction action,string goal=null) {
+            if(action.OpensOnly(goal)) return "Открыть";
+            if(action.FromPicture) return "Нажать один раз";
             switch(action.Op) {
                 case Operation.Open:return new TaskText(goal).ExactDraft?"Подготовить":"Начать";
                 case Operation.Type:return "Ввести текст";
@@ -239,11 +273,12 @@ namespace Orbit {
             string key=BrainKey;
             // WM_ACTIVATE reports the previous foreground window. This is a
             // routing hint only. Inspect its live identity and ask on every task.
-            var start=previousApp!=IntPtr.Zero?previousApp:commandTarget;
+            var start=PreviousHandle();
             run.Step=1;AssistantStatus(null);
             Busy(run,"Ищу приложения…");
             string result="Достигнут предел шагов. Проверь результат в приложении.";
             bool finished=false,verified=false;
+            bool keepFocus=false;
             try {
                 var apps=await Task.Run(()=>DesktopActions.Discover(goal,start,token),token);
                 DeskApp app=null;
@@ -258,7 +293,7 @@ namespace Orbit {
                         if(run.Overlay==null) await ShowScreen(run,null);
                         scene=await Task.Run(delegate {
                             if(!DesktopActions.Restore(app,token)) throw new InvalidDataException("Сменилось активное окно. Продолжи вручную.");
-                            return DesktopActions.Observe(app,scan,token,run.ReadImage);
+                            return DesktopActions.Observe(app,scan,token,run.ReadImage && !run.ShowPicture);
                         },token);
                     }
                     token.ThrowIfCancellationRequested();
@@ -297,8 +332,23 @@ namespace Orbit {
                     var log=new Progress<string>(text=>{
                         if(flight==run && run.Compact && run.Step==step && run.State==Orbi.Mood.Planning) progressTitle.Text=text;
                     });
-                    var action=await plan.Next(plan.NeedsModel?Brain:null,key,log,token);
+                    DeskAction action;
+                    var named=scene==null?null:PictureRequest.NamedControl(run.Permit,scene,goal);
+                    if(named!=null)
+                        action=await PointToControl(run,scene,named,goal,key);
+                    else if(scene!=null && !run.Looked && PictureRequest.ShouldLocate(run.Permit,scene,goal,key,plan))
+                        action=await FindInWindow(run,scene,apps,goal,key,log);
+                    else if(scene!=null && PictureRequest.Indicate(run.Permit.Text)) {
+                        result=run.WithoutImage?"Без снимка не удалось показать цель. Окно осталось без изменений.":
+                            "Для поиска по картинке нужна локальная Qwen 3.5 4B, свободная память и полное окно.";
+                        break;
+                    } else action=await plan.Next(plan.NeedsModel?Brain:null,key,log,token);
                     token.ThrowIfCancellationRequested();
+                    if(app==null && run.Permit==null && !intent.Refusal &&
+                        (action==null || action.Op==Operation.Ask && !run.Asked) &&
+                        (PictureRequest.Relevant(intent) || PlaybackGoal.Read(goal)!=null ||
+                        !intent.Negated && !intent.ReadOnly && !intent.UnclearSymbol))
+                        action=new DeskAction {Op=Operation.Open};
                     if(action==null) {result="Модель не выбрала допустимый шаг. Уточни задачу.";break;}
                     if(action.Op==Operation.Done || action.Op==Operation.Stop) {
                         result=action.Argument;finished=action.Op==Operation.Done;verified=action.Observed;break;
@@ -319,6 +369,9 @@ namespace Orbit {
                     if(action.Op==Operation.Ask && run.Asked) {
                         result="Не удалось определить одну цель. Открой нужный элемент и повтори просьбу.";break;
                     }
+                    if(action.Op==Operation.Scan && run.WithoutImage) {
+                        result="Среди элементов Windows цель не нашлась. Снимок не делал.";break;
+                    }
                     bool submit=run.Permit!=null && run.Permit.Submission(action) && run.Permit.HasDraft;
                     if(run.Permit!=null && action.Item!=null) run.Permit.CheckStep(action,goal);
                     bool review=action.Review(goal,run.Permit);
@@ -329,12 +382,22 @@ namespace Orbit {
                             await run.Overlay.Aim(action,false);
                         }
                         run.Opening=action.Op==Operation.Open;
-                        string title=action.Op==Operation.Ask?"Вопрос Айлби":"Шаг "+run.Step+"   ·   "+(action.Op==Operation.Open?"Доступ к окну":action.Text);
+                        run.Proposal=run.Opening?action:null;
+                        run.ProposalGoal=run.Opening?goal:null;
+                        if(run.Opening) {
+                            run.Sight=Models.SightFor(key,goal);
+                            run.WithoutImage=false;run.Looked=false;
+                            sightChoice.IsEnabled=true;
+                        }
+                        string title=action.Op==Operation.Ask?"Вопрос Айлби":run.Opening?"Доступ к окну":"Шаг "+run.Step+"   ·   "+action.Text;
+                        if(action.FromPicture) title="Нажать эту кнопку?";
                         if(submit) title="Отправить сообщение?";
                         if(field) title="Ввести в это поле?";
+                        bool form=run.Permit!=null && run.Permit.FieldReview(action);
+                        if(form) title="Заполнить поля?";
                         string reply=await Permission(run,title,ApprovalBody(action,goal,run.LastTarget,run.LastInput,run.Permit),
                             ApprovalNote(action,goal,run.Permit),
-                            submit?"Отправить":AuthorizeLabel(action,goal),action.Op==Operation.Ask);
+                            submit?"Отправить":form?"Заполнить":AuthorizeLabel(action,goal),action.Op==Operation.Ask);
                         if(action.Op==Operation.Ask) {
                             if(run.Permit!=null && run.Permit.HasDraft) {
                                 result="Черновик остался в приложении. Проверь текст перед новой задачей.";break;
@@ -346,7 +409,10 @@ namespace Orbit {
                             run.Trail.Add("Уточнение пользователя: "+AgentPlan.Short(reply,200));
                             if(!intent.ExactDraft) goal=planned+"\nУточнение: "+AgentPlan.Short(reply,200);
                             if(app==null) apps=await Task.Run(()=>DesktopActions.Discover(goal,start,token),token);
-                            if(app!=null) run.Permit=new WindowPermit(app,goal,run.Permit.Vision,false);
+                            if(app!=null) {
+                                run.ShowPicture=false;
+                                run.Permit=new WindowPermit(app,goal,run.Permit.Vision,false);
+                            }
                             continue;
                         }
                     }
@@ -362,12 +428,23 @@ namespace Orbit {
                     token.ThrowIfCancellationRequested();
                     if(action.Op==Operation.Open) {
                         app=action.App;run.Window=app;scan=false;run.LastTarget=run.LastInput="";
-                        run.Permit=new WindowPermit(app,goal,run.ReadImage);
+                        if(action.OpensOnly(goal)) {
+                            // StartSelected already verified the foreground HWND and process.
+                            run.Trail.Add(action.Trace);
+                            result="Открыл «"+app.Name+"».";
+                            keepFocus=finished=verified=true;
+                            break;
+                        }
+                        run.Permit=new WindowPermit(app,goal,run.ReadImage,picture:run.ShowPicture);
                         await ShowScreen(run,null);
                     } else run.Permit.Record(action);
                     if(action.Op==Operation.Type && !action.Item.Search) run.LastInput=action.Argument;
                     if(action.Op==Operation.Click) run.LastTarget=action.Item.Label;
                     run.Trail.Add(action.Trace);
+                    if(action.FromPicture) {
+                        result="Нажал «"+action.Item.Name+"» один раз. Проверь результат в окне.";
+                        finished=true;break;
+                    }
                     // Share the existing settling delay with the activity indicator.
                     // A fast UI Automation call may finish before a single render.
                     int settle=action.Op==Operation.Open?(int)Math.Max(100,850-(Now-began)*1000):420;
@@ -384,7 +461,7 @@ namespace Orbit {
             finally {
                 if(flight==run) {
                     run.ReleaseScreen();
-                    if(IsVisible && expanded && page==Page.Agent && run.Window!=null &&
+                    if(!keepFocus && IsVisible && expanded && page==Page.Agent && run.Window!=null &&
                         GetForegroundWindow()==run.Window.Window) Activate();
                     StopFlight();
                     AssistantStatus(null);

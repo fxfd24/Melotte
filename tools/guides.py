@@ -26,6 +26,7 @@ HANDOFF = ("CONCEPT.md", "AGENTS.md", "CLAUDE.md", *GUIDES, "BRAND.md", DESIGN_S
            "docs/windows/pref-home.png", "docs/windows/model-welcome.png", "docs/windows/pref-chat.png",
            "RELEASING.md", "THIRD_PARTY.md", "models/README.md", "models/catalog.json", "docs/aylbi-windows-25.md",
            "docs/aylbi-now.md", "docs/aylbi-next.md", "docs/aylbi-evaluation.md",
+           "models/vision.json", "docs/aylbi-vision.md", "docs/aylbi-vision-results.json",
            "models/runtimes.json", "site/team.json", "site/AGENTS.md", "site/CLAUDE.md",
            "site/presets/AGENTS.md", "site/presets/CLAUDE.md", "site/presets/README.md",
            "site/presets/registry.json")

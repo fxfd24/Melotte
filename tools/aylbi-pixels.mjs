@@ -17,7 +17,11 @@ const {chromium}=createRequire(join(prefix,'package.json'))('playwright-core')
 const executablePath=[process.env.ATLEYRA_TEST_BROWSER,
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(p=>p&&existsSync(p))
-const executable=resolve(process.env.ATLEYRA_TEST_REFERENCE==='1'?'build/GroundLab-reference.exe':'build/GroundLab.exe')
+const picture=process.env.ATLEYRA_TEST_VISION==='1',reference=process.env.ATLEYRA_TEST_REFERENCE==='1'
+const quick=process.env.ATLEYRA_TEST_FAST==='1'
+assert.ok(!quick||picture,'Use a visual probe for automatic routing')
+assert.ok(!(picture&&reference),'Select only one probe')
+const executable=resolve(picture?'build/VisionLab.exe':reference?'build/GroundLab-reference.exe':'build/GroundLab.exe')
 const binary=createHash('sha256').update(readFileSync(executable)).digest('hex')
 const seed=42, side=640
 const viewport={width:side,height:side}
@@ -85,7 +89,7 @@ try {
     assert.equal(await page.evaluate(()=>window.hits),1)
   }
 
-  proc=spawn(executable,[],{windowsHide:true,stdio:['pipe','pipe','inherit']})
+  proc=spawn(executable,quick?['--auto']:[],{windowsHide:true,stdio:['pipe','pipe','inherit']})
   const exit=once(proc,'exit')
   const line=createInterface({input:proc.stdout})[Symbol.asyncIterator]()
   async function read() {
@@ -102,7 +106,8 @@ try {
   // No position, HTML or expected labels are provided to the agent.
   await reset(page,'warmup')
   const warm=await predict('Open reports')
-  assert.equal(warm.route,'local')
+  assert.equal(warm.route,picture?'image':'local')
+  assert.equal(config.protocol,quick?'aylbi-auto-v8-2':picture?'aylbi-picture-v8':undefined)
   const results=[]
   for(const [name,planned,goal] of [
     ['grid',256,'Нажимай по одной голубой плитке за раз, пока все они не погаснут.'],
@@ -113,7 +118,7 @@ try {
     let hits=0,reason='complete'
     for(let i=0;i<planned;i++) {
       const t=performance.now(), p=await predict(goal)
-      const turn={kind:p.kind,options:p.options.length,labels:p.labels.length,call_ms:p.call_ms}
+      const turn={kind:p.kind,route:p.route,options:p.options?.length,labels:p.labels?.length,call_ms:p.call_ms,read_ms:p.ocr_ms}
       turns.push(turn)
       if(!p.point) {reason=p.kind;break}
       const [x,y]=p.point
@@ -124,14 +129,14 @@ try {
       hits++
     }
     const seconds=(performance.now()-start)/1000
-    if(process.env.ATLEYRA_TEST_REFERENCE!=='1' && turns[0].labels===0)
+    if(!reference && !picture && turns[0].labels===0)
       assert.equal(turns[0].kind,'Stop','Empty OCR must not report success or invent a click')
     const row={name,hits,planned,reason,seconds,turns}
     if(hits===planned) {
       if(name==='grid') row.clicksPerMinute=hits*60/seconds
       else row.msPerTarget=seconds*1000/hits
     }
-    console.log(name,hits,planned,reason,'options on first frame',turns[0].options)
+    console.log(name,hits,planned,reason,'first frame',turns[0].route,seconds.toFixed(2),'s')
     results.push(row)
   }
   proc.stdin.end()

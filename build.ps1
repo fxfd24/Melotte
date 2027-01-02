@@ -1,7 +1,12 @@
 param([switch]$Check, [switch]$TestWindow, [switch]$Gallery, [switch]$WindowLab, [Alias("IncludeArchive")][switch]$FullGallery, [string]$ReplayModel,
     [string]$MeasureModel, [string]$ModelRoot, [switch]$Challenge, [switch]$Walk, [switch]$PhoneLab,
-    [switch]$Preview, [switch]$Store, [switch]$ActionLab, [switch]$GroundLab)
+    [switch]$Preview, [switch]$Store, [switch]$ActionLab, [switch]$GroundLab, [switch]$VisionLab,
+    [switch]$VisionPreview, [switch]$WindowProbe)
 $ErrorActionPreference = 'Stop'
+if ($VisionPreview) {
+    if ($Store -or $ActionLab -or $GroundLab -or $VisionLab) {throw 'Use -VisionPreview alone or with -Check.'}
+    $Preview = $true
+}
 Set-Location $PSScriptRoot
 $framework = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319'
 $compiler = Join-Path $framework 'csc.exe'
@@ -34,28 +39,30 @@ $refs += 'Foundation','Storage','Media','UI','ApplicationModel','Data','System',
 & .\tools\News.ps1 -Version $version -Preview:($Gallery -or $TestWindow)
 $refs += @('/win32manifest:build\app.manifest','/resource:models\orbit-mini.bin,Orbit.Mini',
     '/resource:build\Atleyra-News.zip,Orbit.Art','/resource:shared\optics.png,Orbit.StarLens','/resource:shared\veil.png,Orbit.StarVeil',
-    '/resource:models\catalog.json,Orbit.Catalog','/resource:models\runtimes.json,Orbit.Runtimes',
+    '/resource:models\catalog.json,Orbit.Catalog','/resource:models\runtimes.json,Orbit.Runtimes','/resource:models\vision.json,Orbit.Vision',
     '/resource:phone\index.html,Orbit.PhoneHtml','/resource:phone\phone.css,Orbit.PhoneStyle',
     '/resource:phone\phone.js,Orbit.PhoneJS','/resource:phone\scan.js,Orbit.PhoneScan','/resource:phone\cipher.js,Orbit.PhoneAES',
     "/resource:releases\$version.json,Orbit.Notes",'/resource:src\update-public.xml,Orbit.UpdateKey')
 foreach($sky in 0..14) {
     $refs+="/resource:themes\sky-$sky.jpg,Orbit.Sky$sky"
 }
-if ($ActionLab -or $GroundLab) {
+if ($ActionLab -or $GroundLab -or $VisionLab -or $WindowProbe) {
     if ($PSBoundParameters.Count -ne 1) {throw 'Use a single lab target.'}
-    $probe=if ($GroundLab) {'GroundLab'} else {'ActionLab'}
-    & $compiler @refs "/main:Orbit.$probe" "/out:build\$probe.exe" build\Version.g.cs src\*.cs "tools\$probe.cs"
+    $probe=if ($WindowProbe) {'WindowProbe'} elseif ($VisionLab) {'VisionLab'} elseif ($GroundLab) {'GroundLab'} else {'ActionLab'}
+    & $compiler @refs /define:ATLEYRA_LAB "/main:Orbit.$probe" "/out:build\$probe.exe" build\Version.g.cs src\*.cs tools\LabPaths.cs "tools\$probe.cs"
     if ($LASTEXITCODE) {throw 'Lab compilation failed'}
     return
 }
 if ($Preview -or $Store) {
     if (($Preview -and $Store) -or $PhoneLab -or $MeasureModel -or $ReplayModel -or $WindowLab -or $TestWindow -or $Gallery -or $FullGallery -or $Challenge -or $Walk) {throw 'Select a single target. Only -Check can be combined.'}
-    $variant=if ($Preview) {'preview'} else {'store-app'}
-    $symbol=if ($Preview) {'ATLEYRA_PREVIEW'} else {'STORE_EDITION'}
+    $variant=if ($VisionPreview) {'vision-preview'} elseif ($Preview) {'preview'} else {'store-app'}
+    $symbol=if ($VisionPreview) {'ATLEYRA_PREVIEW;VISION_PREVIEW'} elseif ($Preview) {'ATLEYRA_PREVIEW'} else {'STORE_EDITION'}
     $folder="build\$variant"
     $null=New-Item -ItemType Directory -Force -Path $folder
-    $target=if ($Preview) {"$folder\Atleyra-Preview.exe"} else {"$folder\Atleyra.exe"}
-    & $compiler @refs "/define:$symbol" /target:winexe /win32icon:build\Atleyra.ico "/out:$target" build\Version.g.cs src\*.cs
+    $target=if ($VisionPreview) {"$folder\Atleyra-Vision.exe"} elseif ($Preview) {"$folder\Atleyra-Preview.exe"} else {"$folder\Atleyra.exe"}
+    $probeFiles=@()
+    if ($VisionPreview) {$probeFiles+='tools\VisionPreviewCheck.cs'}
+    & $compiler @refs "/define:$symbol" /target:winexe /win32icon:build\Atleyra.ico "/out:$target" build\Version.g.cs src\*.cs @probeFiles
     if ($LASTEXITCODE) {throw "$variant compilation failed"}
     if($Check) {
         $proc=Start-Process -FilePath $target -ArgumentList '--check' -WindowStyle Hidden -PassThru -Wait
@@ -83,7 +90,7 @@ if ($ReplayModel) {
 }
 if ($MeasureModel) {
     if ($Check -or $WindowLab -or $TestWindow -or $Gallery -or $FullGallery) {throw 'Use -MeasureModel on its own.'}
-    & $compiler @refs /main:Orbit.ActionMatrix /out:build\ActionMatrix.exe build\Version.g.cs src\*.cs tools\ActionMatrix.cs tools\ActionWalk.cs
+    & $compiler @refs /define:ATLEYRA_LAB /main:Orbit.ActionMatrix /out:build\ActionMatrix.exe build\Version.g.cs src\*.cs tools\LabPaths.cs tools\ActionMatrix.cs tools\ActionWalk.cs
     if ($LASTEXITCODE) {throw 'Model measurement compilation failed'}
     $options = @($MeasureModel)
     if ($ModelRoot) {$options += (Get-Item -LiteralPath $ModelRoot).FullName}

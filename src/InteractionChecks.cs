@@ -118,11 +118,8 @@ namespace Orbit {
                 foreach(var goal in new[]{"Открой Полярную Музыку в Nimbus","Включи музыку в браузере","Включи музыку",
                     "Включи музыку в этом окне","Открой Радио и включи воспроизведение"}) {
                     NewChat();Request(goal);
-                    Assert(choices.Count==2 && choices[0].Label=="Подготовить задачу" && !actionMode &&
-                        localAction==null && flight==null,"Window request is not an island shortcut");
-                    Choose(choices[0]);
-                    Assert(actionMode && phraseBox.Text==goal && ai==null && flight==null,"Transfer does not grant access");
-                    Plan(goal,true);
+                    Assert(choices.Count==0 && !actionMode && planned==goal && phraseBox.Text==goal &&
+                        localAction==null && flight==null,"Explicit playback goes straight to window proposal");
                     Assert(localAction==null && description==null && flight==null && ai==null,"No Mini interception in Actions");
                     EditCommand();
                 }
@@ -135,15 +132,17 @@ namespace Orbit {
                     "Отправь «Таймер на 10 минут» в чат «Роман» через Meridian"
                 }) {
                     NewChat();Request(goal);
-                    Assert(choices.Count==2 && choices[0].Label=="Подготовить задачу" && !touring &&
-                        !actionMode && flight==null && ChatBook.Current.Messages.First().Text==goal,
-                        "Addressed messages bypass local commands and setup");
-                    Choose(choices[0]);
-                    Assert(actionMode && phraseBox.Text==goal && flight==null && ai==null,
-                        "Action handoff preserves the entire request");
-                    SendChat();
+                    Assert(choices.Count==0 && planned==goal && phraseBox.Text==goal && !touring &&
+                        !actionMode && flight==null && ai==null,
+                        "A named destination goes to review without changing the original request");
                     Assert(!touring && localAction==null && description==null && flight==null,
                         "Quoted text cannot start local actions");
+                }
+                foreach(string goal in new[]{"Покажи кнопку поиска в Nimbus","Открой Meridian",
+                    "Переключись на Север","Open Atlas","Найди поиск в Меридиане"}) {
+                    NewChat();Request(goal);
+                    Assert(choices.Count==0 && planned==goal && !touring && !actionMode && flight==null &&
+                        localAction==null && phraseBox.Text==goal,"Explicit request prepares window review only");
                 }
                 foreach(string text in questions) {
                     NewChat();Request(text);
@@ -327,12 +326,13 @@ namespace Orbit {
             Review("Шаг 1   ·   Доступ к окну",ApprovalBody(open,task,"",""),ApprovalNote(open,task),
                 AuthorizeLabel(open,task),Orbi.Mood.Review);
             Assert(draftBox.Text.Contains(task) && preview.Text.Contains("вкладку") && preview.Text.Contains("один раз") &&
-                applyPlan.IsDefault && allowVision.IsChecked!=true && run.Permit==null,
-                "One explicit window grant explains tab selection and playback, not image capture");
+                applyPlan.IsDefault && !run.WithoutImage && sightNote.Text.Contains("Windows") && run.Permit==null,
+                "One explicit window grant explains playback and local recognition before any capture");
             Snapshot("player-permission");
             returnButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert(run.Stop.IsCancellationRequested && flight==null && IsChat && run.Permit==null,"Cancel before access");
             run.Stop.Dispose();
+            CheckSightCards();
             prefs.Brain=prior;NewChat();
         }
     }

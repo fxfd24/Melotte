@@ -15,7 +15,7 @@ namespace Orbit {
         public string Hash {get{return digest.Substring("sha256:".Length);}}
         public static readonly RuntimePack[] All=Embedded.Json<RuntimePack[]>("Runtimes");
     }
-    sealed class ModelStore {
+    sealed partial class ModelStore {
         readonly string root;
         public readonly Hardware Machine;
         public ModelStore(Hardware machine,string folder=null) {
@@ -32,7 +32,8 @@ namespace Orbit {
         }
         public bool Ready(Model model) {
             var runtime=Runtime(model);
-            return Present(Archive(runtime),runtime.size) && model.files.All(f=>Present(Local(model,f),f.size));
+            var inputs=Inputs(model);
+            return Present(inputs.Archive(runtime),runtime.size) && model.files.All(f=>Present(inputs.Local(model,f),f.size));
         }
         static long Progress(string file,long expected) {
             if (Present(file,expected)) return expected;
@@ -72,6 +73,8 @@ namespace Orbit {
             return usable.FirstOrDefault(ready)??usable.FirstOrDefault(space);
         }
         public void Delete(Model model) {
+            if(Borrowed(model)) throw new InvalidOperationException();
+            if(VisionModel.Spec.For(model)) DeleteProjector();
             foreach(var file in model.files) {
                 var path=Local(model,file);
                 if (File.Exists(path)) File.Delete(path);
@@ -85,6 +88,7 @@ namespace Orbit {
         }
         public void Install(Model model,IProgress<string> progress,CancellationToken cancel) {
             cancel.ThrowIfCancellationRequested();
+            if(Borrowed(model)) throw new InvalidOperationException();
             var pack=Runtime(model);
             RequireSpace(Missing(model));
             long pending=model.Size-Downloaded(model);
@@ -110,17 +114,18 @@ namespace Orbit {
         public void LockWeights(Model model,List<FileStream> locks,CancellationToken cancel) {
             foreach(var file in model.files) {
                 cancel.ThrowIfCancellationRequested();
-                var input=File.OpenRead(Local(model,file));
+                var input=File.OpenRead(Inputs(model).Local(model,file));
                 locks.Add(input);
                 if(input.Length!=file.size || Transfer.Digest(input,cancel)!=file.digest)
                     throw new InvalidDataException("Проверка модели не пройдена. Удали её и скачай заново.");
             }
         }
         static readonly Regex Allowed=new Regex(@"\A(?:llama-server\.exe|(?:ggml(?:-base|-vulkan|-cpu-[a-zA-Z0-9_-]+)?|libomp|llama(?:-common|-server-impl)?|mtmd)\.dll|LICENSE-LLVM-OpenMP)\z");
-        public string Prepare(RuntimePack pack,CancellationToken cancel) {
+        public string Prepare(Model model,CancellationToken cancel) {
+            var pack=Runtime(model);
             var folder=Path.Combine(root,"engine-"+Guid.NewGuid().ToString("N"));
             try {
-                using(var input=File.OpenRead(Archive(pack))) {
+                using(var input=File.OpenRead(Inputs(model).Archive(pack))) {
                     if(input.Length!=pack.size || Transfer.Digest(input,cancel)!=pack.Hash)
                         throw new InvalidDataException("Ошибка проверки llama.cpp. Повтори загрузку.");
                     input.Position=0;

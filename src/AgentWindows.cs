@@ -13,6 +13,7 @@ namespace Orbit {
     internal static partial class DesktopActions {
         const string Stale="Окно или элемент изменился. Остановился до действия.";
         static readonly Regex PrivateField=new Regex(@"(?:парол|пин.код|плат[её]ж|одноразов|секретн|защитный код|password|passcode|credit card|security code|one.time|authenticator|terminal|консоль|командная строка)",RegexOptions.IgnoreCase);
+        internal static bool PrivateLabel(string name) {return PrivateField.IsMatch(name??"");}
         static bool InputField(AutomationElement el,out string content) {
             content="";
             object value;
@@ -141,7 +142,7 @@ namespace Orbit {
             return rows;
         }
         // Run on a worker thread. Limit inspection to the approved foreground window and visible controls.
-        static Scene Capture(DeskApp app,bool visual,Dictionary<string,AutomationElement> map,CancellationToken cancel,bool fallback=false) {
+        static Scene Capture(DeskApp app,bool visual,Dictionary<string,AutomationElement> map,CancellationToken cancel,bool fallback=false,WindowCapture picture=null) {
             CheckFront(app,cancel);
             var view=new Scene {App=app,Title=Caption(app)};
             if(PrivateField.IsMatch(view.Title)) throw new InvalidDataException("В этом окне могут быть секретные данные.");
@@ -194,7 +195,8 @@ namespace Orbit {
             CheckFront(app,cancel);
             if(visual || fallback && !view.Controls.Any(c=>c.Enabled && (c.Edit || c.Record || c.InvokableButton))) {
                 if(view.Truncated) throw new InvalidDataException("Окно слишком сложное для проверки снимка.");
-                AddScreenLabels(view,cancel);
+                if(picture!=null) picture.Check(view);
+                AddScreenLabels(view,cancel,picture);
                 view.Visual=true;
             }
             if(view.Title!=Caption(app)) throw new InvalidDataException(Stale);
@@ -305,9 +307,20 @@ namespace Orbit {
             if(permit!=null) permit.CheckStep(action,goal);
             if(!Restore(action.View.App,cancel)) throw new InvalidDataException(Stale);
             var map=new Dictionary<string,AutomationElement>();
-            var fresh=Capture(action.View.App,action.View.Visual,map,cancel);
+            Scene fresh;
+            if(action.FromPicture) {
+                // The user may leave the review open while the target changes.
+                // Recheck the approved pixels locally, without another prediction.
+                if(action.Op!=Operation.Click || action.ReviewedSpot==null) throw new InvalidDataException(Stale);
+                using(var final=ApprovedPicture(action.View,permit,goal,VisionModel.Key,cancel,map)) {
+                    if(!action.ReviewedSpot.Matches(final.Picture)) throw new InvalidDataException(Stale);
+                    fresh=final.Picture.View;
+                }
+            } else fresh=Capture(action.View.App,action.View.Visual,map,cancel);
             var item=Validate(action,fresh);
-            var verified=new DeskAction {Op=action.Op,Item=item,View=fresh,Argument=action.Argument};
+            if(action.FromPicture && (!action.ReviewedSpot.Hits(item) || !PictureRequest.VerifiedButton(permit,fresh,item,goal)))
+                throw new InvalidDataException(Stale);
+            var verified=new DeskAction {Op=action.Op,Item=item,View=fresh,Argument=action.Argument,FromPicture=action.FromPicture};
             if(!approved && verified.Review(goal,permit)) throw new InvalidDataException(Stale);
             if(permit!=null) permit.CheckStep(verified,goal);
             var el=item.Visual?null:map[item.Key];

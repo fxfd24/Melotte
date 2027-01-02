@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 
 import atlas
 import galaxy
+import vision
 from team import product_name, Team, PATH as TEAM_PATH, entries
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -108,6 +109,9 @@ def write(url, title, description, main, page_class="", share_image=atlas.SHARE_
     name = OUT / url / "index.html"
     name.parent.mkdir(parents=True, exist_ok=True)
     brand = f'<a class="brand" href="{base}"><img width="42" height="42" src="{base}assets/melotte.svg" alt="">Мелотт</a>'
+    editorial = url == vision.PATH
+    journal_css = f'<link rel="stylesheet" href="{base}assets/vision.css">' if editorial or url == "blog/" else ""
+    nav_link = '<a class="small-cta" href="../">← Блог</a>' if editorial else f'<a class="small-cta" href="{target}">Скачать</a>'
     content = f'''<!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -125,11 +129,12 @@ def write(url, title, description, main, page_class="", share_image=atlas.SHARE_
 <link rel="stylesheet" href="{base}assets/site.css">
 <link rel="stylesheet" href="{base}assets/team.css">
 <link rel="stylesheet" href="{base}assets/brand.css">
+{journal_css}
 <script src="{base}assets/site.js" defer></script>
 </head><body class="{page_class}">
 <a href="#main" class="skip">Перейти к содержанию</a>
 <header><nav class="wrap">{brand}
-<a class="small-cta" href="{target}">Скачать</a></nav></header>
+{nav_link}</nav></header>
 <main id="main">{main}</main>
 <footer class="wrap">{brand}<span>Windows и Ubuntu · x64</span><div class="links">
 <a href="{base}?scene=desktop">Атлейра</a><a href="{base}?scene=actions">Айлби</a><a href="{base}linux/">Ubuntu</a><a href="{base}blog/">Обновления</a><a href="{base}{TEAM_PATH}">Разработчики</a><a href="{base}feed.xml">Atom</a><a href="{GIT}/blob/main/THIRD_PARTY.md">Лицензии</a><a href="{GIT}/issues">Помощь</a><a href="{GIT}">GitHub</a></div></footer>
@@ -173,6 +178,8 @@ def developers(team):
 
 def blog(posts, team):
     title = "Блог Мелотт"
+    evidence = vision.evidence()
+    write(vision.PATH, vision.TITLE + " — Блог Мелотт", vision.INTRO, vision.article(evidence), "story")
     roadmap = (ROOT / "site" / "roadmap.html").read_text(encoding="utf-8")
     write("blog/smart-mode/", "Вечерние подсказки — в планах Atleyra",
           "Как Айлби сможет предлагать навыки для повторяющихся действий. Это идея для будущего релиза.", roadmap, "story")
@@ -181,6 +188,7 @@ def blog(posts, team):
           <p class="lead">Что мы уже выпустили и над чем работаем.</p>
           <div class="blog-paths">{team.teaser()}
           <a class="roadmap" href="smart-mode/"><span>В планах · Будущий релиз</span><strong>Что Айлби предложит в конце дня →</strong></a></div>
+        {vision.teaser(evidence)}
         <div class="posts">{post_links(posts, "../")}</div></div>''', "blog")
     for idx, post in enumerate(posts):
         version = post["version"]
@@ -230,7 +238,16 @@ def feed(posts, team):
     ET.SubElement(atom, "link", href=BASE + "feed.xml", rel="self")
     ET.SubElement(atom, "link", href=BASE + "blog/")
     ET.SubElement(ET.SubElement(atom, "author"), "name").text = "Melotte"
-    ET.SubElement(atom, "updated").text = posts[0]["date"] + "T00:00:00Z"
+    ET.SubElement(atom, "updated").text = max(posts[0]["date"], vision.DATE) + "T00:00:00Z"
+    research = ET.SubElement(atom, "entry")
+    ET.SubElement(research, "title").text = vision.TITLE
+    ET.SubElement(research, "id").text = BASE + vision.PATH
+    ET.SubElement(research, "link", href=BASE + vision.PATH)
+    ET.SubElement(research, "updated").text = vision.DATE + "T00:00:00Z"
+    ET.SubElement(research, "summary").text = vision.INTRO
+    author = ET.SubElement(research, "author")
+    ET.SubElement(author, "name").text = "@fxfd24"
+    ET.SubElement(author, "uri").text = BASE + TEAM_PATH + "fxfd24/"
     idea = ET.SubElement(atom, "entry")
     ET.SubElement(idea, "title").text = "В планах · Что Айлби предложит в конце дня"
     ET.SubElement(idea, "id").text = ORIGINAL + "blog/smart-mode/"

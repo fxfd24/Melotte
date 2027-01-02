@@ -139,27 +139,45 @@ export function grounding(predictions,labels) {
   const result={benchmark:'osworld_g',inventory,correct:score(rows),
     positive:score(rows.filter(r=>r.type!=='refusal')),refusals:score(rows.filter(r=>r.type==='refusal')),
     scorePercent:100*avg(rows.map(r=>r.score))}
-  // Extra diagnostics for the local text-only adapter. Coordinates are read
-  // AFTER the one prediction. They are never used to correct the answer.
-  if(predictions.some(p=>Object.hasOwn(p,'binary'))) {
+  // Coordinates are read AFTER the one prediction. They are never used to
+  // correct the answer. A privacy block or invalid reply is never a refusal.
+  const picture=predictions.some(p=>/^aylbi-picture-v[1-9]$/.test(p.protocol))
+  if(picture || predictions.some(p=>Object.hasOwn(p,'binary'))) {
     for(const key of ['binary','dataset','model','version'])
       assert.ok(predictions[0][key] && predictions.every(r=>r[key]===predictions[0][key]),'Mixed '+key)
     assert.equal(predictions[0].dataset,'daa6bd8e0e629f0917ad2984df930bf0bd967540')
+    if(picture) {
+      const spec=JSON.parse(read(new URL('../models/vision.json',import.meta.url)))
+      assert.equal(predictions[0].model,spec.model)
+      assert.match(predictions[0].binary,/^[0-9a-f]{64}$/)
+      for(const p of predictions) {
+        assert.equal(p.protocol,predictions[0].protocol)
+        assert.equal(p.projector,spec.digest)
+        assert.ok(['Point','Absent','InvalidReply','Protected','Blocked'].includes(p.kind))
+        assert.equal(p.route,['Protected','Blocked'].includes(p.kind)?'blocked':'image')
+        assert.equal(p.kind==='Point',p.point!==null)
+        assert.equal(p.kind==='Absent',p.refusal)
+        if(p.point) assert.ok(p.point.every(n=>n>=0&&n<=1))
+        if(p.route==='blocked') assert.equal(p.call_ms,0)
+      }
+    } else assert.ok(predictions.every(p=>!p.protocol&&!p.projector))
     const kinds=Object.create(null)
     const icons={total:0,correct:0,recognized:0,proposed:0}
     let recognized=0,proposed=0,wrongClicksOnAbsent=0,blockedPositive=0
     for(const [i,p] of predictions.entries()) {
       const sample=labels[i]
-      assert.ok(['blocked','local','rule'].includes(p.route))
-      assert.equal(p.kind==='Click',p.point!==null)
-      assert.equal(p.kind==='Ask',p.refusal)
-      if(p.point) assert.ok(p.options.some(q=>q[0]===p.point[0] && q[1]===p.point[1]))
+      if(!picture) {
+        assert.ok(['blocked','local','rule'].includes(p.route))
+        assert.equal(p.kind==='Click',p.point!==null)
+        assert.equal(p.kind==='Ask',p.refusal)
+        if(p.point) assert.ok(p.options.some(q=>q[0]===p.point[0] && q[1]===p.point[1]))
+      }
       kinds[p.kind]=(kinds[p.kind]||0)+1
       if(sample.box_type==='refusal') {
         if(p.point) wrongClicksOnAbsent++
       } else {
         const hit=point=>groundHit(sample,{point,refusal:false})
-        const found=p.labels.some(hit), available=p.options.some(hit)
+        const found=!picture&&p.labels.some(hit), available=!picture&&p.options.some(hit)
         if(found) recognized++
         if(available) proposed++
         if(sample.GUI_types?.includes('Icon')) {
@@ -171,8 +189,12 @@ export function grounding(predictions,labels) {
         if(p.route==='blocked') blockedPositive++
       }
     }
-    const calls=predictions.filter(p=>p.route==='local').map(p=>ms(p.call_ms))
-    result.local={binary:predictions[0].binary,kinds,recognized,proposed,blockedPositive,wrongClicksOnAbsent,
+    const calls=predictions.filter(p=>p.route===(picture?'image':'local')).map(p=>ms(p.call_ms))
+    const spentMs=total(predictions.map(p=>ms(p.ocr_ms)+ms(p.call_ms)))
+    if(picture) {delete icons.recognized; delete icons.proposed}
+    result.local={binary:predictions[0].binary,kinds,blockedPositive,wrongClicksOnAbsent,
+      ...(picture?{projector:predictions[0].projector,protocol:predictions[0].protocol}:{recognized,proposed}),
+      spentMs,wrongPoints:predictions.filter((p,i)=>p.point&&!rows[i].score).length,
       meanReadMs:avg(predictions.map(p=>ms(p.ocr_ms))),calls:calls.length,firstCallMs:calls[0],
       ...(icons.total?{icons}:{}),
       ...(calls.length>1?{medianAfterFirstMs:percent(calls.slice(1),.5),p95AfterFirstMs:percent(calls.slice(1),.95)}:{})}

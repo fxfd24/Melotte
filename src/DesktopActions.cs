@@ -339,13 +339,14 @@ namespace Orbit
             [PreserveSig] int GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder arguments, int length);
         }
 
-        static Plan Inspect(IntPtr handle)
+        static Plan Inspect(IntPtr handle, bool forWindowTask = false)
         {
             try
             {
                 uint pid;
                 if (handle == IntPtr.Zero || handle == GetShellWindow() || !IsWindowVisible(handle) ||
-                    !IsWindowEnabled(handle) || GetAncestor(handle, 2) != handle || GetWindowTextLength(handle) == 0 ||
+                    !IsWindowEnabled(handle) || GetAncestor(handle, 2) != handle ||
+                    (forWindowTask ? !TaskWindow(handle) : GetWindowTextLength(handle) == 0) ||
                     GetWindowThreadProcessId(handle, out pid) == 0 || pid == ownId) return null;
                 using (var app = Process.GetProcessById((int)pid))
                     return new Plan { Window = handle, App = app.ProcessName, ProcessId = pid, Started = app.StartTime.Ticks };

@@ -25,6 +25,9 @@ namespace Orbit {
             try {
                 var app=new Application {ShutdownMode=ShutdownMode.OnMainWindowClose};
                 if (check) {
+#if VISION_PREVIEW && ATLEYRA_PREVIEW
+                    if(Array.IndexOf(args,"--local-vision")>=0) {VisionPreviewCheck.Run();return 0;}
+#endif
                     var test=new Island(true,false);
                     test.Check();
 #if GALLERY

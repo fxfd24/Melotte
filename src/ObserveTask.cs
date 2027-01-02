@@ -13,22 +13,43 @@ namespace Orbit {
             return new DeskAction {Id=op.ToString().ToUpperInvariant(),Op=op,View=view,Item=control,App=app,
                 Argument=reason,Observed=op==Operation.Done};
         }
-        static bool Loading(Scene page) {
+        internal static bool Loading(Scene page) {
             return Regex.IsMatch(page.Title??"", liveLoad,RegexOptions.IgnoreCase) ||
                 page.Controls.Any(c=>!c.Clickable && !c.Edit && !c.Visual && Regex.IsMatch(c.Name??"",liveLoad,RegexOptions.IgnoreCase));
         }
         const string liveLoad=@"^(?:загрузка|загружается|loading|please wait|подождите)(?:…|\.{1,3})?(?:$| [—–-] )";
         DeskAction ObserveTask(IList<string> past,DeskApp[] apps,WindowPermit permit) {
             if(intent.Refusal) return Decision(Operation.Stop,"Оставил всё как есть.");
+            if(intent.Fields!=null) {
+                if(intent.Fields.Length==0 || intent.Negated || intent.Send || intent.ExplicitEnter || intent.ReadOnly)
+                    return Decision(Operation.Stop,"Укажи от двух до четырёх полей и точные значения в кавычках. Отправлять форму не буду.");
+                if(view!=null) {
+                    var fields=permit==null?null:permit.PrepareForm(view);
+                    if(fields==null)
+                        return Decision(Operation.Stop,"Не удалось проверить все поля. Остановился, чтобы не затронуть другие данные.");
+                    int count=permit.CompletedFields;
+                    if(count==fields.Length) return Decision(Operation.Done,"Сверил все поля с твоей просьбой. Форму не отправлял.");
+                    return Decision(Operation.Type,intent.Fields[count].Value,fields[count]);
+                }
+            }
             // After OCR, an empty observation is neither evidence of success
             // nor a reason to guess. A first, unscanned view can still request OCR.
             if(view!=null && view.Visual && view.Controls.Count==0 && !intent.ReadOnly) {
                 if(Loading(view)) return Decision(Operation.Wait,"Жду загрузки страницы…");
                 return Decision(Operation.Stop,"Не вижу в окне подписей или элементов управления. Остановился. Открой нужный раздел и попробуй снова.");
             }
+            if(view==null && past.Count==0) {
+                var suggestion=WindowDecision(apps);
+                if(suggestion!=null) return suggestion;
+            }
             if(intent.ExactDraft || intent.Addressed) return null;
             var playback=permit==null?PlaybackGoal.Read(intent.Request):permit.Playback;
             if(view==null) {
+                if(PictureRequest.UseFront(intent) || intent.Fields!=null) {
+                    var windows=apps.Where(a=>a.Current && a.Window!=IntPtr.Zero).ToArray();
+                    if(windows.Length==1) return Decision(Operation.Open,"",null,windows[0]);
+                    return Decision(Operation.Ask,"Не вижу одного активного окна. Какое приложение выбрать?");
+                }
                 // An unqualified follow-up belongs to the foreground window,
                 // subject to a new approval. Never guess a random installed app.
                 if(playback!=null && playback.UseForeground) {
@@ -47,6 +68,10 @@ namespace Orbit {
             if(playback==null && !view.Visual && !intent.Negated && (permit==null || !permit.HasDraft)) {
                 var opened=permit==null?null:permit.OpenedDestination(view);
                 if(opened!=null) return Decision(Operation.Done,"Открыто «"+opened+"».");
+                if(permit!=null && permit.Navigation!=null) {
+                    var choice=SectionProposal(permit);
+                    if(choice!=null) return choice;
+                }
                 // A disabled requested target is not an invitation to try
                 // another command. Never treat it as evidence of success.
                 var unavailable=view.Controls.FirstOrDefault(c=>!c.Enabled && !c.Visual && (c.Clickable || c.Edit) &&

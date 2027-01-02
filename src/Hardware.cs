@@ -62,6 +62,12 @@ namespace Orbit {
             if(GlobalMemoryStatusEx(ref mem) && !CanStartCPU(model,mem.Available/GiB,mem.FreePage/GiB))
                 throw new InvalidDataException("Для запуска на процессоре мало свободной памяти. Закрой лишние программы или выбери модель поменьше.");
         }
+        internal static void CheckVisionMemory(Model model,bool gpu) {
+            var mem=new MemoryStatus {Length=(uint)Marshal.SizeOf(typeof(MemoryStatus))};
+            double need=gpu?2:model.Need+2.5;
+            if(!GlobalMemoryStatusEx(ref mem) || mem.Available/GiB<need || mem.FreePage/GiB<need)
+                throw new InvalidDataException("Для зрения мало свободной памяти. Закрой лишние программы или отключи показ окна.");
+        }
         public string Fit(Model model) {
             if (OnGPU(model)) return "На видеокарте";
             if (!OnCPU(model)) return "Мало памяти";
