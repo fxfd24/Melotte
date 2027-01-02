@@ -55,7 +55,7 @@ namespace Orbit {
         }
         void PlayerTask(DeskApp browser,bool allow) {
             const string task="Поставь музыку на паузу";
-            previousApp=browser.Window;
+            previousWindow=browser;
             PrepareTask(task);Plan(task,true);
             Assert(checking && flight==null && ai==null && description==null && localAction==null &&
                 original==task && reviewBrain==BrainKey && GetForegroundWindow()==hwnd,"Expected a staged textual request");
@@ -70,10 +70,18 @@ namespace Orbit {
                 var run=flight;
                 if(run!=null && run.Overlay!=null && run.Overlay.Active) overlay=true;
                 if(run!=null && run.Approval!=null && !run.Approval.Task.IsCompleted) {
-                    Assert(++reviews==1 && run.Opening && run.Step==1 && run.Window==null && previousApp==browser.Window &&
+                    Assert(++reviews==1 && run.Opening && run.Step==1 && run.Window==null && PreviousHandle()==browser.Window &&
                         draftBox.Text.Contains(task) && draftBox.Text.ToLowerInvariant().Contains(browser.Name.ToLowerInvariant()) &&
-                        allowVision.IsChecked!=true && applyPlan.IsEnabled,"Only review the fixture window once");
-                    if(allow) ApproveStep();
+                        !run.ReadImage && !run.ShowPicture && run.Permit==null && !run.WithoutImage &&
+                        sightChoice.IsVisible && applyPlan.IsEnabled,"Only review the fixture window once");
+                    if(allow) {
+                        // The isolated browser exposes the player via UI Automation.
+                        // Exercise the real opt-out. CI must never load a vision model.
+                        sightChoice.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Assert(run.WithoutImage && !run.ReadImage && !run.ShowPicture,"Opt out before starting playback");
+                        ApproveStep();
+                        Assert(!run.ReadImage && !run.ShowPicture,"The confirmed choice forbids capture");
+                    }
                     else returnButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 }
                 System.Threading.Thread.Sleep(10);
